@@ -7,6 +7,8 @@
 import { G, KMH, EGO } from './ego.js';
 import { ENVS, CROSS, CARS, add, byID, gapTo, gapBehind, shift, laneOf, dirOf, ahead, leader, chaser, laneFree, freeSide, me, rnd, range, pick, clamp } from './traffic.js';
 
+import { MORE } from './events-more.js';
+
 export function live(S, E, ...as) {
   if (E.onset !== null) return; E.onset = S.t; E.haz.push(...as.filter(Boolean).map((a) => a.id)); S.used[E.id] = (S.used[E.id] || 0) + 1; S.waitT = null;
   const f = as[0], back = f && E.rear, g = f ? (back ? gapBehind(S, f) : gapTo(S, f)) : null;
@@ -292,4 +294,5 @@ export const EVENTS = [
     tick(S, E) { const c = byID(S, E.a); if (!c) return cancel(S); if (E.onset === null) { if (gapTo(S, c) < room(S, E, 1.1)) { if (E.fake) return cancel(S); c.u = 1.2; c.a = 2.6; live(S, E, c); } } else { if (c.u > 4.2) c.a = 0; if (c.x < S.ego.x + 1.4 && !E.st) { E.st = S.t; c.a = -5; } if (E.st && S.t - E.st > 2.4) c.a = c.u < 3 ? 1.5 : 0; } },
   },
 ];
+EVENTS.push(...MORE);
 export const byId = Object.fromEntries(EVENTS.map((s) => [s.id, s]));

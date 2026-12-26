@@ -23,7 +23,7 @@ export const LEVELS = {
   hell: { name: '密集', rest: [1.5, 5], wait: 2.5, busy: 0.6, chain: 0.4 },
 };
 
-const SIZE = {
+export const SIZE = {
   sedan: [4.7, 1.82], suv: [4.75, 1.9], hatch: [4.2, 1.78], mpv: [4.5, 1.83], taxi: [4.55, 1.8],
   truck: [9.6, 2.6], flatbed: [9.6, 2.6], bus: [11.5, 2.5], tricycle: [2.9, 1.2],
   scooter: [1.8, 0.7], person: [0.45, 0.5], child: [0.4, 0.42], dog: [0.95, 0.35], cow: [2.2, 0.75],
