@@ -1,7 +1,7 @@
 // The dangers of events-more.js one at a time: do they come up, can they be answered, does traffic recover?
 //   node test/more.mjs [id or road, or all] [runs]
 //   node test/more.mjs wx [runs] [id,id…]   things lying on the road, every kind of weather, driving at the speed limit
-import { ENVS, LOOKS, byId, laneOf, laneFree, me } from '../site/js/sim.js';
+import { ENVS, LOOKS, byId, laneOf, laneFree, me, gapTo } from '../site/js/sim.js';
 import { MORE } from '../site/js/events-more.js';
 import { drive } from './driver.mjs';
 const what = process.argv[2] || 'all', N = +(process.argv[3] || 8), SP = { hwy: 108, city: 50, rural: 62 }; let bad = 0;
@@ -15,17 +15,26 @@ const answer = (r) => (S, M) => {
   if (['blind_spot', 'bike_side', 'filter_moto'].includes(E.id)) { M.lane = laneOf(S, S.ego.x); M.moveT = S.t + 1; } // stay put
   if (E.id === 'merge_both' && !M.mine) { M.lane = laneOf(S, S.ego.x - (E.to - S.ego.x) * 0.4); M.mine = 1; M.moveT = S.t + 3; }
 };
+// The shared driver follows whatever solid thing is ahead from 160 m, a rock in the dark included. Here it knows
+// nothing of it before live() has said that it can be made out (and of what is left lying there, 40 m before).
+const honest = (S) => {
+  const E = S.ev, on = E && E.onset !== null, hid = on ? [] : S.actors.filter((a) => a.solid && a.s > S.ego.s && (['debris', 'static', 'crosser', 'works'].includes(a.role) || a.kind === 'tractor') && gapTo(S, a) > 40);
+  if (!S.eyes) { let v = S.inp; S.eyes = 1; Object.defineProperty(S, 'inp', { configurable: true, get: () => v, set: (q) => { v = q; if (S.all) { S.actors = S.all; S.all = null; } for (const a of S.slow || []) a.u = 0; S.slow = null; } }); } // step() sees everything again
+  if (on) { S.slow = S.actors.filter((a) => a.kind === 'pothole' && E.haz.includes(a.id)); for (const a of S.slow) a.u = a.max * 0.8; } // nobody stops dead for a hole: slow down to a speed at which it can be driven over
+  if (hid.length) { S.all = S.actors; S.actors = S.all.filter((a) => !hid.includes(a)); }
+};
 // Whatever is fixed to the road is hardest at the speed limit and where it shows late. A careful driver keeps to
 // the limit in the dry and slows down as the law and good sense ask in rain and fog; the last column (not judged)
 // is someone who drives at the limit whatever the weather.
 if (what === 'wx') {
-  const ids = (process.argv[4] || 'pothole_hwy,closure,water_rock,pothole_rural,narrow,unlit').split(','), slow = { rain: 0.82, fog: 0.6 };
+  const ids = (process.argv[4] || 'pothole_hwy,closure,water_rock,pothole_rural,narrow,unlit').split(','), slow = { rain: 0.82, fog: 0.6 }, only = process.argv[5];
   for (const id of ids) for (const env of byId[id].env) for (const look of byId[id].looks || Object.keys(LOOKS)) {
-    const row = [1.2, 1.2].map((r, k) => { const q = { n: 0, c: 0, o: 0, t: 0, g: 0, why: {} }; if (k && !slow[look]) return null; for (let i = 1; i <= N; i++) {
-      const { S } = drive({ env, only: id, look, seed: i * 31 + 5, speed: ENVS[env].limit * (k ? 1 : slow[look] || 1), head: 2, r, looks: true, wander: 14, time: 60, straight: i % 2 === 0, each: (S, M) => answer(r)(S, M) });
-      q.t += S.t; for (const e of S.done) { const c = e.how === 'crash'; if (e.id) { q.n++; q.g += e.gap0; if (c) { q.c++; const w = `${S.hit.kind}${S.hit.rear ? " 后" : S.hit.side ? " 侧" : ""} ${(S.hit.v * 3.6).toFixed(0)}`; q.why[w] = (q.why[w] || 0) + 1; } } else { q.o++; q.why['其他 ' + e.name] = (q.why['其他 ' + e.name] || 0) + 1; } }
+    if (only && !only.split(',').includes(look)) continue;
+    const row = [1.2, 1.2].map((r, k) => { const q = { n: 0, c: 0, o: 0, g: 0, v: 0, why: {} }; if (k && !slow[look]) return null; for (let i = 1; i <= N || (q.n < N && i <= N * 3); i++) {
+      const { S } = drive({ env, only: id, look, seed: i * 31 + 5, speed: ENVS[env].limit * (k ? 1 : slow[look] || 1), head: 2, r, looks: true, wander: 14, time: 60, straight: i % 2 === 0, each: (S, M) => { answer(r)(S, M); honest(S); } });
+      for (const e of S.done) { const c = e.how === 'crash'; if (c && !e.id) e.name += S.hit.kind; if (e.id) { q.n++; q.g += e.gap0; q.v += e.v0 * 3.6; if (c) { q.c++; const w = `${S.hit.kind}${S.hit.rear ? ' 后' : S.hit.side ? ' 侧' : ''} ${(S.hit.v * 3.6).toFixed(0)}${i % 2 ? '' : ' 直'}`; q.why[w] = (q.why[w] || 0) + 1; } } else { q.o++; q.why['其他 ' + e.name] = (q.why['其他 ' + e.name] || 0) + 1; } }
     } return q; }), [a, b] = row, fail = a.n < N / 2 || a.c / a.n > 0.1; if (fail) bad++;
-    console.log(`${fail ? '✗' : '✓'} ${env.padEnd(5)} ${id.padEnd(13)} ${LOOKS[look].name} ${(ENVS[env].limit * (slow[look] || 1)).toFixed(0).padStart(3)} km/h  撞 ${a.c}/${a.n}  看见时离 ${(a.g / Math.max(a.n, 1)).toFixed(0)} 米  其他 ${a.o}  ${b ? `不减速的人 ${b.c}/${b.n}  ` : ''}${JSON.stringify(a.why)}`);
+    console.log(`${fail ? '✗' : '✓'} ${env.padEnd(5)} ${id.padEnd(13)} ${LOOKS[look].name} ${(ENVS[env].limit * (slow[look] || 1)).toFixed(0).padStart(3)} km/h  撞 ${a.c}/${a.n}  看见时 ${(a.g / Math.max(a.n, 1)).toFixed(0)} 米、${(a.v / Math.max(a.n, 1)).toFixed(0)} km/h  其他 ${a.o}  ${b ? `不减速的人 ${b.c}/${b.n}  ` : ''}${JSON.stringify(a.why)}`);
   }
 } else for (const d of MORE) for (const env of d.env) {
   if (!['all', env, d.id].includes(what)) continue; const row = [];

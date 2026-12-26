@@ -18,7 +18,12 @@ const follow = (S, max, min = 0.9) => { const f = leader(S); if (!f || f.a.role 
 const drop = (S, x, from, to = 1e9) => { S.actors = S.actors.filter((a) => !(a.role === 'traffic' && !a.script && Math.abs(a.x - x) < 2 && a.s > S.ego.s + from && a.s < S.ego.s + to)); };
 const mine = (S, a, k = 1.9) => Math.abs(S.ego.x - a.x) < k;
 const plain = (a) => a.role === 'traffic' && !a.script && !a.lat && dirOf(a) > 0;
-const near = { day: 1, overcast: 1, dusk: 0.9, rain: 0.8, night: 0.6, fog: 0.6 }; // how far off something flat on the road is noticed
+const near = { day: 1, overcast: 1, dusk: 0.9, rain: 0.8, night: 0.6, fog: 0.52 }; // how far off something flat on the road is noticed
+// On a motorway at night low beams show a hole or a rock only when it is too late to stop from the speed limit. As in life,
+// somebody has hit it already: they stand on the hard shoulder with the hazard lights on, their triangle by the line further back.
+const victim = (S, E, x, s) => { if (S.env !== 'hwy' || !(S.look === 'night' || S.look === 'fog')) return; put(S, pick(S, CARS), 7.5, s + range(S, 14, 30), { solid: true, hazard: true, brake: false }); put(S, 'triangle', x + 1.62, s - 95); if (S.look === 'night') E.lit = 165; };
+// Not over before the player is past it or down to walking pace.
+const until = (S, E, a) => { if (E.lit && E.onset !== null && gapTo(S, a) > -2 && S.ego.v > 6) E.calm = 0; };
 // Gap a driver needs when a slower vehicle moves in ahead: time to react to the closing speed, slowing to its speed, a bit over.
 const berth = (S, a, t = 2.3) => { const cl = Math.max(0, S.ego.v - a.u); return 3 + cl * t + (cl * cl) / (2 * S.mu * G * 0.75); };
 const free = { script: 0, force: undefined, ind: 0, wob: 0 }; // hands a vehicle back to ordinary traffic
@@ -155,10 +160,10 @@ export const MORE = [
     id: 'pothole_hwy', clear: 1, env: ['hwy'], name: '高速路面大坑',
     tip: '前车突然扭一下、颠一下，路上多半有坑。看到深色缺口先减速，旁边没车再小幅绕开；绕不开就把速度降下来，松开刹车直着压过去。',
     arm(S, E) {
-      const s = S.ego.s + 255, x = laneOf(S, S.ego.x); if (holes(S, E, s, [[pick(S, [-0.62, 0.62]), 0, range(S, 1.0, 1.25), range(S, 1.5, 2.3)], [range(S, -1.2, 1.2), range(S, 5, 8), 0.45, 0.6]], 17) === false) return false;
-      put(S, 'patch', x, s + 3, { l: 20 }); if (rnd(S) < 0.6) put(S, 'sign', 9.6, s - 110, { sign: 'bump' }); // the broken surface round it shows from further away than the hole
+      const s = S.ego.s + 255, x = laneOf(S, S.ego.x); if (holes(S, E, s, [[pick(S, [-0.62, 0.62]), 0, range(S, 1.0, 1.25), range(S, 1.5, 2.3)], [range(S, -1.2, 1.2), range(S, 5, 8), 0.45, 0.6]], 20) === false) return false;
+      put(S, 'patch', x, s + 3, { l: 20 }); victim(S, E, x, s); if (E.lit || rnd(S) < 0.6) put(S, 'sign', 9.6, s - 110, { sign: 'bump' }); // the broken surface round it shows from further away than the hole
     },
-    tick(S, E) { const a = byID(S, E.a); if (!a) return cancel(S); if (E.onset === null && gapTo(S, a) < Math.min(room(S, E), 95 * near[S.look])) { if (mine(S, a, 2.3)) live(S, E, a); else cancel(S); } },
+    tick(S, E) { const a = byID(S, E.a); if (!a) return cancel(S); until(S, E, a); if (E.onset === null && gapTo(S, a) < (E.lit || Math.min(room(S, E), 95 * near[S.look]))) { if (mine(S, a, 2.3)) live(S, E, a); else cancel(S); } },
   },
   {
     id: 'blowout', sit: 1, env: ['hwy'], name: '前面或旁边的车爆胎',
@@ -190,7 +195,7 @@ export const MORE = [
     tick(S, E, tt) {
       const b = byID(S, E.b), e = S.ego; if (!b) return cancel(S); const g = gapTo(S, b);
       if (!(tt < (E.nx || 0))) { E.nx = tt + 0.5; for (const a of S.actors) { if (!plain(a) || a.plan !== undefined || Math.abs(a.x - E.x) > 1.5 || a.s > b.s || a.s < e.s - 40 || b.s - a.s > 210) continue; const l = ENVS.hwy.lanes, i = l.indexOf(E.x), to = [l[i - 1], l[i + 1]].filter((q) => q !== undefined).find((q) => laneFree(S, a, q, 8, 5)); if (to !== undefined && rnd(S) < 0.35) { a.plan = to; a.planT = S.t + range(S, 0.8, 1.8); a.ind = Math.sign(to - a.x); } } } // everyone ahead merges
-      if (E.onset === null && g < Math.min(room(S, E, 1.5), S.look === 'fog' ? 110 : 230)) { if (mine(S, b)) live(S, E, b, byID(S, E.a)); else cancel(S); }
+      if (E.onset === null && g < Math.min(room(S, E, 1.5), S.look === 'fog' ? 80 : 230)) { if (mine(S, b)) live(S, E, b, byID(S, E.a)); else cancel(S); }
     },
   },
   {
@@ -356,7 +361,7 @@ export const MORE = [
     tick(S, E, tt) {
       const c = byID(S, E.a), b = byID(S, E.b), e = S.ego; if (!c || !b) return cancel(S); const g = gapTo(S, b), d = c.s - b.s;
       if (!E.far) { // the player's side is blocked: the other car has the right of way
-        if (d > 12 && g > 5) c.v0 = clamp(d / Math.max(g / Math.max(e.v, 4) + 0.3, 1), 12, 19); if (E.onset === null) { if (g < room(S, E, 1.15)) { if (mine(S, b, 2.6)) live(S, E, b, c); else cancel(S); } return; }
+        if (d > 12 && g > 5) c.v0 = clamp(d / Math.max(g / Math.max(e.v, 4) + 0.3, 1), 12, 19); if (E.onset === null) { if (g < Math.min(room(S, E, 1.15), S.look === 'fog' ? 65 : 999)) { if (mine(S, b, 2.6)) live(S, E, b, c); else cancel(S); } return; }
         if (d > -8 && S.t - E.onset < 10.5) E.calm = Math.min(E.calm, 0.4); return;
       }
       if (E.onset === null) { c.v0 = d > 34 ? clamp((d - 26) / Math.max((g - 88) / Math.max(e.v, 4), 0.8), 10, 19) : 13; if (d > 30) return; if (c.s - e.s < 62 + e.v * 2.4 || g < 25) { c.force = -5; later(S, c, [9, { ...free, blind: undefined }]); return cancel(S); } shift(c, -1.15, 1.6); c.force = 1.2; live(S, E, c, b); return; } // it comes round the lorry on the player's side
@@ -371,7 +376,7 @@ export const MORE = [
       E.a = put(S, p ? 'person' : 'moto', p ? 1.05 : 0.75, e.s + (p ? 225 : 175), { role: 'crosser', solid: true, u, dark: true, lamp: 0, fx: 'aside', ax: p ? 3.4 : 2.3, rt: 0.8 }).id;
       if (!S.actors.some((a) => a.role === 'traffic' && dirOf(a) < 0 && a.s > e.s + 330 && a.s < e.s + 430)) add(S, { kind: pick(S, CARS), x: -3.5, lane: -3.5, s: e.s + 400, u: 16, v0: 16, T: 1.4, h: Math.PI, role: 'traffic', think: 9 }); // its headlights show the silhouette
     },
-    tick(S, E, tt) { const a = byID(S, E.a); if (!a) return cancel(S); if (E.onset === null) { if (gapTo(S, a) < 66 * (E.vary ??= range(S, 0.95, 1.25))) { if (mine(S, a, 2.4)) live(S, E, a); else cancel(S); } else if (tt > 45) cancel(S); } },
+    tick(S, E, tt) { const a = byID(S, E.a); if (!a) return cancel(S); if (E.onset === null) { if (gapTo(S, a) < 55 * (E.vary ??= range(S, 0.95, 1.2))) { if (mine(S, a, 2.4)) live(S, E, a); else cancel(S); } else if (tt > 45) cancel(S); } },
   },
   {
     id: 'water_rock', clear: 1, env: ['rural', 'hwy'], name: '积水或落石挡在路上',
@@ -380,9 +385,9 @@ export const MORE = [
       const e = S.ego, f = leader(S), x = laneOf(S, e.x), hw = S.env === 'hwy', wet = S.look === 'rain' ? rnd(S) < 0.75 : S.look === 'overcast' ? rnd(S) < 0.4 : false; if (e.v < 9 || (f && f.gap < 60 && wet)) return false; const s = e.s + 250, sx = hw ? 9.7 : 4.7; if (S.actors.some((a) => ['water', 'rock'].includes(a.kind) && a.s > e.s)) return false; if (!wet && !openLane(S, x, 125)) return false; E.wet = wet;
       if (wet) { E.a = put(S, 'water', x + 0.2, s, { l: range(S, 14, 22), fx: 'water' }).id; put(S, 'sign', sx, s - 75, { sign: 'water' }); return; }
       S.hold = { x }; const k = hw ? range(S, -0.5, 0.6) : range(S, -0.7, 0.1); // on a narrow road there is room to pass on the right
-      E.a = put(S, 'rock', x + k, s, { solid: true, role: 'debris', size: 1 }).id; put(S, 'rock', x + k + 1.35, s + 2.2, { solid: true, role: 'debris', size: 0.6, l: 0.55, w: 0.55 }); put(S, 'rubble', x + 1.5, s + 1, {}); put(S, 'sign', sx, s - 80, { sign: 'rocks' });
+      E.a = put(S, 'rock', x + k, s, { solid: true, role: 'debris', size: 1 }).id; put(S, 'rock', x + k + 1.35, s + 2.2, { solid: true, role: 'debris', size: 0.6, l: 0.55, w: 0.55 }); put(S, 'rubble', x + 1.5, s + 1, {}); put(S, 'sign', sx, s - 80, { sign: 'rocks' }); victim(S, E, x, s);
     },
-    tick(S, E) { const a = byID(S, E.a); if (!a) return cancel(S); if (E.onset === null && gapTo(S, a) < Math.min(room(S, E, 1.1), (E.wet ? 130 : 115) * near[S.look])) { if (mine(S, a, 2.5)) live(S, E, a); else cancel(S); } },
+    tick(S, E) { const a = byID(S, E.a); if (!a) return cancel(S); until(S, E, a); if (E.onset === null && gapTo(S, a) < (E.lit || Math.min(room(S, E, 1.1), (E.wet ? 130 : 115) * near[S.look]))) { if (mine(S, a, 2.5)) live(S, E, a); else cancel(S); } },
   },
 ];
 
