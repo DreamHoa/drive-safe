@@ -36,7 +36,7 @@ const coax = (S, a, v, T, min = 6) => { if (a.ease || (a.todo && a.vk === undefi
 const press = (S) => { const c = chaser(S); if (c && c.gap < 150 && plain(c.a) && !c.a.big) coax(S, c.a, S.ego.v + (c.gap > 14 ? 7 : 1.5), 0.75); }; // the car behind comes up close
 const wantLeader = (S) => { EVENTS.find((d) => d.id === 'lead_brake').stage?.(S); const f = leader(S); if (f && f.head > 2.4 && plain(f.a) && S.ego.v > 8) coax(S, f.a, Math.max(S.ego.v * 0.72, 8)); };
 // While a scene is being set the car in front keeps the player's pace, two seconds ahead at most; whoever tailgates stays that close.
-const steady = (S) => { const f = leader(S); if (f && plain(f.a) && f.gap < 170) coax(S, f.a, S.ego.v + clamp((S.ego.v * 1.9 + 4 - f.gap) * 0.12, -5, 0)); };
+const steady = (S) => { const f = leader(S); if (f && plain(f.a) && f.gap < 170) coax(S, f.a, S.ego.v + clamp((S.ego.v * 1.9 + 4 - f.gap) * 0.12, -4, 0)); };
 // Nobody ahead in this lane for `clear` metres: the car in front pulls over if it can, else the danger waits.
 function openLane(S, x, clear) {
   const f = leader(S); if (f && f.gap < clear) { if (!plain(f.a) || f.gap < 12) return false; const y = freeSide(S, f.a, 10, 6); if (y === undefined) return false; const n = ahead(S, f.a, f.a.s, f.a.x, 1, true); if (n && n.a && n.a.s - S.ego.s < clear) return false; f.a.plan = undefined; f.a.ind = Math.sign(y - f.a.x); shift(f.a, y, 2.5); }
@@ -135,7 +135,9 @@ export const MORE = [
     },
   },
   {
-    id: 'blind_spot', sit: 1, env: ['hwy', 'city'], follow: 1, stage: wantLeader, name: '前车变慢，旁边盲区里正好有车',
+    id: 'blind_spot', sit: 1, env: ['hwy', 'city'], follow: 1, stage(S) { // whoever is beside or a little ahead in the next lane moves on, so that there is room for somebody to come up
+      wantLeader(S); const e = S.ego; if (e.v > 8) for (const a of S.actors) if (plain(a) && !a.big && Math.abs(a.x - e.x) > 2.4 && Math.abs(a.x - e.x) < 4.6 && a.s > e.s - 4 && a.s < e.s + 75) coax(S, a, e.v + 7, 0.8);
+    }, name: '前车变慢，旁边盲区里正好有车',
     tip: '刚才还在后视镜里的车突然不见了，它多半就在你旁边。前车变慢时先松油门，变道前一定要转头看一眼侧后方。',
     arm(S, E) {
       const e = S.ego, f = follow(S, 4.2, 1.1); if (!f || e.v < 8) return false; const ls = ENVS[S.env].lanes, i = ls.indexOf(laneOf(S, e.x)), far = S.env === 'hwy' ? 170 : 110; if (Math.abs(e.x - ls[i]) > 0.7) return false;
