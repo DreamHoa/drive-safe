@@ -29,15 +29,16 @@ export const SIZE = {
   scooter: [1.8, 0.7], person: [0.45, 0.5], child: [0.4, 0.42], dog: [0.95, 0.35], cow: [2.2, 0.75],
   ball: [0.24, 0.24], box: [0.8, 0.8], tyre: [0.75, 0.9], plank: [0.5, 1.7], door: [0.14, 1.05],
 };
-const COLORS = [0xe9eaeb, 0xe9eaeb, 0x1a1c20, 0x1a1c20, 0x8d9297, 0x5b6168, 0x7a1518, 0x1f3a63, 0xb9b3a5, 0x274038];
+// 25 parts, as on Chinese roads (build/fleet.md 3.4): white 10, black 5, grey 4, silver 2, one each of red, blue, beige, green
+const COLORS = [...Array(10).fill(0xe9eaeb), ...Array(5).fill(0x1a1c20), ...Array(4).fill(0x5b6168), 0x8d9297, 0x8d9297, 0x7a1518, 0x1f3a63, 0xb9b3a5, 0x274038];
 // Which cars people drive in 2026, as weights per road. A new model needs a line in SIZE and a weight here
 // (and in FAST if someone in a hurry may drive it); lorries and buses are added by the lanes themselves.
 export const MIX = {
-  hwy: { sedan: 30, suv: 25, hatch: 7, mpv: 12, ev: 25, old90: 1 },
-  city: { sedan: 22, suv: 18, hatch: 9, mpv: 8, ev: 25, taxi: 17, old90: 1 },
-  rural: { sedan: 27, suv: 25, hatch: 12, mpv: 12, ev: 20, old90: 4 },
+  hwy: { sedan: 36, suv: 24, hatch: 2, mpv: 13, ev: 25, old90: 0.3 }, // from the survey in build/fleet.md 4.5
+  city: { sedan: 29, suv: 20, hatch: 10, mpv: 9, ev: 26, taxi: 6, old90: 0.3 },
+  rural: { sedan: 35, suv: 24, hatch: 6, mpv: 21, ev: 14, old90: 1 },
 };
-const FAST = { sedan: 40, suv: 30, ev: 30 }; // what comes up from behind at 150-180 km/h
+const FAST = { sedan: 38, ev: 32, suv: 24, mpv: 6 }; // what comes up from behind at 150-180 km/h
 export const CARS = ['sedan', 'sedan', 'suv', 'suv', 'hatch', 'mpv', 'ev', 'ev']; // plain list for a quick pick
 export function weighted(S, table) { let r = rnd(S) * Object.values(table).reduce((a, b) => a + b, 0); for (const k in table) if ((r -= table[k]) < 0) return k; return Object.keys(table)[0]; }
 export const carKind = (S) => weighted(S, MIX[S.env]);
@@ -222,6 +223,7 @@ export function stepActors(S, dt) {
     if (a.release && S.t > a.release) { a.release = 0; a.force = undefined; a.script = 0; }
     // whoever froze sets off again, though never right in front of a car
     if (a.go && S.t > a.go && !(S.ego.v > 3 && a.s > S.ego.s - 5 && a.s - S.ego.s < 8 + S.ego.v * 4.5)) { a.go = 0; a.scared = false; a.yaw = 0; if (a.kind === 'door') { a.solid = false; a.closing = 1; } else if (a.h !== Math.PI) { a.a = 0; a.u = { cow: 1.6, person: 2, child: 3, tricycle: 3, scooter: 3.5, dog: 6 }[a.kind] || 5; } }
+    if (a.leave && S.t > a.leave && a.role === 'static' && Math.abs(a.s - S.ego.s) < 12) a.leave = S.t + 0.5; // not while the player is beside it
     if (a.leave && S.t > a.leave) { a.leave = 0; if (a.role === 'static') Object.assign(a, { role: 'traffic', v0: 27, T: 1.3, think: 2, hazard: false, h: 0, lane: laneOf(S, a.x) }); else { a.hidden = true; a.solid = false; } }
     if (a.role === 'traffic' && a.u < 0.3) { a.idle = (a.idle || 0) + dt; // standing about: nobody is left over from a danger that has ended, or stuck halfway into another lane
       if (a.script && !S.ev && a.idle > 6 && !a.release) { a.script = 0; a.force = undefined; a.blind = undefined; a.hazard = false; } if (a.lat && (a.lat.j = (a.lat.j || 0) + dt) > 2.5 && a.lat.t < a.lat.d * 0.35) { a.lat = null; a.lane = laneOf(S, a.x); a.idle = 0; } } else a.idle = 0;

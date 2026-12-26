@@ -44,7 +44,7 @@ export function drive(o) {
     }
     if (!on && S.t > M.moveT) { // ordinary driving: past slow cars when there is room, back off the shoulder afterwards
       const i = ls.indexOf(laneOf(S, e.x)), slow = f && f.gap < e.v * o.head * 1.6 && f.a.u < V - 2;
-      if (!ls.includes(M.lane) && !S.actors.some((a) => a.solid && a.role !== 'walker' && a.s > e.s - (M.lane < 0 ? 12 : 6) && a.s < e.s + (M.lane < 0 ? 60 : 25) && Math.abs(a.x - ls[0]) < 1.9 && !(M.lane < 0 && a.role === 'traffic' && a.u > e.v + 1))) M.lane = laneOf(S, e.x);
+      if (!ls.includes(M.lane) && !S.actors.some((a) => a.solid && a.role !== 'walker' && a.s > e.s - (M.lane < 0 ? 12 : 6) && a.s < e.s + (M.lane < 0 ? 60 : 25) && Math.abs(a.x - ls[0]) < 1.9 && !(M.lane < 0 && a.role === 'traffic' && a.u > e.v + 1)) && (M.lane < 0 || laneFree(S, me(S), ls[0], 8, 12))) M.lane = laneOf(S, e.x);
       else if (ls.length > 1 && o.wander && slow) { const x = o.looks ? side(12, 9) : ls[i - 1] ?? ls[i + 1]; if (x !== undefined) { M.lane = x; M.n++; } M.moveT = S.t + o.wander; }
     }
     if (seen && !settled && Math.abs(M.lane - e.x) > 1 && E.id === 'wrong_way') need = Math.min(need, g * 0.4); // moving out of its way matters more than stopping
