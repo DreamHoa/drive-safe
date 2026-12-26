@@ -104,7 +104,7 @@ export function laneFree(S, a, x, front = 10, back = 6) {
   for (const b of [...S.actors, { s: S.ego.s, x: S.ego.x, l: EGO.l, w: EGO.w, u: S.ego.v, solid: true, h: 0, ego: 1 }]) {
     if (b === a || (a.ego && b.ego) || !b.solid || b.role === 'walker' || b.role === 'parked') continue;
     if (Math.abs(b.x - x) > 1.9 && !(b.lat && Math.abs(b.lat.x1 - x) < 1.9)) continue;
-    const g = Math.abs(b.s - a.s) - (b.l + a.l) / 2, bu = b.u * Math.cos(b.h), f = b.s > a.s;
+    const g = Math.abs(b.s - a.s) - (b.l + a.l) / 2, bu = b.u * Math.cos(b.h), f = b.s > a.s; if (!f && b.yield !== undefined && b.yield === (a.ego ? 'ego' : a.id) && b.u < 7 && g > 6) continue; // has slowed down to let this one in
     if (g < (f ? front + Math.max(0, u - bu) * 2.6 : back + Math.max(0, bu - u) * 3.2)) return false;
   }
   return true;
@@ -122,34 +122,35 @@ export const FAR = { hwy: 520, city: 300, rural: 430 }, BACK = { hwy: 340, city:
 // Beyond this distance a vehicle is only a dot: scenes may be set up there without anyone noticing.
 export const seen = (S) => ({ hwy: 185, city: 125, rural: 165 })[S.env] * (S.look === 'fog' ? 0.6 : 1);
 // Drivers who catch up from behind: how often, how much faster than the player (m/s), and their top speed (km/h).
-const PASS = { hwy: { every: [2.5, 5.5], dv: [6, 12], cap: 185, fast: 0.45 }, city: { every: [6, 14], dv: [2, 7], cap: 88 }, rural: { every: [14, 30], dv: [3, 8], cap: 110 } };
+const PASS = { hwy: { every: [2.5, 5.5], dv: [6, 12], cap: 185, fast: 0.45, most: 38 }, city: { every: [6, 14], dv: [2, 7], cap: 88, most: 60 }, rural: { every: [14, 30], dv: [3, 8], cap: 110, most: 30 } };
 
+// Speed at which someone can turn up here without running into whoever is ahead.
+const calm = (S, x, s, dir, v) => { const f = ahead(S, null, s, x, dir); return f ? Math.min(v, Math.sqrt(f.v * Math.abs(f.v) + 7 * Math.max(0, f.g - 14) + 1) || 1) : v; };
 function spawnIn(S, L, s, o = {}) {
   const dense = S.look === 'fog' || S.look === 'rain' ? 0.82 : 1, tr = rnd(S) < L.trucks;
   let kind = tr ? (rnd(S) < (S.env === 'rural' ? 0.7 : 0.45) ? 'flatbed' : 'truck') : carKind(S); if (kind === 'old90' && S.env === 'hwy' && L.x < -3) kind = 'sedan'; if (S.env === 'city' && L.x !== -3.3 && rnd(S) < 0.07) kind = 'bus';
   const big = tr || kind === 'bus', v0 = (big ? range(S, Math.min(L.v[0], 74), Math.min(L.v[1], 88)) : range(S, L.v[0], L.v[1]) * (kind === 'old90' ? 0.94 : 1)) * KMH * dense * (S.look === 'fog' ? 0.8 : 1);
-  const near = ahead(S, null, s, L.x, L.opp ? -1 : 1);
-  return add(S, { kind, x: L.x, lane: L.x, s, u: near ? Math.min(v0, Math.max(near.v, v0 * 0.6)) : v0, v0, h: L.opp ? Math.PI : 0, T: range(S, 0.85, 1.7) + (S.mu < 0.7 ? 0.3 : 0), big, close: !big && rnd(S) < 0.22, rt: big ? range(S, 0.8, 1.3) : range(S, 0.6, 1.1), role: 'traffic', think: range(S, 0, 2), ...o });
+  return add(S, { kind, x: L.x, lane: L.x, s, u: calm(S, L.x, s, L.opp ? -1 : 1, v0), v0, h: L.opp ? Math.PI : 0, T: range(S, 0.85, 1.7) + (S.mu < 0.7 ? 0.3 : 0), big, close: !big && rnd(S) < 0.22, rt: big ? range(S, 0.8, 1.3) : range(S, 0.6, 1.1), role: 'traffic', think: range(S, 0, 2), ...o });
 }
 function overtakers(S) {
-  const e = S.ego, P = PASS[S.env]; S.passAt ??= S.t + range(S, 2, 6); if (S.t < S.passAt || (S.hold && S.hold.all)) return; S.passAt = S.t + range(S, ...P.every); if (e.v < 7) return;
+  const e = S.ego, P = PASS[S.env]; S.passAt ??= S.t + range(S, 2, 6); if (S.t < S.passAt || (S.hold && S.hold.all)) return; S.passAt = S.t + range(S, ...P.every); if (e.v < (S.env === 'hwy' ? 17 : 7) || S.actors.filter((a) => a.role === 'traffic').length > PASS[S.env].most) return; // nobody piles into a hold-up
   const lanes = ENVS[S.env].lanes, quick = (S.passQ ??= rnd(S) < (P.fast || 0)), s = e.s - (S.env === 'hwy' ? (quick ? 230 : 200) : BACK[S.env]), wet = S.look === 'fog' ? 0.75 : S.look === 'rain' ? 0.88 : 1;
   // whoever is in a hurry takes the emptiest lane
   const load = (x) => S.actors.filter((a) => Math.abs(a.x - x) < 2 && a.s > s - 20 && a.s < e.s + 60).length + (Math.abs(x - e.x) < 2 ? 1.5 : 0) + (x > 1 ? 0.8 : 0), x = quick ? lanes.reduce((p, q) => (load(q) < load(p) ? q : p)) : S.env === 'hwy' && rnd(S) < 0.8 ? pick(S, lanes.filter((l) => Math.abs(l - e.x) > 2 && Math.abs(l - e.x) < 5)) ?? lanes[1] : pick(S, lanes);
-  const fit = (q) => !S.actors.some((a) => Math.abs(a.x - x) < 2 && a.s < q + (quick ? 45 : 30) && a.s > q - 25 && a.role === 'traffic'), far = S.env === 'hwy' ? [0, 15, 30, 45, 60, 75].map((d) => s - d).find(fit) : fit(s) ? s : undefined;
+  const fit = (q) => !S.actors.some((a) => (Math.abs(a.x - x) < 2 || (a.lat && Math.abs(a.lat.x1 - x) < 2)) && a.s < q + (quick ? 45 : 30) && a.s > q - 25 && a.role === 'traffic'), far = S.env === 'hwy' ? [0, 15, 30, 45, 60, 75].map((d) => s - d).find(fit) : fit(s) ? s : undefined;
   if (far === undefined) { S.passAt = S.t + 0.7; return; } S.passQ = null; const v = Math.min(P.cap * KMH * wet, quick ? Math.max(range(S, 148, 182) * KMH * wet, e.v + 4) : e.v + range(S, ...P.dv)); if (v < e.v + 1) return;
   // some of them settle in alongside for a while, right where the mirrors do not reach
-  add(S, { kind: quick ? fastKind(S) : carKind(S), x, lane: x, s: far, u: v, v0: v, T: quick ? 0.6 : range(S, 0.7, 1.3), quick, close: rnd(S) < 0.35, pace: quick ? 0 : rnd(S) < 0.9 ? range(S, 8, 18) : undefined, role: 'traffic', think: range(S, 0, 2) });
+  add(S, { kind: quick ? fastKind(S) : carKind(S), x, lane: x, s: far, u: calm(S, x, far, 1, v), v0: v, T: quick ? 0.6 : range(S, 0.7, 1.3), quick, close: rnd(S) < 0.35, pace: quick ? 0 : rnd(S) < 0.9 ? range(S, 6, 14) : undefined, role: 'traffic', think: range(S, 0, 2) });
 }
 export function populate(S, first) {
   const e = S.ego, F = FAR[S.env], B = BACK[S.env];
   for (const L of LANES[S.env]) {
-    const inLane = S.actors.filter((a) => a.role !== 'parked' && a.role !== 'walker' && Math.abs((a.lane ?? a.x) - L.x) < 1.2).map((a) => a.s), k = `${L.x}`;
+    const inLane = S.actors.filter((a) => a.role !== 'parked' && a.role !== 'walker' && (Math.abs((a.lane ?? a.x) - L.x) < 1.2 || (a.lat && Math.abs(a.x - L.x) < 2.2))).map((a) => a.s), k = `${L.x}`;
     const hold = (S.hold && S.hold.x === L.x) || (S.hold && S.hold.all);
     if (first) { for (let s = e.s - B * 0.8 + range(S, 0, 40); s < e.s + F; s += L.gap * range(S, 0.55, 1.5)) if (Math.abs(L.x - e.x) > 1 || s > e.s + 45 || s < e.s - 30) spawnIn(S, L, s); continue; }
     S.want[k] ??= L.gap; const hi = Math.max(-1e9, ...inLane), lo = Math.min(1e9, ...inLane);
     if (!hold && hi < e.s + F - S.want[k]) { spawnIn(S, L, e.s + F); S.want[k] = L.gap * range(S, 0.5, 1.6); }
-    else if (!L.opp && lo > e.s - B + S.want[k]) { const a = spawnIn(S, L, e.s - B); if (a.v0 < e.v - 1) S.actors.pop(); else a.u = Math.min(a.u, a.v0); S.want[k] = L.gap * range(S, 0.6, 1.6); }
+    else if (!L.opp && lo > e.s - B + S.want[k] && !(S.env === 'hwy' && e.v < 14)) { const a = spawnIn(S, L, e.s - B); if (a.v0 < e.v - 1) S.actors.pop(); else a.u = Math.min(a.u, a.v0); S.want[k] = L.gap * range(S, 0.6, 1.6); }
   }
   if (!first) overtakers(S);
   if (S.env === 'city') {
@@ -166,44 +167,49 @@ export function populate(S, first) {
 }
 
 // ---- how they drive -----------------------------------------------------
+// Room in that lane, and no broken-down car standing further along it.
+const open = (S, a, x, front, back) => laneFree(S, a, x, front, back) && !S.actors.some((b) => b.role === 'static' && Math.abs(b.x - x) < 2 && b.s > a.s && b.s - a.s < 60 + a.u * 7);
 function think(S, a) { // lane choice of an ordinary driver
   if (a.lat || a.script || a.role !== 'traffic' || dirOf(a) < 0) return;
   const lanes = ENVS[S.env].lanes, mid = laneOf(S, a.x); if (a.u > 3 && !a.wob && !a.off && Math.abs(a.x - mid) > 0.3) return shift(a, mid, 2.5); // ended up off centre after swerving: ease back
   if (S.env === 'rural') return;
-  if (a.plan !== undefined) { if (S.t > a.planT) { if (laneFree(S, a, a.plan, a.u < 4 ? 5 : 10, a.u < 4 ? 3 : 6)) shift(a, a.plan, range(S, 2.2, 3.4)); else a.ind = 0; a.plan = undefined; } return; }
+  if (a.plan !== undefined) { if (S.t > a.planT) { if (open(S, a, a.plan, a.u < 4 ? 5 : 10, a.u < 4 ? 3 : 6)) shift(a, a.plan, range(S, 2.2, 3.4)); else a.ind = 0; a.plan = undefined; } return; }
   if (S.env === 'hwy' && !a.quick && S.actors.some((b) => b.quick && Math.abs(b.x - a.x) < 1.5 && b.v0 > a.v0 + 4 && a.s > b.s && a.s - b.s < Math.max(0, b.u - a.u) * 10 + 85)) { // someone in a great hurry behind: most let them by
-    const n = lanes.indexOf(mid), y = [lanes[n + 1], lanes[n - 1]].find((x) => x !== undefined && laneFree(S, a, x, 8, 5)); if (a.pace > 0 && Math.abs(a.s - S.ego.s) < 30) a.pace = 0; if (y !== undefined) { a.plan = y; a.planT = S.t + range(S, 0.3, 0.8); a.ind = Math.sign(y - a.x); return; }
+    const n = lanes.indexOf(mid), y = [lanes[n + 1], lanes[n - 1]].find((x) => x !== undefined && open(S, a, x, 8, 5)); if (a.pace > 0 && Math.abs(a.s - S.ego.s) < 30) a.pace = 0; if (y !== undefined) { a.plan = y; a.planT = S.t + range(S, 0.3, 0.8); a.ind = Math.sign(y - a.x); return; }
   }
   // someone standing in the next lane wants in: whoever can slow down comfortably leaves them a gap
-  a.yield = undefined; if (a.u > 5 && !a.big) for (const b of S.actors) if (b.beg !== undefined && Math.abs(b.beg - a.x) < 1 && b.s - a.s > 14 && (a.u * a.u - 16) / (2 * (b.s - a.s - 10)) < 2.4 && b.s - a.s < 90) { a.yield = b.id; break; }
+  a.yield = undefined; const e = S.ego, L0 = e.v < 4 && S.t > 3 ? ahead(S, null, e.s, e.x, 1, true) : null; // the player too, when stuck behind something
+  if (L0 && L0.v < 1 && L0.g < 30 && a.u > 5 && !a.big && Math.abs(a.x - e.x) > 2.4 && Math.abs(a.x - e.x) < 4.6 && e.s - a.s > 14 && e.s - a.s < 140 && (a.u * a.u - 16) / (2 * (e.s - a.s - 10)) < 2.4) a.yield = 'ego';
+  else if (a.u > 5 && !a.big) for (const b of S.actors) if (b.beg !== undefined && Math.abs(b.beg - a.x) < 1 && b.s - a.s > 14 && (a.u * a.u - 16) / (2 * (b.s - a.s - 10)) < 2.4 && b.s - a.s < 140) { a.yield = b.id; break; }
   if (a.beg === undefined) a.ind = 0; a.think -= 0.25; if (a.think > 0) return; a.think = (a.quick ? 0.6 : range(S, 1.2, 3)) * LEVELS[S.level].busy;
   const f = ahead(S, a, a.s, a.x, 1), i = lanes.indexOf(laneOf(S, a.x)); let to;
   // something slow ahead: look for a way past, the earlier the slower it is; whoever is stuck takes a smaller gap
   const still = f && f.v < 3, stuck = a.u < 4;
   if (a.quick && !still) { const way = (x) => { const q = ahead(S, a, a.s, x, 1); return q ? Math.min(a.v0, q.v + Math.max(0, q.g - a.l / 2 - 15) / 6) : a.v0; }, now = way(a.x); // in a hurry: whichever lane moves best
-    to = [lanes[i - 1], lanes[i + 1]].filter((x) => x !== undefined && way(x) > now + 2.5 && laneFree(S, a, x, 8, 5)).sort((p, q) => way(q) - way(p))[0]; }
-  else if (f && f.g - a.l / 2 < 16 + a.u * (still ? 4 : a.quick ? 3 : 1.6) && f.v < a.v0 - 2 && (!a.big || f.v < 5)) to = [lanes[i - 1], lanes[i + 1]].find((x) => x !== undefined && laneFree(S, a, x, stuck ? 6 : 14, stuck ? 4 : 9));
+    to = [lanes[i - 1], lanes[i + 1]].filter((x) => x !== undefined && way(x) > now + 2.5 && open(S, a, x, 8, 5)).sort((p, q) => way(q) - way(p))[0]; }
+  else if (f && f.g - a.l / 2 < 16 + a.u * (still ? 4 : a.quick ? 3 : 1.6) && f.v < a.v0 - 2 && (!a.big || f.v < 5)) to = [lanes[i - 1], lanes[i + 1]].find((x) => x !== undefined && open(S, a, x, stuck ? 6 : 14, stuck ? 4 : 9));
   a.beg = undefined; if (still && stuck) { if (to !== undefined) return shift(a, to, 2.4); a.beg = lanes[i - 1] ?? lanes[i + 1]; if (rnd(S) < 0.5 && lanes[i + 1] !== undefined) a.beg = lanes[i + 1]; a.ind = Math.sign(a.beg - a.x); a.think = 0.5; return; }
-  else if (S.env === 'hwy' && S.actors.some((b) => b.role === 'traffic' && Math.abs(b.x - a.x) < 1.5 && b.u > a.u + 5 && a.s - b.s > 0 && a.s - b.s < (b.u - a.u) * 7 + 15)) to = [lanes[i + 1], lanes[i - 1]].find((x) => x !== undefined && laneFree(S, a, x, 10, 6)); // lets someone much faster by
-  else if (S.env === 'hwy' && i === 0) { const d = a.s - S.ego.s; if (d > 0 && Math.abs(S.ego.x - a.x) < 1.5 && d / Math.max(S.ego.v, 1) < 1.8 && S.ego.v > a.u - 1 && rnd(S) < 0.3 && laneFree(S, a, lanes[1], 14, 9)) to = lanes[1]; }
+  else if (S.env === 'hwy' && S.actors.some((b) => b.role === 'traffic' && Math.abs(b.x - a.x) < 1.5 && b.u > a.u + 5 && a.s - b.s > 0 && a.s - b.s < (b.u - a.u) * 7 + 15)) to = [lanes[i + 1], lanes[i - 1]].find((x) => x !== undefined && open(S, a, x, 10, 6)); // lets someone much faster by
+  else if (S.env === 'hwy' && i === 0) { const d = a.s - S.ego.s; if (d > 0 && Math.abs(S.ego.x - a.x) < 1.5 && d / Math.max(S.ego.v, 1) < 1.8 && S.ego.v > a.u - 1 && rnd(S) < 0.3 && open(S, a, lanes[1], 14, 9)) to = lanes[1]; }
   if (to !== undefined) { a.plan = to; a.planT = S.t + (a.quick ? 0.4 : range(S, 0.7, 1.6)); a.ind = to > a.x ? 1 : -1; }
 }
 function drive(S, a, dt) { // intelligent-driver model: real closing speeds, real braking
   if (a.force === 0 && a.u > 3) { const q = ahead(S, a, a.s, a.x, dirOf(a), true); if (q && q.g - a.l / 2 < 3 + Math.max(0, a.u - q.v) * 1.2) { a.a = -6; a.brake = true; return; } }
   if (a.force !== undefined) { a.a = a.force; a.brake = a.force < -0.7; if (a.u <= 0 && a.force < 0) a.a = 0; return; }
-  const d = dirOf(a), f = ahead(S, a, a.s, a.x, d); let g = f ? f.g - a.l / 2 : 400, v = f ? f.v : 99;
+  const d = dirOf(a); let f = ahead(S, a, a.s, a.x, d); if (f && f.a && f.a.kind === 'block' && a.lat && a.u < 6) f = ahead(S, a, a.s, a.lat.x1, d); // the marker of a closed lane: whoever is already pulling out rolls past it
+  let g = f ? f.g - a.l / 2 : 400, v = f ? f.v : 99;
   if (a.lat) { const q = ahead(S, a, a.s, a.lat.x1, d); if (q && q.g - a.l / 2 < g) { g = q.g - a.l / 2; v = q.v; } }
   const mine = f && !f.a, wary = a.wary > S.t, T = wary ? Math.max(a.T, 1.4) : a.close && mine ? 0.42 : a.T; let v0 = a.v0; // some people sit on your bumper
   // people alongside often keep level with the player for a while, right where the mirrors do not reach
-  if (S.env === 'hwy' && a.pace === undefined && !a.big) { const d = a.s - S.ego.s, side = Math.abs(a.x - S.ego.x); if (side > 2.4 && side < 4.6 && d > -30 && d < 9 && Math.abs(a.u - S.ego.v) < 12 && S.ego.v > 14) a.pace = rnd(S) < 0.95 && !S.actors.some((b) => b.pace > 0 && Math.abs(b.s - S.ego.s) < 12 && Math.abs(b.x - a.x) < 2) ? range(S, 8, 18) : 0; }
+  if (S.env === 'hwy' && a.pace === undefined && !a.big) { const d = a.s - S.ego.s, side = Math.abs(a.x - S.ego.x); if (side > 2.4 && side < 4.6 && d > -30 && d < 9 && Math.abs(a.u - S.ego.v) < 12 && S.ego.v > 19) a.pace = rnd(S) < 0.95 && !S.actors.some((b) => b.pace > 0 && Math.abs(b.s - S.ego.s) < 12 && Math.abs(b.x - a.x) < 2) ? range(S, 6, 14) : 0; }
   else if (a.pace === 0 && Math.abs(a.s - S.ego.s) > 40) a.pace = undefined;
-  if (a.pace > 0) { const back = S.ego.s - a.s, side = Math.abs(a.x - S.ego.x); if (side > 2.4 && side < 4.6 && back > -5 && back < 28) { if (back < 9) a.pace = Math.max(0, a.pace - dt); v0 = Math.max(4, S.ego.v + clamp((back - 1.8) * 0.4, -1.5, 7)); if ((a.u > v0 || g > a.u + 12) && g > a.u * 0.6 + Math.max(0, a.u - v) * 4) { a.a = clamp((v0 - a.u) * 1.5, -2.5, 1.8); a.brake = false; return; } } }
-  const want = 2.2 + a.u * T + Math.max(0, (a.u * (a.u - v)) / (2 * Math.sqrt((a.big ? 0.8 : 1.6) * (a.quick ? 9 : 3)))), A = (a.big ? 0.9 : a.quick ? 2.6 : 1.8) * (a.u < v0 * 0.65 ? 1.65 : 1); // people pull away briskly after a hold-up
+  if (a.pace > 0 && S.ego.v > 19) { const back = S.ego.s - a.s, side = Math.abs(a.x - S.ego.x); if (side > 2.4 && side < 4.6 && back > -5 && back < 28) { if (back < 9) a.pace = Math.max(0, a.pace - dt); v0 = Math.max(4, S.ego.v + clamp((back - 1.8) * 0.4, -1.5, 7)); if ((a.u > v0 || g > a.u + 12) && g > a.u * 0.6 + Math.max(0, a.u - v) * 4) { a.a = clamp((v0 - a.u) * 1.5, -2.5, 1.8); a.brake = false; return; } } }
+  const want = (f && f.a && f.v < 0.5 && f.a.role !== 'traffic' && S.env !== 'rural' ? 6 : 2.2) + a.u * T + Math.max(0, (a.u * (a.u - v)) / (2 * Math.sqrt((a.big ? 0.8 : 1.6) * (a.quick ? 9 : 3)))), A = (a.big ? 0.9 : a.quick ? 2.6 : 1.8) * (a.u < v0 * 0.65 ? 1.65 : 1); // people pull away briskly after a hold-up
   let acc = A * Math.min(1 - (a.u / v0) ** 4, g < 250 ? 1 - (want / Math.max(g, 0.4)) ** 2 : 1); // whichever holds them back more: the speed they like or the car in front
   if (f && g > 4 && !(f.a ? f.a.a < -2.5 : f.dec)) acc = Math.max(acc, -(1 + (Math.max(0, a.u - v) ** 2 / (2 * Math.max(g - 3, 1))) * 1.7 + Math.max(0, 0.5 - g / Math.max(a.u, 1)) * 5)); // someone merged in close but is not slowing: just ease off until the gap is back
   if (f && g < 120 && (f.a ? f.a.a < -2.5 : f.dec)) { const b = S.mu * G * 0.9, need = (a.u * a.u) / (2 * Math.max(g - 2 + (v * v) / (2 * b), 1)); if (need > 2.2) acc = Math.min(acc, -need * 1.15); } // brake lights and a dipping nose: brakes just as hard
   if (v < a.u && g < 140) { const need = (a.u - v) ** 2 / (2 * Math.max(g - 1.5, 0.3)); if (need > 2.6) acc = Math.min(acc, -need * 1.15); }
-  const w = a.yield && byID(S, a.yield); if (w && w.s > a.s + 8) acc = Math.min(acc, clamp((16 - a.u * a.u) / (2 * Math.max(w.s - a.s - 12, 2)), -2.5, 0.5));
+  const w = a.yield === 'ego' ? S.ego : a.yield && byID(S, a.yield); if (w && w.s > a.s + 8) acc = Math.min(acc, clamp((16 - a.u * a.u) / (2 * Math.max(w.s - a.s - 12, 2)), -2.5, 0.5));
   a.a = clamp(acc, -S.mu * G * 0.94, A); a.brake = a.a < -0.9 || a.u < 0.3;
   if (mine && a.role === 'traffic' && S.env !== 'city') { a.push = a.v0 > S.ego.v + 3 && g < 9 + a.u * 0.6 ? (a.push || 0) + dt : 0; a.flash = a.push > 2 && (a.push % 5) < 1.1; } else if (!a.rush) a.flash = false;
 }
@@ -213,8 +219,11 @@ export function stepActors(S, dt) {
   for (const a of S.actors) {
     if (a.ease && S.t > a.ease) { a.ease = 0; a.v0 = a.v1; } // was held up for a while to set a scene
     if (a.release && S.t > a.release) { a.release = 0; a.force = undefined; a.script = 0; }
-    if (a.go && S.t > a.go) { a.go = 0; a.scared = false; a.yaw = 0; if (a.kind === 'door') { a.solid = false; a.closing = 1; } else if (a.h !== Math.PI) { a.a = 0; a.u = { cow: 1.6, person: 2, child: 3, tricycle: 3, scooter: 3.5, dog: 6 }[a.kind] || 5; } }
+    // whoever froze sets off again, though never right in front of a car
+    if (a.go && S.t > a.go && !(S.ego.v > 3 && a.s > S.ego.s && a.s - S.ego.s < 8 + S.ego.v * 4.5)) { a.go = 0; a.scared = false; a.yaw = 0; if (a.kind === 'door') { a.solid = false; a.closing = 1; } else if (a.h !== Math.PI) { a.a = 0; a.u = { cow: 1.6, person: 2, child: 3, tricycle: 3, scooter: 3.5, dog: 6 }[a.kind] || 5; } }
     if (a.leave && S.t > a.leave) { a.leave = 0; if (a.role === 'static') Object.assign(a, { role: 'traffic', v0: 27, T: 1.3, think: 2, hazard: false, h: 0, lane: laneOf(S, a.x) }); else { a.hidden = true; a.solid = false; } }
+    if (a.role === 'traffic' && a.u < 0.3) { a.idle = (a.idle || 0) + dt; // standing about: nobody is left over from a danger that has ended, or stuck halfway into another lane
+      if (a.script && !S.ev && a.idle > 6 && !a.release) { a.script = 0; a.force = undefined; a.blind = undefined; a.hazard = false; } if (a.lat && (a.lat.j = (a.lat.j || 0) + dt) > 2.5 && a.lat.t < a.lat.d * 0.35) { a.lat = null; a.lane = laneOf(S, a.x); a.idle = 0; } } else a.idle = 0;
     if (a.closing) a.open = Math.max(0, a.open - dt * 2);
     if (a.role === 'traffic') { if (th) think(S, a); drive(S, a, dt); }
     else if (a.ghost) { if (a.u < 9 && !a.lat && !a.off1 && a.x > -2 && !S.actors.some((b) => b !== a && b.role === 'traffic' && Math.abs(b.s - a.s) < 14 && b.x > a.x + 1) && !(Math.abs(S.ego.s - a.s) < 25 && S.ego.x > a.x + 1)) { a.off1 = 1; shift(a, 7.6, a.x > 2 ? 2.5 : 4); } const f = ahead(S, a, a.s, a.x, -1); a.a = f && f.g - a.l / 2 < 5 + (a.u * a.u) / 9 ? -7 : a.u > 8 ? -3.5 : a.u < 7 ? 1.5 : 0; a.hazard = true; } // going the wrong way and has noticed: creeps on, stops for what is in front, gets onto the shoulder when it can

@@ -6,14 +6,17 @@ export function drive(o) {
   const S = createDrive({ env: o.env, look: o.look || 'day', level: o.level || 'max', seed: o.seed, only: o.only || null, used: o.used || {}, side: 'R' }), dt = 1 / 60, M = { lane: laneOf(S, 0), moveT: 0, clash: 0, n: 0 };
   const V = o.speed * KMH, ls = ENVS[o.env].lanes, shoulder = o.env === 'rural' ? 3.1 : undefined; S.ego.v = Math.min(S.ego.v, V);
   // looks over the shoulder: room in that lane now, and nobody arriving there within five seconds
-  const clear = (x, front, back) => laneFree(S, me(S), x, front, back) && !S.actors.some((a) => { if (!a.solid || a.role === 'walker' || a.role === 'parked' || Math.abs(a.x - x) > 1.9) return false; const u = a.u * Math.cos(a.h), b = a.s < S.ego.s, c = b ? u - S.ego.v : S.ego.v - u; return c > 0.5 && (b ? gapBehind(S, a) : gapTo(S, a)) / c < 5; });
+  const letIn = (x) => S.ego.v < 4 && S.actors.some((a) => a.yield === 'ego' && Math.abs(a.x - x) < 1.9 && a.u < 7 && gapBehind(S, a) > 7) && !S.actors.some((a) => a.solid && !['walker', 'parked'].includes(a.role) && (Math.abs(a.x - x) < 1.9 || (a.lat && Math.abs(a.lat.x1 - x) < 1.9)) && gapBehind(S, a) < 7 && gapTo(S, a) < 4); // standing still, and someone has slowed down to let us in
+  const clear = (x, front, back) => letIn(x) || laneFree(S, me(S), x, front, back) && !S.actors.some((a) => { if (!a.solid || a.role === 'walker' || a.role === 'parked' || Math.abs(a.x - x) > 1.9) return false; const u = a.u * Math.cos(a.h), b = a.s < S.ego.s, c = b ? u - S.ego.v : S.ego.v - u; return c > 0.5 && (b ? gapBehind(S, a) : gapTo(S, a)) / c < 5; });
   const side = (front, back) => { const i = ls.indexOf(laneOf(S, S.ego.x)); return [ls[i - 1], ls[i + 1]].find((x) => x !== undefined && clear(x, front, back)); };
   const turn = (x) => { if (x !== undefined && x !== M.lane) { M.lane = x; M.n++; M.moveT = S.t + 3; } };
   while (S.t < o.time && S.state !== 'done') {
-    const e = S.ego, E = S.ev, f = leader(S), g = S.mu * G, on = E && E.onset !== null, seen = on && S.t - E.onset >= o.r, settled = Math.abs(M.lane - e.x) < 0.5; let need = 0, thr = e.v < V - 0.3 ? Math.min(1, (V - e.v) * 0.5) : 0, soft = 0;
+    const e = S.ego, E = S.ev, f0 = leader(S), out = f0 && f0.a.role !== 'traffic' && ls.length > 1 && ls.includes(M.lane) && f0.gap < 14 && (f0.gap > 4 || f0.a.kind === 'block') && e.v < 6 && Math.abs(M.lane - e.x) > 0.5, f = out ? null : f0, g = S.mu * G, on = E && E.onset !== null, seen = on && S.t - E.onset >= o.r, settled = Math.abs(M.lane - e.x) < 0.5; let need = 0, thr = e.v < V - 0.3 ? Math.min(1, (V - e.v) * 0.5) : 0, soft = 0;
+    if (out) thr = e.v < 3 ? 0.4 : 0; // stopped short of it: now pull out round it at walking pace
     if (f && f.gap < 160) { // ordinary following
-      const want = e.v * o.head + 3, close = Math.max(0, f.rel); if (f.gap < want + close * 2) thr = 0; if (f.gap < want * 0.8 && f.rel > -1.5) soft = 0.6 + (want * 0.8 - f.gap) * 0.1;
-      const n = close ** 2 / (2 * Math.max(f.gap - 3, 0.4)); if (n > 1.2 || f.gap < 5) soft = Math.max(soft, n * 1.2, f.gap < 4 && e.v > 0.5 ? 3 : 0);
+      const stand = ls.length > 1 && f.a.role !== 'traffic' && f.a.u < 1 ? 9 : 3, want = e.v * o.head + stand, close = Math.max(0, f.rel); if (f.gap < want + close * 2) thr = 0; if (f.gap < want * 0.8 && f.rel > -1.5) soft = 0.6 + (want * 0.8 - f.gap) * 0.1;
+      const n = Math.max(close ** 2 / (2 * Math.max(f.gap - stand, 0.4)), f.a.a < -2 && close > 0 ? e.v ** 2 / (2 * Math.max(f.gap - 2.5 + f.a.u ** 2 / (2 * -f.a.a), 0.5)) - 2 : 0); // its brake lights count as well as its speed
+      if (n > 1.2 || f.gap < 5) soft = Math.max(soft, n * 1.2, f.gap < 4 && e.v > 0.5 ? 3 : 0);
     }
     if (on && !seen) { soft = Math.min(soft, 0.5); thr = 0; } // has not taken it in yet
     let still = null;
@@ -21,20 +24,25 @@ export function drive(o) {
       const a = S.actors.find((q) => q.id === id); if (!a || a.hidden || E.rear) continue; const d = gapTo(S, a); if (d < -1) continue;
       const dx = a.x - e.x, vx = a.u * Math.sin(a.h), away = Math.abs(dx) > (a.w + 1.84) / 2 + 0.35 && !(a.lat && Math.abs(a.lat.x1 - e.x) < 2) && (vx === 0 || Math.sign(vx) === Math.sign(dx)) && !a.scared; if (away) continue;
       if (!still && a.u < 1 && ['static', 'debris', 'traffic'].includes(a.role)) still = a;
-      const stop = shoulder && a.role === 'debris' ? 7 : 2.5, cl = e.v - a.u * Math.cos(a.h) * (a.a < -2 ? 0 : 1); if (cl > 0) need = Math.max(need, a.a < -2 ? (e.v ** 2) / (2 * Math.max(d - 2.5 + (a.u ** 2) / (2 * -a.a), 0.5)) : cl ** 2 / (2 * Math.max(d - stop, 0.5)));
+      const stop = shoulder && a.role === 'debris' ? 7 : ls.length > 1 && a.u < 0.5 && ['static', 'works'].includes(a.role) ? 8 : 2.5, // leaves room to pull out round it
+        cl = e.v - a.u * Math.cos(a.h) * (a.a < -2 ? 0 : 1); if (cl > 0) need = Math.max(need, a.a < -2 ? (e.v ** 2) / (2 * Math.max(d - 2.5 + (a.u ** 2) / (2 * -a.a), 0.5)) : cl ** 2 / (2 * Math.max(d - stop, 0.5)));
     }
     if (f && f.a.role !== 'traffic' && f.gap < 60) still ??= f.a;
+    if (o.looks && ls.includes(M.lane) && M.lane !== laneOf(S, e.x) && Math.abs(e.x - laneOf(S, e.x)) < 0.9 && !clear(M.lane, 4, 3)) { M.lane = laneOf(S, e.x); M.moveT = S.t + 1; } // keeps looking until the car is really on its way over
     if (o.looks && settled && S.t > M.moveT && (!on || seen)) {
       if (seen && E.rear) { const a = S.actors.find((q) => q.id === E.a); if (a && Math.abs(a.x - e.x) < 1.9 && gapBehind(S, a) > 0) turn(side(4, 4)); } // let the fast one through
       else if (seen && E.id === 'overtaker') turn(2);
       else if (seen && E.id === 'wrong_way') turn(side(6, 4));
       else if (still && !o.straight && (need > g * 0.25 || e.v < 6)) { // something that will not move: round it, over the shoulder on a country road
-        if (shoulder) { if (e.v < 11 && gapTo(S, still) > Math.max(5, e.v * 2)) turn(shoulder); } else if (gapTo(S, still) > 2.5) turn(side(12, 5));
+        const mess = S.actors.filter((a) => a.solid && !a.hidden && a.u < 1 && ['static', 'debris'].includes(a.role) && a.s > e.s && a.s < still.s + 12); // everything lying there, not just the first piece
+        if (shoulder && mess.some((a) => a.x + a.w / 2 > shoulder - 1.45)) { // no room on the right: out over the middle line, once nobody is coming
+          if (e.v < 6 && gapTo(S, still) > 3 && !S.actors.some((a) => a.solid && !a.hidden && a !== still && a.x < still.x - 0.5 && a.x > -5 && a.s > e.s - 6 && a.s - e.s < 45 + a.u * 9 && a.role !== 'parked')) turn(Math.min(...mess.map((a) => a.x - a.w / 2)) - 1.37);
+        } else if (shoulder) { if (e.v < 11 && gapTo(S, still) > Math.max(5, e.v * 2)) turn(shoulder); } else if (gapTo(S, still) > 2.5) turn(side(12, 5));
       } else if (seen && !o.straight && need > g * 0.8) turn(side(6, 4));
     }
     if (!on && S.t > M.moveT) { // ordinary driving: past slow cars when there is room, back off the shoulder afterwards
       const i = ls.indexOf(laneOf(S, e.x)), slow = f && f.gap < e.v * o.head * 1.6 && f.a.u < V - 2;
-      if (!ls.includes(M.lane) && !S.actors.some((a) => a.solid && a.role !== 'walker' && a.s > e.s - 6 && a.s < e.s + 25 && Math.abs(a.x - ls[0]) < 1.9)) M.lane = laneOf(S, e.x);
+      if (!ls.includes(M.lane) && !S.actors.some((a) => a.solid && a.role !== 'walker' && a.s > e.s - (M.lane < 0 ? 12 : 6) && a.s < e.s + (M.lane < 0 ? 60 : 25) && Math.abs(a.x - ls[0]) < 1.9 && !(M.lane < 0 && a.role === 'traffic' && a.u > e.v + 1))) M.lane = laneOf(S, e.x);
       else if (ls.length > 1 && o.wander && slow) { const x = o.looks ? side(12, 9) : ls[i - 1] ?? ls[i + 1]; if (x !== undefined) { M.lane = x; M.n++; } M.moveT = S.t + o.wander; }
     }
     if (seen && !settled && Math.abs(M.lane - e.x) > 1 && E.id === 'wrong_way') need = Math.min(need, g * 0.4); // moving out of its way matters more than stopping

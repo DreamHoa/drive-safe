@@ -1,0 +1,3 @@
+import { laneFree, me, gapTo, gapBehind, leader } from '/home/claude/drive-safe/site/js/sim.js';
+import { drive } from '/home/claude/drive-safe/test/driver.mjs';
+let l=0;drive({env:'hwy',seed:23,speed:116,head:2,r:1.1,looks:true,wander:5,time:130,each(S,M){if(S.t-l<1||S.t<76)return;l=S.t;const f=leader(S);console.log(S.t.toFixed(0),'lane',M.lane,'x',S.ego.x.toFixed(1),'v',S.ego.v.toFixed(1),f&&f.a.kind+f.a.role+gapTo(S,f.a).toFixed(1),'free',laneFree(S,me(S),0,12,5),'ev',S.ev?.id,S.actors.filter(a=>Math.abs(a.x)<1.9&&a.role==='traffic'&&Math.abs(a.s-S.ego.s)<90).sort((a,b)=>b.s-a.s).map(a=>`${(a.s-S.ego.s).toFixed(0)}v${a.u.toFixed(0)}${a.yield?'y'+a.yield:''}`).join(' '))}});

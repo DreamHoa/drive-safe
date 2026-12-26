@@ -30,6 +30,7 @@ const slack = (S, a, dec = 1) => { const b = S.mu * G * 0.96, v = Math.max(S.ego
 // How far ahead a roadside danger is set up; country roads are slower, so nearer.
 const out = (S) => (S.env === 'rural' ? 160 : 205);
 const scripted = (a) => { a.script = 1; a.plan = undefined; a.ind = 0; return a; };
+const fake = (S, E, p) => rnd(S) < p && !S.tries[E.id]; // only the warning sign, nothing follows; never twice running for the same kind
 const onRoad = (S) => S.ego.v > 6;
 const midblock = (s) => Math.abs(s - Math.round(s / CROSS) * CROSS) > 30;
 // Someone the player is following. Never sprung on a driver who is still closing in and could not stop in time.
@@ -64,26 +65,30 @@ function wantLeader(S) {
   if (f && f.a.role === 'traffic' && f.head < 2.8) { if (free(f.a) && !f.a.big && f.a.v0 < S.cruise) ease(S, f.a, S.cruise + 0.3); return f; }
   const c = nearest(S, (a) => free(a) && !a.big && Math.abs(a.x - x) > 2.6 && Math.abs(a.x - x) < 4.4 && gapTo(S, a) > 6 + e.v * 0.5);
   if (c && gapTo(S, c) < e.v * 2.6) { ease(S, c, S.cruise + 0.3, 25); if (c.u > e.v - 2.5 && laneFree(S, c, x, 10, 6 + e.v * 0.4)) merge(S, c, x); }
-  else for (const a of [c, f && f.a]) if (a && free(a) && gapTo(S, a) < 230) ease(S, a, Math.max(S.cruise - 6, own(a) * 0.65), 3);
+  else for (const a of [c, f && f.a]) if (a && free(a) && gapTo(S, a) < 230) ease(S, a, Math.max(S.cruise - 6, own(a) * 0.72), 3);
   return null;
 }
+// Whoever is right beside this car drops back a little, so that it could change lanes.
+const roomBeside = (S, a) => { if (freeSide(S, a) === undefined) for (const b of S.actors) if (free(b) && Math.abs(b.x - a.x) > 2 && Math.abs(b.x - a.x) < 4.4 && b.s < a.s + 14 && b.s > a.s - 24) ease(S, b, Math.max(S.cruise - 5, own(b) * 0.7), 2); };
 // A lorry to come up to, in the next lane or in this one.
-function wantTruck(S, flat) {
+function wantTruck(S, flat, beside) {
   const e = S.ego, x = laneOf(S, e.x), ok = (a) => a.big && a.kind !== 'bus' && free(a) && (!flat || a.kind === 'flatbed'); let t = nearest(S, (a) => ok(a) && gapTo(S, a) > 15 && gapTo(S, a) < seen(S) + 90);
   if (!t) { // one of the dots in the distance turns out to be a lorry
-    const far = seen(S) + 5, c = nearest(S, (a) => free(a) && a.s > e.s + far && a.s < e.s + far + 90 && Math.abs(a.x - x) < 4.4);
+    const far = seen(S) + 5, c = nearest(S, (a) => free(a) && a.s > e.s + far && a.s < e.s + far + 90 && Math.abs(a.x - x) < 4.4 && !(beside && Math.abs(a.x - x) < 2));
     if (c) { t = c; Object.assign(c, { kind: flat ? 'flatbed' : pick(S, ['truck', 'flatbed']), big: true, l: 9.6, w: 2.6, close: false, v0: c.ease ? c.v0 : range(S, 74, 86) * KMH * (S.env === 'hwy' ? 1 : 0.72) }); }
     else if (!S.actors.some((a) => Math.abs(a.x - x) < 2 && a.s > e.s + far && a.s < e.s + far + 75)) t = add(S, { kind: flat ? 'flatbed' : 'truck', x, lane: x, s: e.s + far + 40, u: 17, v0: range(S, 74, 84) * KMH * (S.env === 'hwy' ? 1 : 0.72), T: 1.3, big: true, role: 'traffic', think: 2 });
     else return;
   }
   if (Math.abs(t.x - x) > 4.4) { const y = laneOf(S, (t.x + x) / 2); if (laneFree(S, t, y, 12, 8)) merge(S, t, y); }
-  if (gapTo(S, t) > e.v * 3) ease(S, t, Math.max(S.cruise - 10, own(t) * (S.env === 'hwy' ? 0.72 : 0.55)), 3);
+  if (S.env === 'rural') { const f = leader(S); if (f && f.a !== t && f.a.s < t.s && free(f.a) && !f.a.big && f.gap > 30 && f.gap < 130 && t.s - f.a.s < 170) Object.assign(f.a, { role: 'shoulder', lane: 99, a: -1.7, brake: true, ind: 1, lat: { x0: f.a.x, x1: 4, t: 0, d: 3.5 } }); } // the car in between pulls over
+  if (beside && Math.abs(t.x - x) < 2 && gapTo(S, t) > 40) { const l = ENVS[S.env].lanes, i = l.indexOf(x), y = [l[i + 1], l[i - 1]].find((q) => q !== undefined && laneFree(S, t, q, 10, 7)); if (y !== undefined) merge(S, t, y); }
+  if (gapTo(S, t) > e.v * 3) ease(S, t, Math.max(S.cruise - 12, own(t) * 0.72), 3);
 }
 // Someone running across stops dead in front of the car and stays there, staring, until it is no longer about to hit them.
 function startle(S, E, a, x, speed) {
   const past = a.h < 0 ? a.x < x : a.x > x;
   if (!E.froze && past) { E.froze = S.t; a.u = 0; a.scared = true; }
-  const k = S.t - E.froze; if (E.froze && a.scared && k > 1.3 && (k > 4.5 || S.ego.v < 3 || gapTo(S, a) / S.ego.v > 2)) { a.u = speed; a.scared = false; }
+  const k = S.t - E.froze; if (E.froze && a.scared && k > 1.3 && (S.ego.v < 3 || gapTo(S, a) < -EGO.l - 3 || gapTo(S, a) / S.ego.v > 4.5)) { a.u = speed; a.scared = false; }
 }
 // Distance at which slowing to someone's speed is still possible for a driver who takes 1.4 s to react.
 const near = (S, cl) => { const c = Math.max(cl, 0); return 2 + c * 1.5 + (c * c) / (2 * S.mu * G * 0.7); };
@@ -96,7 +101,7 @@ export const EVENTS = [
     id: 'lead_brake', sit: 1, env: ['hwy', 'city', 'rural'], follow: 1, name: '跟车时前车突然急刹',
     tip: '刹车灯一亮就松油门、踩刹车，同时看一眼后视镜：后面的车跟得近，就别刹得比需要的更狠。平时隔开 3 秒的车程，雨天再加长。',
     stage: wantLeader,
-    arm(S, E) { const f = follow(S, 3); if (!f) return false; const a = scripted(f.a); E.a = a.id; E.fake = rnd(S) < 0.18; E.cue = rnd(S) < 0.6 ? range(S, 0.7, 1.8) : 0; E.hard = range(S, 0.68, 1); E.full = rnd(S) < 0.25; },
+    arm(S, E) { const f = follow(S, 3); if (!f) return false; const a = scripted(f.a); E.a = a.id; E.fake = fake(S, E, 0.18); E.cue = rnd(S) < 0.6 ? range(S, 0.7, 1.8) : 0; E.hard = range(S, 0.68, 1); E.full = rnd(S) < 0.25; },
     tick(S, E, tt) {
       const a = byID(S, E.a); if (!a) return cancel(S);
       if (E.onset === null) { // first a touch of the brakes, then the real thing
@@ -108,7 +113,8 @@ export const EVENTS = [
   {
     id: 'cutout_brake', sit: 1, env: ['hwy', 'city'], follow: 1, name: '前车突然变道，前前车正在急刹',
     tip: '前车突然变道，往往是它看到了你看不到的危险。看见它猛打方向，先刹车，不要等看清了再动。',
-    stage(S) { const f = wantLeader(S), n = f && ahead(S, f.a, f.a.s, f.a.x, 1, true); if (n && free(n.a) && n.g > 100) ease(S, n.a, Math.max(S.cruise - 5, own(n.a) * 0.7), 3); },
+    stage(S) { const f = wantLeader(S), n = f && ahead(S, f.a, f.a.s, f.a.x, 1, true); if (n && free(n.a) && n.g > 75) ease(S, n.a, Math.max(S.cruise - 6, own(n.a) * 0.65), 3);
+      if (f) roomBeside(S, f.a); },
     arm(S, E) {
       const f = follow(S, 3); if (!f) return false; const n = ahead(S, f.a, f.a.s, f.a.x, 1, true); if (!n || n.a.role !== 'traffic' || n.a.script || n.g > 135 || slack(S, n.a) < 1.4) return false; const x = freeSide(S, f.a); if (x === undefined) return false;
       E.a = scripted(f.a).id; E.b = scripted(n.a).id; E.x = x; E.lo = rnd(S) < 0.6 ? n.a.u * range(S, 0.2, 0.4) : -1; f.a.blind = n.a.id; n.a.force = -Math.min(9, S.mu * G * 0.96);
@@ -123,7 +129,7 @@ export const EVENTS = [
   {
     id: 'cutout_static', sit: 1, env: ['hwy'], follow: 1, name: '前车突然变道，露出停着的故障车',
     tip: '跟车时前方是盲区。跟得近，露出故障车时已经来不及刹停，只能靠事先留出的车距。旁边确认没车，才能打方向绕开。',
-    stage: wantLeader,
+    stage(S) { const f = wantLeader(S); if (f && f.a.role === 'traffic') roomBeside(S, f.a); },
     arm(S, E) {
       const f = follow(S, 3); if (!f || f.a.u < 16) return false; const x = freeSide(S, f.a); if (x === undefined) return false;
       const D = Math.max(seen(S) + 10, gapTo(S, f.a) + 140); if (!clearLane(S, laneOf(S, f.a.x), D + 20, f.a)) return false; scripted(f.a);
@@ -131,7 +137,7 @@ export const EVENTS = [
     },
     tick(S, E) {
       const a = byID(S, E.a), b = byID(S, E.b); if (!a || !b) return cancel(S); if (E.onset !== null) return;
-      const m = ahead(S, a, a.s, a.x, 1, true); if (m && m.a.s < b.s && m.v < a.u - 3) return cancel(S);
+      const m = ahead(S, a, a.s, a.x, 1, true); if (m && m.a.s < b.s && m.v < a.u - 3 && !(m.a.lat && Math.abs(m.a.lat.x1 - a.x) > 2)) return cancel(S);
       const g = b.s - a.s - (a.l + b.l) / 2, need = Math.max(room(S, E) - gapTo(S, a) - a.l, a.u * 1.05); if (g < Math.min(need, a.u * 2.6)) { shift(a, freeSide(S, a, 0, 1) ?? E.x, 1.1); a.blind = b.id; if (inLane(S, b) && gapTo(S, a) < S.ego.v * 3.4) live(S, E, b); else cancel(S); }
     },
   },
@@ -143,7 +149,7 @@ export const EVENTS = [
       if (!onRoad(S)) return false; const v = S.ego.v, b = S.mu * G * 0.75;
       // room to answer it: a second of closing, plus slowing to its speed, plus a little
       const c = S.actors.find((a) => { if (a.role !== 'traffic' || a.script || a.lat || dirOf(a) < 0 || a.u < 5) return false; const dx = Math.abs(a.x - S.ego.x); if (dx < 2.6 || dx > 4.4) return false; const g = gapTo(S, a), cl = Math.max(0, v - a.u); return g > 3 + cl * 2.5 + (cl * cl) / (2 * b) && g < 20 + cl * 4.5 + (cl * cl) / (2 * b); });
-      if (!c) return false; const f = leader(S); if (f && f.gap < gapTo(S, c) + c.l + 4) return false; scripted(c); E.a = c.id; E.cue = range(S, 0.7, 1.4); E.lamp = rnd(S) < 0.6; E.fake = rnd(S) < 0.18; E.soft = rnd(S) < 0.4; c.ind = E.lamp ? Math.sign(S.ego.x - c.x) : 0; c.force = 0;
+      if (!c) return false; const f = leader(S); if (f && f.gap < gapTo(S, c) + c.l + 4) return false; scripted(c); E.a = c.id; E.cue = range(S, 0.7, 1.4); E.lamp = rnd(S) < 0.6; E.fake = fake(S, E, 0.18); E.soft = rnd(S) < 0.4; c.ind = E.lamp ? Math.sign(S.ego.x - c.x) : 0; c.force = 0;
     },
     tick(S, E, tt) {
       const c = byID(S, E.a); if (!c) return cancel(S);
@@ -157,10 +163,10 @@ export const EVENTS = [
     // it starts to lean over while there is still room to fall back behind it
     id: 'truck_drift', sit: 1, env: ['hwy'], name: '超车时大货车压过来',
     tip: '货车侧面盲区很大，司机很可能看不到你。不要和货车并排行驶；它一晃就先减速退出，或者快速超过去。',
-    stage: (S) => wantTruck(S),
+    stage: (S) => wantTruck(S, false, true),
     arm(S, E) {
       if (!onRoad(S)) return false; const c = S.actors.find((a) => { if (!a.big || a.script || a.lat || a.role !== 'traffic') return false; const dx = Math.abs(a.x - S.ego.x), cl = S.ego.v - a.u, g = gapTo(S, a); return dx > 2.6 && dx < 4.4 && cl > 1 && g > near(S, cl) + cl && g < near(S, cl) + 12 + cl * 3.5; });
-      if (!c) return false; scripted(c); E.a = c.id; E.x = c.x; c.force = 0; c.wob = 0.32; E.fake = rnd(S) < 0.18; E.cue = range(S, 0.8, 1.4);
+      if (!c) return false; scripted(c); E.a = c.id; E.x = c.x; c.force = 0; c.wob = 0.32; E.fake = fake(S, E, 0.18); E.cue = range(S, 0.8, 1.4);
     },
     tick(S, E, tt) {
       const c = byID(S, E.a); if (!c) return cancel(S);
@@ -197,7 +203,7 @@ export const EVENTS = [
     tip: '高速上最危险的就是车流尾部。看到前面成片的刹车灯，马上减速并打开双闪，同时盯住后视镜，提醒后车。',
     arm(S, E) {
       if (S.ego.v < 15) return false; S.actors = S.actors.filter((a) => !(a.role === 'traffic' && a.s > S.ego.s + 270)); S.hold = { all: 1 }; E.ids = [];
-      for (const x of ENVS.hwy.lanes) { let s = S.ego.s + 370 + range(S, 0, 14); for (let i = 0; i < 2; i++) { const a = add(S, { kind: x > 0 && rnd(S) < 0.5 ? 'truck' : carKind(S), x, lane: x, s, u: range(S, 2, 5), v0: 31, T: 1.2, role: 'traffic', force: 0, brake: true, script: 1, hazard: i === 0 && rnd(S) < 0.5, think: 1 }); E.ids.push(a.id); s += a.l / 2 + range(S, 5, 9); } }
+      for (const x of ENVS.hwy.lanes) { let s = S.ego.s + 368 + range(S, 0, 14); const u = range(S, 2, 5); for (let i = 0; i < 2; i++) { const a = add(S, { kind: x > 0 && rnd(S) < 0.5 ? 'truck' : carKind(S), x, lane: x, s, u, v0: 31, T: 1.2, role: 'traffic', force: 0, brake: true, script: 1, hazard: i === 0 && rnd(S) < 0.5, think: 1 }); E.ids.push(a.id); a.s += a.l / 2; s = a.s + a.l / 2 + range(S, 2.8, 6); } }
     },
     tick(S, E, tt) {
       const as = E.ids.map((i) => byID(S, i)).filter(Boolean), f = leader(S), mine = f && (as.includes(f.a) || f.a.a < -2.2) ? f.a : null; for (const a of as) if (a.force === 0) a.brake = true;
@@ -208,14 +214,14 @@ export const EVENTS = [
   {
     id: 'dog', clear: 1, env: ['hwy', 'rural'], name: '动物窜上公路',
     tip: '看到路边有动物就先收油。它冲出来时握稳方向、直线减速，不要猛打方向。车速高时，躲避失控往往更危险。',
-    arm(S, E) { if (!onRoad(S)) return false; E.a = add(S, { kind: 'dog', x: S.env === 'hwy' ? 8.4 : 4.6, lane: 99, s: S.ego.s + out(S), h: -0.4, role: 'crosser' }).id; E.fake = rnd(S) < 0.25; },
+    arm(S, E) { if (!onRoad(S)) return false; E.a = add(S, { kind: 'dog', x: S.env === 'hwy' ? 8.4 : 4.6, lane: 99, s: S.ego.s + out(S), h: -0.4, role: 'crosser' }).id; E.fake = fake(S, E, 0.25); },
     tick(S, E) { const d = byID(S, E.a); if (!d) return cancel(S); if (E.onset === null) { if (gapTo(S, d) < room(S, E, 0.95)) { if (E.fake) { d.h = 1.9; d.u = 3; return cancel(S); } d.h = -Math.PI / 2; d.u = range(S, 6.5, 9); E.x = S.ego.x; live(S, E, d); } } else startle(S, E, d, E.x + 0.2, 6); },
   },
   {
     id: 'runner', clear: 1, env: ['hwy', 'rural'], name: '行人突然横穿公路',
     tip: '看到路边有人、有停着的车，就先收油，尽量让出靠边的车道。夜里穿深色衣服的人，往往几十米内才看得见。',
     arm(S, E) {
-      if (!onRoad(S)) return false; const s = S.ego.s + out(S), hw = S.env === 'hwy'; E.fake = rnd(S) < 0.3;
+      if (!onRoad(S)) return false; const s = S.ego.s + out(S), hw = S.env === 'hwy'; E.fake = fake(S, E, 0.3);
       if (hw) E.c = add(S, { kind: carKind(S), x: 7.5, lane: 99, s: s - 5, hazard: true, role: 'shoulder' }).id; // a breakdown on the hard shoulder with someone standing by it
       E.a = add(S, { kind: 'person', x: hw ? 6.9 : 4.1, lane: 99, s, h: -Math.PI / 2, dark: S.look === 'night' || rnd(S) < 0.4, role: 'crosser' }).id; E.u = range(S, 2.8, 4.4);
     },
@@ -261,7 +267,7 @@ export const EVENTS = [
   {
     id: 'ped_bus', sit: 1, env: ['city'], name: '公交车前突然有人冲出（鬼探头）',
     tip: '经过停着的公交车或大车时，先降到 30 km/h 左右，脚放在刹车上，并尽量离它远一点。',
-    arm(S, E) { if (!onRoad(S)) return false; const b = nearest(S, (a) => a.role === 'parked' && a.kind === 'bus' && a.s > S.ego.s + 60 && a.s < S.ego.s + 160); if (!b) return false; E.a = add(S, { kind: 'person', x: 3.75, lane: 99, s: b.s + b.l / 2 + 0.85, h: -Math.PI / 2, role: 'crosser' }).id; E.fake = rnd(S) < 0.3; E.u = range(S, 2, 3.2); for (let i = 0; i < 2; i++) add(S, { kind: 'person', x: 5.2 + i * 0.7, s: b.s - 2 + i * 1.7, u: 0, h: -1.6, role: 'walker', solid: false }); },
+    arm(S, E) { if (!onRoad(S)) return false; const b = nearest(S, (a) => a.role === 'parked' && a.kind === 'bus' && a.s > S.ego.s + 60 && a.s < S.ego.s + 160); if (!b) return false; E.a = add(S, { kind: 'person', x: 3.75, lane: 99, s: b.s + b.l / 2 + 0.85, h: -Math.PI / 2, role: 'crosser' }).id; E.fake = fake(S, E, 0.3); E.u = range(S, 2, 3.2); for (let i = 0; i < 2; i++) add(S, { kind: 'person', x: 5.2 + i * 0.7, s: b.s - 2 + i * 1.7, u: 0, h: -1.6, role: 'walker', solid: false }); },
     tick(S, E) {
       const p = byID(S, E.a); if (!p) return cancel(S);
       if (!E.go) { if (gapTo(S, p) < room(S, E) + (S.ego.v * 1.75) / E.u) { E.go = 1; p.u = E.u; E.x = S.ego.x; } return; }
@@ -279,7 +285,7 @@ export const EVENTS = [
     id: 'scooter', sit: 1, env: ['city'], name: '电动车突然横穿',
     tip: '超越电动车前先减速，左右至少留 1 米以上。骑车人回头、减速或车身一歪，都是要拐弯的信号。',
     stage(S) { if (!S.actors.some((a) => a.rider && gapTo(S, a) > 40 && gapTo(S, a) < 200)) add(S, { kind: 'scooter', x: 1.5, lane: 99, s: S.ego.s + seen(S) + 10, u: range(S, 4.6, 6), role: 'rider', rider: 1 }); },
-    arm(S, E) { if (!onRoad(S)) return false; const c = S.actors.find((a) => { const cl = S.ego.v - a.u, g = gapTo(S, a); return a.rider && !a.script && cl > 1.5 && g > room(S, E) - 6 + cl * 1.2 && g < room(S, E) + cl * 2 + 25 && a.x > S.ego.x; }); if (!c) return false; c.script = 1; c.wob = 0.35; c.a = -0.8; E.a = c.id; E.fake = rnd(S) < 0.2; },
+    arm(S, E) { if (!onRoad(S)) return false; const c = S.actors.find((a) => { const cl = S.ego.v - a.u, g = gapTo(S, a); return a.rider && !a.script && cl > 1.5 && g > room(S, E) - 6 + cl * 1.2 && g < room(S, E) + cl * 2 + 25 && a.x > S.ego.x; }); if (!c) return false; c.script = 1; c.wob = 0.35; c.a = -0.8; E.a = c.id; E.fake = fake(S, E, 0.2); },
     tick(S, E) {
       const c = byID(S, E.a); if (!c) return cancel(S);
       if (E.onset === null) { if (c.u < 4) c.a = 0; if (gapTo(S, c) > room(S, E)) return; c.wob = 0; c.a = 0; if (E.fake) { c.script = 0; return cancel(S); } c.yaw = -2.4; E.x = S.ego.x; live(S, E, c); return; }
@@ -289,7 +295,7 @@ export const EVENTS = [
   {
     id: 'door', env: ['city'], name: '路边车突然开门',
     tip: '路过停着的车，留出一个车门的宽度（约 1 米）。刹车灯刚灭、车里有人，都说明随时可能开门。',
-    arm(S, E) { if (!onRoad(S) || S.ego.x < -1.2) return false; const c = nearest(S, (a) => a.role === 'parked' && a.kind !== 'bus' && a.l < 5.2 && gapTo(S, a) > room(S, E) + S.ego.v * 1.6 && gapTo(S, a) < room(S, E) + S.ego.v * 1.6 + 60); if (!c) return false; E.c = c.id; c.brake = true; E.fake = rnd(S) < 0.25; },
+    arm(S, E) { if (!onRoad(S) || S.ego.x < -1.2) return false; const c = nearest(S, (a) => a.role === 'parked' && a.kind !== 'bus' && a.l < 5.2 && gapTo(S, a) > room(S, E) + S.ego.v * 1.6 && gapTo(S, a) < room(S, E) + S.ego.v * 1.6 + 60); if (!c) return false; E.c = c.id; c.brake = true; E.fake = fake(S, E, 0.25); },
     tick(S, E, tt) {
       if (E.onset === null) { const c = byID(S, E.c); if (!c) return cancel(S); const g = gapTo(S, c), R = room(S, E); if (g < R + S.ego.v * 1.2) c.brake = false; if (g > R) return; if (E.fake || S.ego.x < -1.2) return cancel(S); // just parked: the brake lights go out, then the door opens
         E.a = add(S, { kind: 'door', x: c.x - 0.9, lane: 99, s: c.s + 0.95, w: 0.05, role: 'crosser', open: 0, hx: c.x - 0.9 }).id; E.p = add(S, { kind: 'person', x: c.x - 0.1, lane: 99, s: c.s + 0.2, h: -Math.PI / 2, role: 'crosser', solid: false, hidden: true }).id; E.t1 = tt; live(S, E, byID(S, E.a)); }
@@ -299,7 +305,7 @@ export const EVENTS = [
   {
     id: 'pull_out', env: ['city'], name: '路边车突然起步并线',
     tip: '留意路边车的转向灯、尾灯和转动的前轮。它没看到你的概率很高，先减速，必要时鸣笛。',
-    arm(S, E) { if (!onRoad(S) || S.ego.x < -1.6) return false; const c = nearest(S, (a) => a.role === 'parked' && a.kind !== 'bus' && gapTo(S, a) > room(S, E) + S.ego.v && gapTo(S, a) < room(S, E) + S.ego.v + 60 && !S.actors.some((b) => b !== a && b.role === 'parked' && b.s > a.s && b.s < a.s + 11)); if (!c) return false; E.a = c.id; c.ind = -1; E.lamp = rnd(S) < 0.7; E.fake = rnd(S) < 0.25; if (!E.lamp) { c.ind = 0; c.brake = true; } },
+    arm(S, E) { if (!onRoad(S) || S.ego.x < -1.6) return false; const c = nearest(S, (a) => a.role === 'parked' && a.kind !== 'bus' && gapTo(S, a) > room(S, E) + S.ego.v && gapTo(S, a) < room(S, E) + S.ego.v + 60 && !S.actors.some((b) => b !== a && b.role === 'parked' && b.s > a.s && b.s < a.s + 11)); if (!c) return false; E.a = c.id; c.ind = -1; E.lamp = rnd(S) < 0.7; E.fake = fake(S, E, 0.25); if (!E.lamp) { c.ind = 0; c.brake = true; } },
     tick(S, E, tt) {
       const c = byID(S, E.a); if (!c) return cancel(S);
       if (E.onset === null) { if (gapTo(S, c) > room(S, E, 0.8)) return; if (E.fake || S.ego.x < -1.6) { c.brake = false; return cancel(S); } Object.assign(c, { role: 'traffic', v0: 12, T: 1.2, u: 1, force: 1.8, ind: -1, script: 1, think: 3 }); shift(c, 0, 2.1); E.t1 = tt; live(S, E, c); return; }
@@ -309,7 +315,7 @@ export const EVENTS = [
   {
     id: 'left_turn', sit: 1, env: ['city'], name: '对向车抢行左转',
     tip: '绿灯不等于安全。过路口前收油备刹，看对向左转车的车轮：轮子一动，就当它会冲过来。',
-    arm(S, E) { const hs = Math.ceil((S.ego.s + 95) / CROSS) * CROSS, d = hs - S.ego.s; if (!onRoad(S) || d > 160 || S.actors.some((a) => a.x === -6.6 && Math.abs(a.s - hs - 14) < 16)) return false; E.a = add(S, { kind: carKind(S), x: -6.6, lane: -6.6, s: hs + 9, h: Math.PI, ind: -1, role: 'crosser' }).id; E.fake = rnd(S) < 0.25; },
+    arm(S, E) { const hs = Math.ceil((S.ego.s + 95) / CROSS) * CROSS, d = hs - S.ego.s; if (!onRoad(S) || d > 160 || S.actors.some((a) => a.x === -6.6 && Math.abs(a.s - hs - 14) < 16)) return false; E.a = add(S, { kind: carKind(S), x: -6.6, lane: -6.6, s: hs + 9, h: Math.PI, ind: -1, role: 'crosser' }).id; E.fake = fake(S, E, 0.25); },
     tick(S, E) {
       const c = byID(S, E.a); if (!c) return cancel(S); const D = c.s - 8 - S.ego.s - EGO.l / 2;
       if (E.onset === null) { if (D < room(S, E, 1.08)) { if (E.fake) { E.a = null; c.role = 'traffic'; c.v0 = 11; c.T = 1.3; c.ind = 0; c.force = 0; c.u = 0; c.release = S.t + 4; c.script = 1; return cancel(S); } c.u = 1.8; c.a = 3.6; live(S, E, c); } return; }
@@ -321,7 +327,7 @@ export const EVENTS = [
     tip: '绿灯过路口也要左右各扫一眼，尤其是视线被楼房或大车挡住时。看不清，就先降速。',
     arm(S, E) {
       const hs = Math.ceil((S.ego.s + 25) / CROSS) * CROSS, D = hs + 1.4 - S.ego.s - EGO.l / 2, T = D / Math.max(S.ego.v, 1); if (!onRoad(S) || T < 3.9 || T > 5.4) return false; // drives in along the side street, hidden by the corner building until late
-      const u = range(S, 9, 13); E.a = add(S, { kind: carKind(S), x: S.ego.x + u * (T + 0.05), lane: 99, s: hs + 2.4, h: -Math.PI / 2, u, role: 'crosser' }).id; E.hs = hs; E.fake = rnd(S) < 0.25;
+      const u = range(S, 9, 13); E.a = add(S, { kind: carKind(S), x: S.ego.x + u * (T + 0.05), lane: 99, s: hs + 2.4, h: -Math.PI / 2, u, role: 'crosser' }).id; E.hs = hs; E.fake = fake(S, E, 0.25);
     },
     tick(S, E) {
       const a = byID(S, E.a); if (!a) return cancel(S); const d = E.hs - 10 - S.ego.s; // past the corner?
@@ -339,13 +345,13 @@ export const EVENTS = [
   {
     id: 'cow', clear: 1, env: ['rural'], name: '牛从路边走上公路',
     tip: '牲畜走得慢，但不会躲车，而且常常不止一头。提前停住等它过去，不要从它前面抢过。',
-    arm(S, E) { if (!onRoad(S)) return false; const s = S.ego.s + out(S); E.a = add(S, { kind: 'cow', x: 4.3, lane: 99, s, h: -Math.PI / 2, role: 'crosser' }).id; add(S, { kind: 'cow', x: 8.4, lane: 99, s: s + 3, h: -1.2, role: 'prop', solid: false }); E.fake = rnd(S) < 0.2; },
+    arm(S, E) { if (!onRoad(S)) return false; const s = S.ego.s + out(S); E.a = add(S, { kind: 'cow', x: 4.3, lane: 99, s, h: -Math.PI / 2, role: 'crosser' }).id; add(S, { kind: 'cow', x: 8.4, lane: 99, s: s + 3, h: -1.2, role: 'prop', solid: false }); E.fake = fake(S, E, 0.2); },
     tick(S, E) { const c = byID(S, E.a); if (!c) return cancel(S); if (E.onset === null) { if (gapTo(S, c) < room(S, E, 1.1)) { if (E.fake) return cancel(S); c.u = 1.7; live(S, E, c); } } else if (c.x < 0.4 && !E.st) { E.st = S.t; c.u = 0.5; } if (E.st && S.t - E.st > 2) c.u = 1.9; },
   },
   {
     id: 'tricycle', clear: 1, env: ['rural'], name: '三轮车从岔路突然驶出',
     tip: '乡村路口常常没有信号灯。看到岔路、缺口或停着的农用车就提前收油，随时准备停下。',
-    arm(S, E) { if (!onRoad(S)) return false; E.a = add(S, { kind: 'tricycle', x: 6.6, lane: 99, s: S.ego.s + out(S), h: -Math.PI / 2, role: 'crosser' }).id; E.fake = rnd(S) < 0.2; },
+    arm(S, E) { if (!onRoad(S)) return false; E.a = add(S, { kind: 'tricycle', x: 6.6, lane: 99, s: S.ego.s + out(S), h: -Math.PI / 2, role: 'crosser' }).id; E.fake = fake(S, E, 0.2); },
     tick(S, E) { const c = byID(S, E.a); if (!c) return cancel(S); if (E.onset === null) { if (gapTo(S, c) < room(S, E, 1.1)) { if (E.fake) return cancel(S); c.u = 1.2; c.a = 2.6; live(S, E, c); } } else { if (c.u > 4.2) c.a = 0; if (c.x < S.ego.x + 1.4 && !E.st) { E.st = S.t; c.a = -5; } if (E.st && S.t - E.st > 2.4) c.a = c.u < 3 ? 1.5 : 0; } },
   },
 ];

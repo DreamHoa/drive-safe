@@ -24,7 +24,8 @@ const seenBy = (S) => (d) => (S.used[d.id] || 0) + (S.tries[d.id] || 0) * 0.4;
 // further on, a car merges in front. All of it is ordinary driving and none of it is a danger by itself.
 function stage(S, dt) {
   S.cruise = Math.max(S.ego.v, ENVS[S.env].limit * KMH * 0.75, (S.cruise || 0) - dt * 0.1); // the speed the player has been driving at lately
-  S.stT = (S.stT || 0) + dt; if (S.stT < 0.4 || S.ev || S.next > S.t + 30) return; S.stT = 0; const n = seenBy(S);
+  S.stT = (S.stT || 0) + dt; if (S.stT < 0.4 || S.ev || S.next > S.t + 30 || (S.env === 'hwy' && S.ego.v < 17)) return; // let a hold-up dissolve first
+  S.stT = 0; const n = seenBy(S);
   const L = pool(S).filter((d) => d.stage).sort((a, b) => n(a) - n(b)); for (const d of L.slice(0, 2)) if (n(d) <= n(L[0]) + 1) d.stage(S);
 }
 function director(S, dt) {

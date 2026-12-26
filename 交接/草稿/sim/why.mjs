@@ -1,0 +1,4 @@
+import '/home/claude/drive-safe/site/js/sim.js';
+import { drive } from '/home/claude/drive-safe/test/driver.mjs';
+import { leader, ahead, freeSide, laneOf, gapTo } from '/home/claude/drive-safe/site/js/traffic.js';
+const R={};let k=0;for(const seed of [54,107,160,213,266,319])drive({env:'city',only:'cutout_brake',seed,speed:50,head:2,r:1.2,looks:true,wander:6,time:55,each(S){if(k++%12||S.ev||S.t<4)return;const f=leader(S);let r;if(!f)r='no leader';else if(f.a.role!=='traffic')r='leader '+f.a.role;else if(f.a.script||f.a.lat)r='leader busy';else if(f.head>3)r='far '+(f.head>5?'>5':'3-5');else if(S.ego.v<7||f.a.u<6)r='slow';else{const n=ahead(S,f.a,f.a.s,f.a.x,1,true);if(!n)r='no 2nd';else if(n.g>135)r='2nd far';else if(freeSide(S,f.a)===undefined)r='no side';else r='slack?'}R[r]=(R[r]||0)+1}});console.log(R);
