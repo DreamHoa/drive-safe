@@ -1,0 +1,1 @@
+export PHTEX=/tmp/claude-0/s/023068509043/scratchpad/ph/dl/tex PHOUT=/tmp/claude-0/s/023068509043/scratchpad/ph/work PY=/tmp/claude-0/s/023068509043/scratchpad/bv/bin/python; cd /home/user/drive-safe/build/ph
