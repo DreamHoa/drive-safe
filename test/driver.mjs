@@ -13,7 +13,8 @@ export function drive(o) {
     const e = S.ego, E = S.ev, f = leader(S), g = S.mu * G, on = E && E.onset !== null, seen = on && S.t - E.onset >= o.r, settled = Math.abs(M.lane - e.x) < 0.5; let need = 0, thr = e.v < V - 0.3 ? Math.min(1, (V - e.v) * 0.5) : 0, soft = 0;
     if (f && f.gap < 160) { // ordinary following
       const want = e.v * o.head + 3, close = Math.max(0, f.rel); if (f.gap < want + close * 2) thr = 0; if (f.gap < want * 0.8 && f.rel > -1.5) soft = 0.6 + (want * 0.8 - f.gap) * 0.1;
-      const n = close ** 2 / (2 * Math.max(f.gap - 3, 0.4)); if (n > 1.2 || f.gap < 5) soft = Math.max(soft, n * 1.2, f.gap < 4 && e.v > 0.5 ? 3 : 0);
+      const n = Math.max(close ** 2 / (2 * Math.max(f.gap - 3, 0.4)), f.a.a < -2 && close > 0 ? e.v ** 2 / (2 * Math.max(f.gap - 2.5 + f.a.u ** 2 / (2 * -f.a.a), 0.5)) - 2 : 0); // its brake lights count as well as its speed
+      if (n > 1.2 || f.gap < 5) soft = Math.max(soft, n * 1.2, f.gap < 4 && e.v > 0.5 ? 3 : 0);
     }
     if (on && !seen) { soft = Math.min(soft, 0.5); thr = 0; } // has not taken it in yet
     let still = null;
@@ -30,12 +31,14 @@ export function drive(o) {
       else if (seen && E.id === 'overtaker') turn(2);
       else if (seen && E.id === 'wrong_way') turn(side(6, 4));
       else if (still && !o.straight && (need > g * 0.25 || e.v < 6)) { // something that will not move: round it, over the shoulder on a country road
-        if (shoulder) { if (e.v < 11 && gapTo(S, still) > Math.max(5, e.v * 2)) turn(shoulder); } else if (gapTo(S, still) > 2.5) turn(side(12, 5));
+        if (shoulder && still.x + still.w / 2 > shoulder - 1.05) { // no room on the right: out over the middle line, once nobody is coming
+          if (e.v < 6 && gapTo(S, still) > 3 && !S.actors.some((a) => a.solid && !a.hidden && a !== still && a.x < still.x - 0.5 && a.x > -5 && a.s > e.s - 6 && a.s - e.s < 45 + a.u * 9 && a.role !== 'parked')) turn(still.x - (still.w + 1.84) / 2 - 0.45);
+        } else if (shoulder) { if (e.v < 11 && gapTo(S, still) > Math.max(5, e.v * 2)) turn(shoulder); } else if (gapTo(S, still) > 2.5) turn(side(12, 5));
       } else if (seen && !o.straight && need > g * 0.8) turn(side(6, 4));
     }
     if (!on && S.t > M.moveT) { // ordinary driving: past slow cars when there is room, back off the shoulder afterwards
       const i = ls.indexOf(laneOf(S, e.x)), slow = f && f.gap < e.v * o.head * 1.6 && f.a.u < V - 2;
-      if (!ls.includes(M.lane) && !S.actors.some((a) => a.solid && a.role !== 'walker' && a.s > e.s - 6 && a.s < e.s + 25 && Math.abs(a.x - ls[0]) < 1.9)) M.lane = laneOf(S, e.x);
+      if (!ls.includes(M.lane) && !S.actors.some((a) => a.solid && a.role !== 'walker' && a.s > e.s - (M.lane < 0 ? 12 : 6) && a.s < e.s + (M.lane < 0 ? 60 : 25) && Math.abs(a.x - ls[0]) < 1.9 && !(M.lane < 0 && a.role === 'traffic' && a.u > e.v + 1))) M.lane = laneOf(S, e.x);
       else if (ls.length > 1 && o.wander && slow) { const x = o.looks ? side(12, 9) : ls[i - 1] ?? ls[i + 1]; if (x !== undefined) { M.lane = x; M.n++; } M.moveT = S.t + o.wander; }
     }
     if (seen && !settled && Math.abs(M.lane - e.x) > 1 && E.id === 'wrong_way') need = Math.min(need, g * 0.4); // moving out of its way matters more than stopping
