@@ -3,7 +3,7 @@
 const SPEED = 343; // of sound, m/s
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const LOUD = 0.8;
-const SILENT = new Set(['person', 'child', 'dog', 'cow', 'ball', 'box', 'tyre', 'plank', 'door']);
+const SILENT = new Set(['person', 'child', 'dog', 'cow', 'ball', 'box', 'tyre', 'plank', 'door', 'bicycle', 'waver']), STILL = new Set(['parked', 'prop', 'works', 'debris', 'static', 'walker']);
 
 export class Sound {
   constructor() { this.on = true; this.honks = new Map(); this.heard = []; }
@@ -64,7 +64,7 @@ export class Sound {
     const E = this.engine, load = clamp(e.th || (S.set !== null && e.p < 0.01 ? 0.22 + Math.max(0, e.a) * 0.2 : 0), 0, 1) * (e.shift > 0 ? 0.3 : 1), run = on && !crash; E.load += (load - E.load) * 0.35; const r = clamp(e.rpm / 6000, 0.13, 1.05), L = E.load;
     to(E.o.frequency, (e.rpm / 60) * (1 + Math.sin(t * 5.3) * 0.002 + Math.sin(t * 1.7) * 0.003), 0.03); to(E.l.frequency, 270 + 380 * r + 1500 * L * r, 0.05); to(E.g.gain, run ? 0.035 + 0.03 * r + 0.17 * L * (0.35 + 0.65 * r) : 0, 0.05); to(E.air.l.frequency, 180 + 900 * r); to(E.air.g.gain, run ? 0.12 * L * L * r : 0);
     // road and wind
-    to(this.road.g.gain, 0.42 * Math.min(k, 1) ** 1.1 + 0.05 * k); to(this.road.l.frequency, 120 + 150 * k); to(this.hum.g.gain, 0.05 * k * k * (1 - wet * 0.4)); to(this.wind.g.gain, 0.055 * k ** 2.6); to(this.wind.l.frequency, 520 + 330 * k); to(this.spray.g.gain, 0.05 * wet * Math.min(1.3, k) ** 1.3); to(this.rain.g.gain, on ? 0.3 * wet : 0, 0.3); to(this.hiss.g.gain, on ? 0.018 * wet : 0, 0.3);
+    to(this.road.g.gain, 0.42 * Math.min(k, 1) ** 1.1 + 0.05 * k); to(this.road.l.frequency, 120 + 150 * k); to(this.hum.g.gain, 0.05 * k * k * (1 - wet * 0.4)); to(this.wind.g.gain, 0.055 * k ** 2.6); to(this.wind.l.frequency, 520 + 330 * k); to(this.spray.g.gain, 0.05 * wet * Math.min(1.3, k) ** 1.3 + (on && S.spray && S.t - S.spray < 0.15 ? 0.35 * Math.min(1, k) : 0)); to(this.rain.g.gain, on ? 0.3 * wet : 0, 0.3); to(this.hiss.g.gain, on ? 0.018 * wet : 0, 0.3);
     // tyres: squeal when sliding, a dull hiss instead on a wet road; chatter while ABS works
     const slip = v > 2 && !crash ? clamp(e.abs ? 0.18 : e.skid, 0, 1) : crash && v > 2 ? 0.7 : 0, sq = slip > 0.06 ? slip : 0, wob = 1 + 0.05 * Math.sin(t * 23) + 0.04 * Math.sin(t * 37.7);
     to(this.squeal.g.gain, sq * 1.5 * (1 - wet * 0.88), 0.03); to(this.squeal.l.frequency, (860 + 260 * sq) * wob, 0.02); to(this.squeal2.g.gain, sq * sq * 0.9 * (1 - wet * 0.9), 0.03); to(this.squeal2.l.frequency, (1430 + 300 * sq) * wob, 0.02); to(this.slide.g.gain, sq * (0.1 + 0.16 * wet), 0.04); to(this.abs.g.gain, run && e.abs && v > 2 ? 0.85 : 0, 0.02);
@@ -80,15 +80,15 @@ export class Sound {
   }
   others(S, o, on, t, to) {
     const list = []; if (on) for (const a of S.actors) {
-      if (a.hidden || SILENT.has(a.kind) || a.role === 'parked' || a.role === 'prop' || a.u < 0.8 || Math.abs(a.s - S.ego.s) > 120) continue; const q = this.place(S, a, o);
+      if (a.hidden || SILENT.has(a.kind) || STILL.has(a.role) || a.u < 0.8 || Math.abs(a.s - S.ego.s) > 120) continue; const q = this.place(S, a, o);
       // a car keeping pace is a faint presence; one that rushes past is not
       q.a = a; q.big = a.big || a.l > 6; q.g = Math.min(1, 2.6 / q.d) ** (a.rush ? 1.05 : 1.35) * (0.2 + 0.8 * Math.min(1, a.u / 32)) * (0.4 + 0.6 * Math.min(1, q.rel / 10)) * (q.big ? 1.6 : a.rush ? 1.5 : 1); list.push(q);
     }
     list.sort((p, q) => q.g - p.g); const near = list.slice(0, this.cars.length); this.heard = near.map((q) => ({ id: q.a.id, pan: q.pan, gain: q.g, rate: q.rate }));
     for (const c of this.cars) if (c.id !== null && !near.some((q) => q.a.id === c.id)) { c.id = null; to(c.g.gain, 0, 0.12); }
     for (const q of near) {
-      let c = this.cars.find((k) => k.id === q.a.id); const fresh = !c; if (fresh) { c = this.cars.find((k) => k.id === null); c.id = q.a.id; } const u = q.a.u, tone = q.big ? 42 + u * 1.5 : 52 + u * 2.3 + (q.a.id % 7) * 3, tau = fresh ? 0.01 : 0.05;
-      to(c.o.frequency, tone * q.rate, tau); to(c.s.playbackRate, (0.75 + u / 70) * q.rate, tau); to(c.nl.frequency, (q.big ? 330 : 560) + u * 9, tau); to(c.og.gain, q.big ? 0.3 : q.a.rush ? 0.24 : 0.12); to(c.l.frequency, 700 + 500 * Math.max(0, q.front) + 900 * (1 - Math.abs(q.front)), tau); to(c.p.pan, q.pan, tau); to(c.g.gain, q.g * 0.62, 0.07);
+      let c = this.cars.find((k) => k.id === q.a.id); const fresh = !c; if (fresh) { c = this.cars.find((k) => k.id === null); c.id = q.a.id; } const u = q.a.u, tone = q.big ? 42 + u * 1.5 : q.a.kind === 'moto' || q.a.kind === 'tricycle' ? 74 + u * 6 : q.a.kind === 'scooter' ? 240 + u * 25 : 52 + u * 2.3 + (q.a.id % 7) * 3, tau = fresh ? 0.01 : 0.05;
+      to(c.o.frequency, tone * q.rate, tau); to(c.s.playbackRate, (0.75 + u / 70) * q.rate, tau); to(c.nl.frequency, (q.big ? 330 : 560) + u * 9, tau); to(c.og.gain, q.big || q.a.kind === 'moto' || q.a.kind === 'tricycle' ? 0.3 : q.a.kind === 'scooter' ? 0.03 : q.a.rush ? 0.24 : 0.12); to(c.l.frequency, 700 + 500 * Math.max(0, q.front) + 900 * (1 - Math.abs(q.front)), tau); to(c.p.pan, q.pan, tau); to(c.g.gain, q.g * 0.62, 0.07);
     }
     // horns and sirens carry much further
     const loud = !on ? [] : S.actors.filter((a) => !a.hidden && (a.siren || a.horn || this.honks.get(a.id) > S.t)).map((a) => ({ a, ...this.place(S, a, o) })).sort((p, q) => p.d - q.d).slice(0, this.horns.length); this.blowing = loud.map((q) => ({ id: q.a.id, pan: q.pan }));
@@ -97,6 +97,10 @@ export class Sound {
     for (const [id, until] of this.honks) if (until < S.t - 1 || until > S.t + 5) this.honks.delete(id);
   }
   tone(h, vol, f1, f2, pan, bright, to) { to(h.a.frequency, f1, 0.015); to(h.b.frequency, f2, 0.015); to(h.l.frequency, bright, 0.03); to(h.g.gain, vol, 0.018); if (pan !== null) to(h.p.pan, pan, 0.03); }
+
+  bump(k) { // a wheel dropping into a hole: a dull double thud, front axle then rear
+    if (!this.c) return; const c = this.c; for (const [at, v] of [[0.004, 1], [0.1, 0.6]]) { const t = c.currentTime + at, o = c.createOscillator(), g = c.createGain(), s = c.createBufferSource(), l = c.createBiquadFilter(), h = c.createGain(); o.frequency.setValueAtTime(82, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.12); g.gain.setValueAtTime(0.7 * k * v, t); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.18); o.connect(g).connect(this.master); o.start(t); o.stop(t + 0.2); s.buffer = this.noise; l.type = 'lowpass'; l.frequency.value = 700; h.gain.setValueAtTime(0.5 * k * v, t); h.gain.exponentialRampToValueAtTime(0.0005, t + 0.09); s.connect(l).connect(h).connect(this.master); s.start(t, Math.random() * 5); s.stop(t + 0.1); }
+  }
 
   // ---- crash: a heavy thump, folding metal, then glass. soft: a person or animal, only the thump
   crash(p, { soft = false, pan = 0 } = {}) {

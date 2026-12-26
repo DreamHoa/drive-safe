@@ -37,7 +37,22 @@ def flat(ob, cen, rad, axis, ring=2.6, **kw):
     c = co(ob); a, b = [i for i in range(3) if i != axis]; d = np.hypot((c[:, a] - cen[a]) / rad[0], (c[:, b] - cen[b]) / rad[1]); near = abs(c[:, axis] - cen[axis]) < .12; box = [(-9, 9)] * 3; box[axis] = (cen[axis] - .12, cen[axis] + .12); box[a] = (cen[a] - ring * rad[0], cen[a] + ring * rad[0]); box[b] = (cen[b] - ring * rad[1], cen[b] + ring * rad[1])
     f = surf(ob, box, axis, keep=lambda q: np.hypot((q[:, a] - cen[a]) / rad[0], (q[:, b] - cen[b]) / rad[1]) > 1, deg=(3, 3), **kw); s = (d <= 1) & near
     hole(ob, cen, rad, axis, f)
-flat(body, (0, -2.385, .960), (.052, .047), 1); flat(body, (0, 2.271, .724), (.047, .05), 1)
+def patch(ob, cen, rad, tilt):  # same, for a strongly curved place: seen along a tilted axis, rebuilt as rings on a thin-plate surface through the metal around it
+    M4 = Matrix.Translation(cen) @ Matrix.Rotation(tilt, 4, 'X'); ob.data.transform(M4.inverted()); e = lambda q: np.hypot(q[..., 0] / rad[0], q[..., 2] / rad[1])
+    def g(bm):
+        A = np.array([v.co[:] for v in bm.verts]); d = e(A); sel = (d > 1.02) & (d < 1.9) & (abs(A[:, 1]) < .06) & np.array([v.normal.y < -.3 for v in bm.verts]); P0 = np.unique(A[sel].round(4), axis=0); P0 = P0[:: max(1, len(P0) // 400)]
+        K = lambda p, q: (lambda r: r * r * np.log(r + 1e-9))(np.hypot(p[:, None, 0] - q[None, :, 0], p[:, None, 2] - q[None, :, 2]) / .05); L = lambda p: np.c_[np.ones(len(p)), p[:, 0], p[:, 2]]; n = len(P0)
+        S = np.zeros((n + 3, n + 3)); S[:n, :n] = K(P0, P0) + np.eye(n) * .02; S[:n, n:] = L(P0); S[n:, :n] = L(P0).T; w = np.linalg.solve(S, np.r_[P0[:, 1], 0, 0, 0]); f = lambda p: np.c_[K(p, P0), L(p)] @ w; print('DBG patch', n, 'rms mm', round(float(np.sqrt(np.mean((f(P0) - P0[:, 1]) ** 2)) * 1e3), 2))
+        bmesh.ops.delete(bm, geom=[v for v, q, y in zip(bm.verts[:], d, A[:, 1]) if q < 1 and abs(y) < .06], context='VERTS'); E = [q for q in bm.edges if q.is_boundary and all(e(np.array(v.co[:])) < 1.8 and abs(v.co.y) < .06 for v in q.verts)]
+        V = list({v for q in E for v in q.verts}); V.sort(key=lambda v: math.atan2(v.co.z, v.co.x)); print('DBG loop', len(E), len(V)); V0 = np.array([v.co[:] for v in V]); prev = V; m = len(V)
+        for k in (.85, .68, .5, .32, .15):
+            q = V0 * k; q[:, 1] = f(q); new = [bm.verts.new(c) for c in q]
+            for i in range(m): bm.faces.new((prev[i], prev[(i + 1) % m], new[(i + 1) % m], new[i])).smooth = True
+            prev = new
+        c = bm.verts.new((0, float(f(np.zeros((1, 3)))[0]), 0)); [setattr(bm.faces.new((prev[i], prev[(i + 1) % m], c)), 'smooth', True) for i in range(m)]
+        bmesh.ops.recalc_face_normals(bm, faces=[])
+    edit(ob, g); ob.data.transform(M4); orient(ob)
+patch(body, (0, -2.385, .958), (.075, .055), -.6); flat(body, (0, 2.271, .724), (.047, .05), 1)
 band = P['Material.021']; c = co(band); f = surf(band, [(-.5, .5), (2.1, 2.5), (.5, .8)], 1, keep=lambda q: abs(q[:, 0]) > .21, deg=(6, 3), out=.002); s = (abs(c[:, 0]) < .215) & (c[:, 1] > 2.2); c[s, 1] = f(c[s]) - .012; setco(band, c); bandf = f
 # own mirrors replace the originals
 cut(body, lambda q: abs(q.x) > .815 and q.z > .915 and .25 < q.y < .95 and abs(q.x) > .815 + (1.02 - q.z) * .35)

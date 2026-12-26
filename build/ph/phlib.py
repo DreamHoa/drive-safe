@@ -72,7 +72,7 @@ class Asset:
             h = s.himesh[i]; s.himesh[i] = ('b', h[1] + s.ox, h[2] + s.ox, *h[3:]) if h[0] == 'b' else ('c', Vector(h[1]) + O, Vector(h[2]) + O, *h[3:])
         s.ox += 14 if max(abs(p[0] - s.ox) for t in s.low[a:] for p in t[0]) < 6.5 else 50
     # ---- low polygons; every island is a flat rectangle of w by h metres in the picture
-    def island(s, w, h, d=1.0): s.isl.append([w, h, d]); return len(s.isl) - 1
+    def island(s, w, h, d=1.0): s.isl.append([max(w, 1e-3), max(h, 1e-3), d]); return len(s.isl) - 1
     def poly(s, pts, uv, isl, m, smooth=0): s.low.append((pts, uv, isl, m, smooth))
     def quad(s, a, b, c, d, m, k=1.0, isl=None, uv=None, hi=True):
         a, b, c, d = map(Vector, (a, b, c, d)); w = (b - a).length; h = (d - a).length

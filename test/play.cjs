@@ -25,6 +25,7 @@ const HELP = `(async () => {
     edge() { empty(); run(9, { steer: 1 }); },
     follow() { empty(); car('hatch', 0, 42, 14, { script: 1, force: 0 }); run(9); },
     pushed() { empty(); car('truck', 3.75, 0, 28, { script: 1, force: 0, big: true }); run(0.5); T.shift(d.S.actors[0], 0, 2.2); run(9); },
+    pothole() { empty(); T.add(d.S, { kind: 'pothole', x: 0.8, lane: 99, s: d.S.ego.s + 60, role: 'works', solid: false, fx: 'hole', w: 1.1, l: 1.6 }); run(5); },
     oncoming() { empty('rural', 'day', 18); car('sedan', -3.5, 180, 18, { h: Math.PI, script: 1, force: 0 }); run(9, (S) => ({ steer: Math.max(-1, Math.min(1, (-3.5 - S.ego.x) * 0.3 - S.ego.psi * S.ego.v * 0.3)), analog: true })); },
   };
   // drive normally until a danger of this kind shows, then do as told; tries again until it ends in a crash
@@ -64,7 +65,7 @@ const CROSSING = `(() => { const ids = ['t-ll', 't-lr', 't-steer', 't-brk', 't-g
       const crash = async (n, title, why, tip, sh) => { await ev(`draw(false); stage['${n}']()`); await told(p); const r = await p.evaluate(DEB); ok('crash: ' + n, title.test(r.h) && why.test(r.why) && tip.test(r.tip), [r.h, r.sub, r.why, r.tip, r.state].join(' | ')); await spill(p, n); if (sh) await shot(p, 'crash-' + n); };
       if (wants('crash')) {
         if (!(await ev('!!d.trip'))) await p.click('#go');
-        await crash('rear', /被后车追尾/, /刹得太急.*太近/, /后视镜.*早刹/, 1); await crash('rearcalm', /被后车追尾/, /不怪你/, /让它先走/); await crash('cutin', /被后车追尾/, /并到它前面/, /转头/); await crash('lane', /变道撞上/, /左.*盲区.*没有转头/, /变道三步/, 1); await crash('lanelook', /变道撞上/, /右.*转头看过/, /变道三步/); await crash('edge', /护栏/, /方向/, /要轻/, 1); await crash('follow', /撞上前车/, /刹车/, /3 秒/); await crash('pushed', /货车相撞/, /靠了过来/, /并排/); await crash('oncoming', /对向/, /左边的对向/, /超车/);
+        await crash('rear', /被后车追尾/, /刹得太急.*太近/, /后视镜.*早刹/, 1); await crash('rearcalm', /被后车追尾/, /不怪你/, /让它先走/); await crash('cutin', /被后车追尾/, /并到它前面/, /转头/); await crash('lane', /变道撞上/, /左.*盲区.*没有转头/, /变道三步/, 1); await crash('lanelook', /变道撞上/, /右.*转头看过/, /变道三步/); await crash('edge', /护栏/, /方向/, /要轻/, 1); await crash('follow', /撞上前车/, /刹车/, /3 秒/); await crash('pushed', /货车相撞/, /靠了过来/, /并排/); await crash('oncoming', /对向/, /左边的对向/, /超车/); await crash('pothole', /大坑/, /坑很深/, /减速/);
       }
       if (wants('event')) {
         if (!(await ev('!!d.trip'))) await p.click('#go');

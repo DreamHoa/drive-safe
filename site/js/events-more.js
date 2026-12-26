@@ -99,8 +99,8 @@ export const MORE = [
     tick(S, E, tt) {
       const c = byID(S, E.b); if (!c) return cancel(S);
       if (E.onset === null) {
-        const g = gapBehind(S, c), x = laneOf(S, S.ego.x); if (Math.abs(x - c.x) > 1.5 && !c.lat && !E.after && g > 5 && Math.abs(x - S.ego.x) < 1.2 && laneFree(S, c, x, 4, 5)) { E.after = 1; c.ind = Math.sign(x - c.x); shift(c, x, 2.2); } // stays on the bumper once
-        if (g < -3 || (Math.abs(x - c.x) > 1.5 && !c.lat && (E.after || S.t - (E.off ??= S.t) > 4))) { c.v0 = Math.max(12, c.u); return cancel(S); }
+        const g = gapBehind(S, c), x = laneOf(S, S.ego.x); if (Math.abs(x - c.x) > 1.5 && !c.lat && (E.after || 0) < 3 && g > 5 && Math.abs(x - S.ego.x) < 1.2 && laneFree(S, c, x, 4, 5)) { E.after = (E.after || 0) + 1; c.ind = Math.sign(x - c.x); shift(c, x, 2.2); } else if (Math.abs(x - c.x) < 1) E.off = undefined; // stays on the bumper
+        if (g < -3 || (Math.abs(x - c.x) > 1.5 && !c.lat && (E.after > 2 || g < 5 || S.t - (E.off ??= S.t) > 6))) { c.v0 = Math.max(12, c.u); return cancel(S); }
         steady(S); if (g < 6 + c.u * 0.5) E.t1 ??= tt; if (E.t1 === undefined || tt - E.t1 < E.wait) return; if (E.fake) return cancel(S);
         const f = follow(S, 2.9, 1.2); if (!f || Math.abs(c.x - S.ego.x) > 1.5) { if (tt - E.t1 > 16) cancel(S); return; } E.a = scripted(f.a).id; f.a.force = -S.mu * G * E.hard; live(S, E, f.a);
       } else { const a = byID(S, E.a); if (a && a.script && a.u < E.v0 * E.to) { a.force = undefined; a.script = 0; } }
@@ -121,7 +121,7 @@ export const MORE = [
     tick(S, E, tt) {
       const c = byID(S, E.b), e = S.ego; if (!c) return cancel(S); const back = e.s - c.s, end = () => { c.pace = 0; c.v0 = c.v1; }; if (c.pace) c.v0 = e.v + clamp(back * 0.13, 2.5, 9);
       if (E.onset === null) {
-        if (Math.abs(c.x - e.x) > 4.9 || Math.abs(c.x - e.x) < 2.2) { end(); return cancel(S); } steady(S); if (back > 1.2 && back < 7.5 && Math.abs(c.u - e.v) < 2) E.t1 ??= tt; if (E.t1 === undefined || tt - E.t1 < E.wait) return;
+        if (Math.abs(c.x - e.x) > 4.9 || Math.abs(c.x - e.x) < 2.2) { end(); return cancel(S); } steady(S); if (back > 1.2 && back < 7.5 && Math.abs(c.u - e.v) < 2) E.t1 ??= tt; if (E.t1 === undefined && tt > 14) { end(); c.script = 0; return cancel(S); } if (E.t1 === undefined || tt - E.t1 < E.wait) return;
         if (E.fake || tt - E.t1 > 14) { end(); return cancel(S); } const f = follow(S, 2.9, 1.1); if (!f) return; E.a = scripted(f.a).id; f.a.force = -S.mu * G * E.hard; E.t2 = tt; live(S, E, f.a, c);
       } else {
         const a = byID(S, E.a), k = tt - E.t2; if (a && a.script && a.force < 0 && a.u < E.v0 * 0.55) a.force = 0; if (a && a.script && k > 5) { a.force = undefined; a.script = 0; }
@@ -213,17 +213,17 @@ export const MORE = [
     },
   },
   {
-    id: 'missed_exit', sit: 1, env: ['hwy'], name: '前车错过出口，急刹横切',
+    id: 'missed_exit', sit: 1, env: ['hwy'], stage: wantLeader, name: '前车错过出口，急刹横切',
     tip: '出口附近，忽快忽慢、反复点刹车的车可能在找路。不要跟太近，也不要停在它右边，给它留出一条车道的余地。',
     arm(S, E) {
-      const e = S.ego, y = laneOf(S, e.x); if (e.v < 16) return false; const c = S.actors.filter((a) => plain(a) && !a.big && a.u > 17 && (a.x - y < 1 && a.x - y > -4.5) && gapTo(S, a) > berth(S, a) + 6 && gapTo(S, a) < 75 + Math.max(0, e.v - a.u) * 4 && (Math.abs(a.x - y) > 1 || slack(S, a) > 1.2)).sort((p, q) => p.s - q.s)[0]; if (!c || S.actors.some((a) => a.kind === 'slip' && a.s > e.s - 200)) return false;
+      const e = S.ego, y = laneOf(S, e.x); if (e.v < 16) return false; const c = S.actors.filter((a) => plain(a) && !a.big && a.u > 17 && (a.x - y < 1 && a.x - y > -4.5) && gapTo(S, a) > berth(S, a) + 6 && gapTo(S, a) < 48 + Math.max(0, e.v - a.u) * 6 && (Math.abs(a.x - y) > 1 || slack(S, a) > 1.2)).sort((p, q) => p.s - q.s)[0]; if (!c || S.actors.some((a) => a.kind === 'slip' && a.s > e.s - 200)) return false;
       scripted(c); E.c = c.id; E.fake = rnd(S) < 0.2; c.force = 0; const s = Math.max(c.s + c.u * 6.5, e.s + 215); E.p = put(S, 'slip', 7.35, s + SIZE.slip[0] / 2, { out: 1 }).id; put(S, 'sign', 9.7, s + 55, { sign: 'exit' }); put(S, 'sign', 9.7, s - 45, { sign: 'exit1' }); later(S, c, [45, free]);
     },
     tick(S, E, tt) {
       const c = byID(S, E.c), p = byID(S, E.p), e = S.ego; if (!c || !p) return cancel(S); if (E.onset !== null) return; const d = p.s - SIZE.slip[0] / 2 + 60 - c.s; // to the last point where it can still turn off
       if (d > c.u * 3.6) { c.force = d < c.u * 6 ? (tt % 1.7 < 0.6 ? -1.8 : 0.9) : 0; c.ind = d < c.u * 5 && tt % 3 > 1.4 ? 1 : 0; return; }
       if (d > c.u * 1.7) { c.ind = 0; c.force = 0.3; return; } // seems to have made up its mind to go on
-      const y = laneOf(S, e.x), g = gapTo(S, c), cross = Math.abs(c.x - y) < 1.5 || c.x < y; if ((E.fake || !cross || !clearRight() || g < berth(S, c, 1.7) + 3) && d > c.u * 0.9 && !E.fake) return; if (E.fake || !cross || g < berth(S, c, 1.7) + 3 || !clearRight()) { later(S, c, [0, free]); return cancel(S); }
+      const y = laneOf(S, e.x), g = gapTo(S, c); if (g > e.v * 2.6) E.fake = true; const cross = Math.abs(c.x - y) < 1.5 || c.x < y; if ((E.fake || !cross || !clearRight() || g < berth(S, c, 1.7) + 3) && d > c.u * 0.9 && !E.fake) return; if (E.fake || !cross || g < berth(S, c, 1.7) + 3 || !clearRight()) { later(S, c, [0, free]); return cancel(S); }
       c.ind = 1; c.force = -5.2 * Math.min(1, S.mu + 0.15); shift(c, 7.35, 1.1 + (7.35 - c.x) * 0.24); later(S, c, [1.5, { force: -2 }], [2.6, { role: 'shoulder', force: undefined, a: 0, ind: 1 }], [5, { ind: 0 }], [16, { hidden: true, solid: false }]); live(S, E, c);
       function clearRight() { return !S.actors.some((a) => a !== c && a.role === 'traffic' && a.x > c.x + 1 && a.x < 6 && a.s > c.s - 9 - Math.max(0, a.u - c.u + 4) * 1.6 && a.s < c.s + 18); }
     },
@@ -300,13 +300,13 @@ export const MORE = [
     id: 'ambulance', env: ['city', 'hwy'], rear: 1, name: '救护车从后方赶来',
     tip: '听到警笛先看镜子，弄清它在哪条车道，再打灯让开。让之前看清旁边，不要急刹；别的车也会同时乱让，留意它们挤过来。',
     arm(S, E) {
-      const e = S.ego, hw = S.env === 'hwy', ls = ENVS[S.env].lanes, y = laneOf(S, e.x); if (e.v < (hw ? 15 : 7) || Math.abs(e.x - y) > 0.8 || S.actors.some((a) => a.kind === 'ambulance')) return false; const i = ls.indexOf(y), o = [ls[i - 1], ls[i + 1]].filter((q) => q !== undefined); E.rear = 1; E.mode = rnd(S) < 0.6 ? 1 : 2; const x = E.mode === 1 ? y : pick(S, o), u = Math.max(hw ? 33 : 17, Math.min(e.v + (hw ? 12 : 8.5), hw ? 42 : 23)) * (S.mu < 0.7 ? 0.92 : 1), back = hw ? 215 : 140;
+      const e = S.ego, hw = S.env === 'hwy', ls = ENVS[S.env].lanes, y = laneOf(S, e.x); if (e.v < (hw ? 15 : 7) || Math.abs(e.x - y) > 0.8 || S.actors.some((a) => a.kind === 'ambulance' && a.s < e.s + 200)) return false; const i = ls.indexOf(y), o = [ls[i - 1], ls[i + 1]].filter((q) => q !== undefined); E.rear = 1; E.mode = rnd(S) < 0.6 ? 1 : 2; const x = E.mode === 1 ? y : pick(S, o), u = Math.max(hw ? 33 : 17, Math.min(e.v + (hw ? 12 : 8.5), hw ? 42 : 23)) * (S.mu < 0.7 ? 0.92 : 1), back = hw ? 175 : 140;
       drop(S, x, -back - 30, -6); E.a = add(S, { kind: 'ambulance', x, lane: x, s: e.s - back, u, v0: u, T: 0.75, role: 'traffic', script: 1, think: 9, siren: true, rt: 0.6 }).id; E.fake = E.mode === 2 && rnd(S) < 0.35;
     },
     tick(S, E, tt) {
       const a = byID(S, E.a), e = S.ego; if (!a) return cancel(S); const g = gapBehind(S, a);
-      if (!(tt < (E.nx || 0))) { E.nx = tt + 0.4; for (const b of S.actors) { if (!plain(b) || b.id === E.a || b.id === E.b || Math.abs(b.x - a.x) > 1.5 || b.s < a.s || b.s - a.s > 90 || b.plan !== undefined) continue; const q = freeSide(S, b, 5, 4); if (q !== undefined) { b.plan = q; b.planT = S.t + range(S, 0.5, 1.4); b.ind = Math.sign(q - b.x); } } } // the others make way
-      if (E.onset === null) { if (g < Math.max(45, (a.u - e.v) * 6)) { live(S, E, a); E.t1 = tt; } else if (tt > 25) cancel(S); return; } const k = tt - E.t1;
+      if (!(tt < (E.nx || 0))) { E.nx = tt + 0.4; for (const b of S.actors) { if (!plain(b) || b.id === E.a || b.id === E.b || Math.abs(b.x - a.x) > 1.5 || b.s < a.s || b.s - a.s > 150 || b.plan !== undefined) continue; const q = freeSide(S, b, 5, 4); if (q !== undefined) { b.plan = q; b.planT = S.t + range(S, 0.3, 1.1); b.ind = Math.sign(q - b.x); } } } // the others make way
+      if (E.onset === null) { if (g < Math.max(45, (a.u - e.v) * 6)) { live(S, E, a); E.t1 = tt; } else if (tt > 38) cancel(S); return; } const k = tt - E.t1;
       if (E.mode === 2 && !E.fake && !E.b && k > 0.8 && k < 7 && Math.abs(laneOf(S, e.x) - a.x) > 2) { const x = laneOf(S, e.x), b = S.actors.find((q) => plain(q) && !q.big && q.id !== E.a && Math.abs(q.x - a.x) < 1 && gapTo(S, q) > berth(S, q) && gapTo(S, q) < berth(S, q) + 26); if (b && laneFree(S, b, x, 6, 0) || b && gapTo(S, b) > berth(S, b)) { E.b = scripted(b).id; b.ind = Math.sign(x - b.x); b.force = -1; later(S, b, [0.8, { force: -1.5 }, [x, 1.7]], [2.8, free]); E.haz.push(b.id); } } // someone dodges into the player's lane
       const mineNow = Math.abs(e.x - a.x) < 1.95 && g > 0; a.horn = mineNow && g < 12 && k % 3 < 1; if (mineNow && g < 16) E.w = (E.w || 0) + 1; if (E.w > 260 && !a.lat && mineNow) { const q = freeSide(S, a, 4, 3); if (q !== undefined) { shift(a, q, 1.8); E.w = 0; } } // no way through: it goes round
       if (g > 0 && k < 14) E.calm = Math.min(E.calm, 0.5);

@@ -53,8 +53,8 @@ function swerve(S, E, h) {
   if (E.out && !E.in && g < -a.l - 5) { E.in = 1; shift(a, 0, 1.8); a.script = 0; a.blind = undefined; }
 }
 // ---- setting the scene beforehand (stage): ordinary traffic, moved so that a danger will fit in
-const own = (a) => (a.ease ? a.v1 : a.v0); // the speed this driver likes when nobody is holding them up
-const ease = (S, a, v, t = 15) => { if (!a.ease) a.v1 = a.v0; a.v0 = Math.max(v, 6); a.ease = S.t + t; };
+const own = (a) => (a.ease ? a.v1 : a.vk ?? a.v0); // the speed this driver likes when nobody is holding them up
+const ease = (S, a, v, t = 15) => { if (a.vk !== undefined) return; if (!a.ease) a.v1 = a.v0; a.v0 = Math.max(v, 6); a.ease = S.t + t; };
 const free = (a) => a.role === 'traffic' && !a.script && !a.lat && a.plan === undefined && dirOf(a) > 0;
 const merge = (S, a, x) => { a.plan = x; a.planT = S.t + 1.1; a.ind = Math.sign(x - a.x); };
 const nearest = (S, ok) => { let b = null; for (const a of S.actors) if (a.s > S.ego.s && (!b || a.s < b.s) && ok(a)) b = a; return b; };
@@ -86,6 +86,8 @@ function startle(S, E, a, x, speed) {
 }
 // Distance at which slowing to someone's speed is still possible for a driver who takes 1.4 s to react.
 const near = (S, cl) => { const c = Math.max(cl, 0); return 2 + c * 1.5 + (c * c) / (2 * S.mu * G * 0.7); };
+// Is there a lane next to the player that is empty now and that nobody will reach within five seconds?
+const escape = (S) => ENVS[S.env].lanes.some((x) => Math.abs(x - S.ego.x) > 2 && Math.abs(x - S.ego.x) < 5.5 && laneFree(S, me(S), x, 8, 8) && !S.actors.some((a) => a.role === 'traffic' && Math.abs(a.x - x) < 1.9 && a.s < S.ego.s && gapBehind(S, a) < (a.u - S.ego.v) * 5));
 const inLane = (S, a) => Math.abs(S.ego.x - a.x) < 1.9;
 
 export const EVENTS = [
@@ -93,13 +95,13 @@ export const EVENTS = [
     id: 'lead_brake', sit: 1, env: ['hwy', 'city', 'rural'], follow: 1, name: '跟车时前车突然急刹',
     tip: '刹车灯一亮就松油门、踩刹车，同时看一眼后视镜：后面的车跟得近，就别刹得比需要的更狠。平时隔开 3 秒的车程，雨天再加长。',
     stage: wantLeader,
-    arm(S, E) { const f = follow(S, 3); if (!f) return false; const a = scripted(f.a); E.a = a.id; E.fake = rnd(S) < 0.18; E.cue = rnd(S) < 0.6 ? range(S, 0.7, 1.8) : 0; E.hard = range(S, 0.68, 1); E.full = rnd(S) < 0.35; },
+    arm(S, E) { const f = follow(S, 3); if (!f) return false; const a = scripted(f.a); E.a = a.id; E.fake = rnd(S) < 0.18; E.cue = rnd(S) < 0.6 ? range(S, 0.7, 1.8) : 0; E.hard = range(S, 0.68, 1); E.full = rnd(S) < 0.25; },
     tick(S, E, tt) {
       const a = byID(S, E.a); if (!a) return cancel(S);
       if (E.onset === null) { // first a touch of the brakes, then the real thing
         if (tt < E.cue || (E.fake && tt < 1.2)) { a.force = tt < 0.35 ? -1.6 : 0; return; } if (E.fake) return cancel(S);
         a.force = -Math.min(9.2, S.mu * G * 0.96) * E.hard; E.t1 = tt; live(S, E, a);
-      } else if (E.full ? tt - E.t1 > 4.2 : a.u < E.v0 * 0.35) { a.force = undefined; a.script = 0; }
+      } else if (E.full ? tt - E.t1 > 4.2 : a.u < E.v0 * 0.42) { a.force = undefined; a.script = 0; }
     },
   },
   {
@@ -112,7 +114,8 @@ export const EVENTS = [
     },
     tick(S, E) {
       const a = byID(S, E.a), b = byID(S, E.b); if (!a || !b) return cancel(S);
-      if (E.onset === null) { const g = b.s - a.s - (a.l + b.l) / 2, c = a.u - b.u; a.force = 0; if (slack(S, b) < 1.25 || g / Math.max(c, 0.1) < 0.95 || g < 8) { a.force = undefined; shift(a, freeSide(S, a, 0, 1) ?? E.x, 1.1); a.sharp = 1; if (inLane(S, a) && gapTo(S, a) < S.ego.v * 3.2) live(S, E, b); else cancel(S); } }
+      if (E.onset === null) { const g = b.s - a.s - (a.l + b.l) / 2, c = a.u - b.u, m = ahead(S, a, a.s, a.x, 1, true); if (m && m.a.s < b.s) return cancel(S); a.force = 0; // someone moved in between: nothing hidden any more
+        if (slack(S, b) < 1.25 || g / Math.max(c, 0.1) < 0.95 || g < 8) { a.force = undefined; shift(a, freeSide(S, a, 0, 1) ?? E.x, 1.1); a.sharp = 1; if (inLane(S, a) && gapTo(S, a) < S.ego.v * 3.2) live(S, E, b); else cancel(S); } }
       if (b.force < 0 && b.u < E.lo) b.force = 0; if (E.onset !== null && b.force === 0 && S.t - E.onset > 2.5) { b.force = undefined; b.script = 0; }
     },
   },
@@ -127,6 +130,7 @@ export const EVENTS = [
     },
     tick(S, E) {
       const a = byID(S, E.a), b = byID(S, E.b); if (!a || !b) return cancel(S); if (E.onset !== null) return;
+      const m = ahead(S, a, a.s, a.x, 1, true); if (m && m.a.s < b.s && m.v < a.u - 3) return cancel(S);
       const g = b.s - a.s - (a.l + b.l) / 2, need = Math.max(room(S, E) - gapTo(S, a) - a.l, a.u * 1.05); if (g < Math.min(need, a.u * 2.6)) { shift(a, freeSide(S, a, 0, 1) ?? E.x, 1.1); a.blind = b.id; if (inLane(S, b) && gapTo(S, a) < S.ego.v * 3.4) live(S, E, b); else cancel(S); }
     },
   },
@@ -192,11 +196,11 @@ export const EVENTS = [
     tip: '高速上最危险的就是车流尾部。看到前面成片的刹车灯，马上减速并打开双闪，同时盯住后视镜，提醒后车。',
     arm(S, E) {
       if (S.ego.v < 15) return false; S.actors = S.actors.filter((a) => !(a.role === 'traffic' && a.s > S.ego.s + 270)); S.hold = { all: 1 }; E.ids = [];
-      for (const x of ENVS.hwy.lanes) { let s = S.ego.s + 370 + range(S, 0, 14); for (let i = 0; i < 3; i++) { const a = add(S, { kind: x > 0 && rnd(S) < 0.5 ? 'truck' : pick(S, CARS), x, lane: x, s, u: 1, v0: 29, T: 1.2, role: 'traffic', force: 0, brake: true, script: 1, hazard: i === 0 && rnd(S) < 0.5, think: 1 }); E.ids.push(a.id); s += a.l / 2 + range(S, 5, 9); } }
+      for (const x of ENVS.hwy.lanes) { let s = S.ego.s + 370 + range(S, 0, 14); for (let i = 0; i < 2; i++) { const a = add(S, { kind: x > 0 && rnd(S) < 0.5 ? 'truck' : pick(S, CARS), x, lane: x, s, u: range(S, 2, 5), v0: 31, T: 1.2, role: 'traffic', force: 0, brake: true, script: 1, hazard: i === 0 && rnd(S) < 0.5, think: 1 }); E.ids.push(a.id); s += a.l / 2 + range(S, 5, 9); } }
     },
     tick(S, E, tt) {
       const as = E.ids.map((i) => byID(S, i)).filter(Boolean), f = leader(S), mine = f && (as.includes(f.a) || f.a.a < -2.2) ? f.a : null; for (const a of as) if (a.force === 0) a.brake = true;
-      if (E.onset === null) { if (mine && (gapTo(S, mine) < room(S, E, 1.2) || (!as.includes(mine) && mine.u < S.ego.v - 3))) live(S, E, mine); else if (tt > 40) { go(); cancel(S); } } else if (S.t - E.onset > 6 || S.ego.v < 9) go();
+      if (E.onset === null) { if (mine && (gapTo(S, mine) < room(S, E, 1.2) || (!as.includes(mine) && mine.u < S.ego.v - 3))) live(S, E, mine); else if (tt > 40) { go(); cancel(S); } } else if (S.t - E.onset > 3.2 || S.ego.v < 12) go();
       function go() { for (const a of as) { a.force = undefined; a.script = 0; a.hazard = false; } }
     },
   },
@@ -232,17 +236,19 @@ export const EVENTS = [
     arm(S, E) {
       const e = S.ego; if (e.v < 14 || e.v > 160 * KMH) return false; const x = laneOf(S, e.x), wet = S.look === 'fog' ? 0.72 : S.look === 'rain' ? 0.88 : 1;
       if (Math.abs(e.x - x) > 0.8) return false; const u = Math.max(e.v + 9, Math.min(range(S, 150, 182) * KMH * wet, e.v + 21));
-      // far back in the mirror already? then it is that car; otherwise a new one comes into view
-      const o = { u, v0: u, T: 0.8, close: true, script: 1, force: 0, rush: 1, think: 9, pace: 0 }, c = chaser(S, x); if (c && (c.gap < 105 || c.a.big || c.a.script || c.a.lat)) return false;
-      const a = c && c.gap < 260 ? Object.assign(c.a, o, { plan: undefined, ind: 0 }) : add(S, { kind: pick(S, ['sedan', 'suv', 'sedan']), x, lane: x, s: e.s - Math.max(190, (u - e.v) * 11), role: 'traffic', ...o }); S.actors = S.actors.filter((q) => q === a || !(q.role === 'traffic' && Math.abs(q.x - x) < 2 && q.s < a.s + 30 && q.s > a.s - 60)); E.a = a.id; E.rear = 1; E.do = pick(S, ['dodge', 'dodge', 'brake', 'blind', 'blind']);
+      // someone quick is already on the way up? then it is that car; otherwise a new one comes into view, and those in between let it by
+      const o = { u, v0: u, T: 0.8, close: true, script: 1, force: 0, rush: 1, think: 9, pace: 0 }, far = Math.max(165, (u - e.v) * 9), c = S.actors.find((q) => free(q) && q.u > e.v + 9 && Math.abs(q.x - x) < 1.9 && gapBehind(S, q) > 90 && gapBehind(S, q) < 260), back = c ? gapBehind(S, c) : far + 30;
+      const mid = S.actors.filter((q) => q !== c && q.role === 'traffic' && dirOf(q) > 0 && Math.abs(q.x - x) < 2 && gapBehind(S, q) > -3 && gapBehind(S, q) < back); if (mid.some((q) => q.script || q.lat)) return false;
+      for (const q of mid) { const y = freeSide(S, q, 8, 5); if (y === undefined) return false; q.plan = undefined; q.ind = Math.sign(y - q.x); shift(q, y, range(S, 2.2, 3)); }
+      const a = c ? Object.assign(c, o, { u: c.u, plan: undefined, ind: 0 }) : add(S, { kind: pick(S, ['sedan', 'suv', 'sedan']), x, lane: x, s: e.s - far, role: 'traffic', ...o }); S.actors = S.actors.filter((q) => q === a || !(q.role === 'traffic' && !q.lat && Math.abs(q.x - x) < 2 && q.s < a.s + 30 && q.s > a.s - 60)); E.a = a.id; E.rear = 1; E.do = pick(S, ['dodge', 'dodge', 'brake', 'blind', 'blind']);
     },
     tick(S, E) {
       const a = byID(S, E.a), e = S.ego; if (!a) return cancel(S); const g = gapBehind(S, a), cl = a.u - e.v, T = cl > 0.5 ? g / cl : 99, mine = Math.abs(e.x - a.x) < 1.95;
       if (E.onset === null) { if (T < 6.5) live(S, E, a); else if (cl < 2 && S.t - E.t0 > 12) return cancel(S); }
       a.flash = mine && T < 5.5; a.horn = mine && T < 2.8;
       if (mine && !E.act && !a.lat) {
-        // the driver who is not looking only stays that way if the player has somewhere to go
-        if (E.do === 'blind' && T < 3.2 && freeSide(S, me(S), 5, 5) === undefined) E.do = 'brake';
+        // the driver who is not looking only stays that way if the player has had a lane to move into for a while
+        if (E.do === 'blind' && E.onset !== null) { if (escape(S)) E.room = (E.room || 0) + 1 / 60; if (T < 2.8 && !((E.room || 0) > 2)) E.do = 'brake'; }
         if (E.do === 'dodge' && T < 1.7) { const x = freeSide(S, a, 1, 2); if (x !== undefined) { shift(a, x, 1.4); E.act = 1; } else E.do = 'brake'; }
         if (E.do === 'brake' && T < 2.9) { E.act = 1; E.slow = 1; } if (E.do === 'blind' && T < 0.8) { E.act = 1; E.slow = 1; }
       }
@@ -342,5 +348,6 @@ export const EVENTS = [
     tick(S, E) { const c = byID(S, E.a); if (!c) return cancel(S); if (E.onset === null) { if (gapTo(S, c) < room(S, E, 1.1)) { if (E.fake) return cancel(S); c.u = 1.2; c.a = 2.6; live(S, E, c); } } else { if (c.u > 4.2) c.a = 0; if (c.x < S.ego.x + 1.4 && !E.st) { E.st = S.t; c.a = -5; } if (E.st && S.t - E.st > 2.4) c.a = c.u < 3 ? 1.5 : 0; } },
   },
 ];
+for (const d of EVENTS) d.patience = 14; // seconds to wait for the right moment once armed
 EVENTS.push(...MORE);
 export const byId = Object.fromEntries(EVENTS.map((s) => [s.id, s]));

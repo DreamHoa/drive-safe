@@ -15,9 +15,9 @@ for (const k in opt) { const v = store.opt?.[k]; if (k in CHOICES ? CHOICES[k].i
 
 const THING = {
   person: '行人', child: '孩子', dog: '动物', cow: '牛', goat: '羊', ball: '皮球', scooter: '电动车', moto: '摩托车', motorcycle: '摩托车', bike: '自行车', bicycle: '自行车', cyclist: '自行车', tricycle: '三轮车', tractor: '农用车', jeepney: '载客车', ambulance: '救护车', truck: '货车', flatbed: '货车', bus: '公交车',
-  box: '掉落的货物', tyre: '路面异物', plank: '路面异物', door: '车门', cone: '锥桶', barrier: '施工护栏', sign: '路牌', rock: '落石', tree: '倒下的树', pothole: '大坑', hole: '大坑', puddle: '积水',
+  box: '掉落的货物', tyre: '路面异物', plank: '路面异物', door: '车门', cone: '锥桶', barrier: '施工护栏', sign: '路牌', rock: '落石', tree: '倒下的树', pothole: '大坑', water: '积水', rubble: '落石', cones: '锥桶', board: '施工车', waver: '施工人员', triangle: '警示牌',
 };
-const thing = (a) => THING[a?.kind ?? a] ?? (a?.l > 2.5 || a?.l === undefined ? null : '障碍物'), soft = (k) => ['person', 'child', 'dog', 'cow', 'goat', 'scooter', 'bike', 'bicycle', 'cyclist'].includes(k);
+const thing = (a) => THING[a?.kind ?? a] ?? (a?.l > 2.5 || a?.l === undefined ? null : '障碍物'), soft = (k) => ['person', 'child', 'dog', 'cow', 'goat', 'scooter', 'bike', 'bicycle', 'cyclist', 'moto', 'waver'].includes(k);
 
 let world, S, snap, lastEv = null, mode = 'load', trip = null, only = null, last = 0, time = 0, slow = 0, frames = 0, idle = 0, demo = true, toastT = 0, seenDone = 0, prevV = 0, inp = { thr: 0, brk: 0, steer: 0 };
 const snd = new Sound(), coarse = matchMedia('(pointer:coarse)').matches;
@@ -114,7 +114,7 @@ function startTrip(id = null) {
 let guide = [];
 function go(env, look, keep = false) { // keep: driving on into another kind of road
   S = createDrive({ env, look, level: opt.level, only, seed: (Math.random() * 2 ** 31) | 0, used: trip.used, side: sd() < 0 ? 'L' : 'R' }); S.next = Math.max(S.next, GRACE); snap = lastEv = null; trace.length = 0; demo = false; seenDone = 0; if (!keep) { letGo(); guide = []; } roadT = 150 + Math.random() * 60; lookT = 60 + Math.random() * 45; nextLook = null;
-  world.setScene(env, look, S.side); world.mirrorOn = opt.mirror; mode = 'run'; show(null); fade(0); toastT = 0; hintT = 0; $('hint').textContent = ''; $('toast').hidden = true; $('b-cruise').setAttribute('aria-pressed', 'false');
+  world.setScene(env, look, S.side); world.mirrorOn = opt.mirror; document.body.dataset.side = S.side; mode = 'run'; show(null); fade(0); toastT = 0; hintT = 0; $('hint').textContent = ''; $('toast').hidden = true; $('b-cruise').setAttribute('aria-pressed', 'false');
   $('limit').textContent = ENVS[env].limit; place(); $('c').focus({ preventScroll: true }); snd.start(); last = performance.now();
 }
 let roadT = 1e9, lookT = 1e9, leaving = 0, nextRoad = 'hwy', nextLook = null;
@@ -143,7 +143,7 @@ function note() {
 }
 const since = (t) => trace.filter((n) => n.t >= t - 1e-6), at = (t) => trace.findLast((n) => n.t <= t) ?? trace[0], most = (l, f) => l.reduce((m, n) => Math.max(m, f(n)), 0), secs = (v) => `${v.toFixed(1)} 秒`;
 const changed = () => { const l = trace.at(-1)?.lane; for (let i = trace.length - 1; i > 0; i--) if (trace[i - 1].lane !== l) return { t: trace[i].t, from: trace[i - 1].lane, to: l }; return null; };
-const LOOKKEY = () => (coarse ? '“看左”“看右”' : 'Q、E');
+const LOOKKEY = () => (coarse ? '按住“看左”“看右”' : '按住 Q 或 E ');
 
 // Why it happened, in plain words. Returns { title, sub, name, rows, why, tip, mild }; mild: nothing the player did wrong.
 function explain(r) {
@@ -163,7 +163,7 @@ function explain(r) {
   if (h.rear && !sweep && !(E?.rear && mine)) { // ---- run into from behind by an ordinary driver
     out.title = '被后车追尾'; const from = h.t - 3.5, hard = -Math.min(0, ...since(from).map((q) => q.a)), start = since(from).find((q) => q.a < -2.5), b = (start && at(start.t - 0.1)?.back) || since(from).find((q) => q.back?.id === h.id)?.back;
     const far = b && b.id === h.id ? `（刹车前只隔 ${b.gap.toFixed(0)} 米，${secs(b.head)}车程）` : '';
-    if (cut && cut.gap < 25) { say(`你并到它前面时，它离你只有 ${Math.max(1, cut.gap).toFixed(0)} 米${cut.rel > 1.5 ? `，还比你快 ${kmh(cut.rel)} km/h` : ''}，来不及刹。`); out.tip = `变道前先看后视镜，再按 ${LOOKKEY()} 转头看一眼。后面的车正在变大，就等它过去再并。`; } else if (hard > 5.2) {
+    if (cut && cut.gap < 25) { say(`你并到它前面时，它离你只有 ${Math.max(1, cut.gap).toFixed(0)} 米${cut.rel > 1.5 ? `，还比你快 ${kmh(cut.rel)} km/h` : ''}，来不及刹。`); out.tip = `变道前先看后视镜，再${LOOKKEY()}转头看一眼。后面的车正在变大，就等它过去再并。`; } else if (hard > 5.2) {
       say(`你刹得太急，后车跟得太近，来不及反应${far}。`); if (d) say('前面确实要刹，但越早松油门、越早轻刹，后车就越跟得上。');
       out.tip = '平时常看一眼后视镜。后面贴着车时，就离前车更远一些，这样有情况可以早刹、轻刹，不必一脚踩死。';
     } else if (h.v < 9 && !leader(S)) { say(`你的车速只有 ${kmh(h.v)} km/h，前面又没有车，后车没想到你会这么慢。`); out.tip = '前面没有危险，就不要在车道上停下或开得很慢。要减速时先看后视镜。'; } else if (hard > 2.5) { say(`你在减速，后车跟得太近，没有刹住${far}。主要是它的责任。`); out.mild = true; out.tip = '后面贴着车时，刹车再早一点、再轻一点，或者找机会让它先走。'; } else { say('你没有急刹，是后车自己没刹住，这次不怪你。'); out.mild = true; out.tip = '后视镜里有车一直贴着，就找机会变道让它先走。'; }
@@ -178,25 +178,26 @@ function explain(r) {
   if (h.lane || sweep) { // ---- changing lane into somebody
     out.title = `变道撞上旁边的${what ?? '车'}`; const go = cut ? at(c0.t - 1) : trace.findLast((q) => q.t < h.t - 0.2 && Math.abs(q.x - (n?.x ?? 0)) > 0.9) ?? at(h.t - 1.5), w = Math.sign(cut ? c0.to - c0.from : beside?.dx ?? (a ? a.x - S.ego.x : S.ego.psi)) || 1, side = sideName(w), q = go?.near.find((k) => k.id === h.id), looked = trace.some((k) => k.look === w && k.t > (go?.t ?? h.t) - 3.5 && k.t <= h.t);
     if (q) say(q.ds > 1.5 ? `它就在你${side}边，稍微靠前。` : q.gap < 8 || q.ds > -9 ? `它在你${side}后方的盲区里，后视镜照不到，要转头才看得见。` : `它从${side}后方开上来，比你快 ${kmh(Math.max(0, q.u - go.v))} km/h，后视镜里看得到。`); say(looked ? `你转头看过${side}边，但它还没让开你就并了过去。` : `变道前你没有转头看${side}边。`);
-    out.tip = `变道三步：先看后视镜，再按 ${LOOKKEY()} 转头看一眼旁边，确认没车，再轻轻打方向。`; if (d) { out.name = ''; out.rows = []; } return out;
+    out.tip = `变道三步：先看后视镜，再${LOOKKEY()}转头看一眼旁边，确认没车，再轻轻打方向。`; if (d) { out.name = ''; out.rows = []; } return out;
   }
-  out.title = against ? `和对向来的${what ?? '车'}相撞` : h.side ? `和${other}相撞` : `撞上${car}`;
+  out.title = against ? `和对向来的${what ?? '车'}相撞` : h.side ? `和${other}相撞` : h.kind === 'pothole' ? '轮胎撞进大坑' : `撞上${car}`; if (h.kind === 'pothole') out.sub = `当时车速 ${kmh(h.v)} km/h`;
   if (d && mine) { frontEvent(r, d, out, say, n); out.tip = d.tip; if (h.side && a?.lat) out.title = `和${other}相撞`; return out; }
   // ---- ordinary driving
   if (against) { const w = Math.sign(a.x - laneOf(S, 0)) || -1; say(`你开到了${sideName(w)}边的对向车道上。`); out.tip = '超车前要确认对向很远都没有车，没把握就跟在后面等。'; return out; }
   if (h.side) { say(`旁边的${what ?? '车'}靠了过来，你和它离得太近。`); out.mild = !n || Math.abs(n.x - n.lane) < 0.6; out.tip = '不要和旁边的车长时间并排走，要么超过去，要么退到它后面。'; return out; }
+  if (h.kind === 'pothole') { say('坑很深，这个车速压上去会毁掉轮胎和悬挂。'); out.tip = '前车突然绕一下，或者路面颜色不一样，先减速，看清旁边没车再绕。'; return out; }
   const b = at(h.t - 4), f = b?.near.find((q) => q.id === h.id), hold = since(h.t - 6).find((q) => q.p > 0.05), c = changed(), gap = f ? f.gap : null;
   if (c && h.t - c.t < 3) say(`你刚变过来，离${car}已经太近。`); else if (f && gap / Math.max(b.v, 1) < 1.3) say(`撞上前 4 秒，你离${car}只有 ${Math.max(0, gap).toFixed(0)} 米，${secs(Math.max(0, gap) / Math.max(b.v, 1))}车程，它一减速就来不及了。`); else if (f && b.v - f.u > 4) say(`${car}比你慢 ${kmh(b.v - f.u)} km/h，你接近得太快。`); else say(`你离${car}越来越近，没有及时减速。`);
   say(!hold ? '一直没有刹车。' : h.t - hold.t < 2 ? `相撞前 ${secs(h.t - hold.t)}你才开始刹车。` : most(since(hold.t), (q) => q.p) < 0.8 ? '虽然早早踩了刹车，但一直踩得太轻。' : ''); out.tip = '和前车隔开 3 秒的车程，雨天再加长。看到前面的车变大，先松油门。'; return out;
 }
 function frontEvent(r, d, out, say, n) { // a danger ahead: was there a way out, and what was missing?
-  const limit = ENVS[S.env].limit, head = r.gap0 !== null ? r.gap0 / Math.max(r.v0, 1) : 9, m = out.rows.last, turnable = ['wrong_way', 'overtaker', 'truck_drift', 'cut_in'].includes(r.id), top = most(since(S.hit.t - 3), (q) => q.p);
+  const limit = ENVS[S.env].limit, head = r.gap0 !== null ? r.gap0 / Math.max(r.v0, 1) : 9, m = out.rows.last, turnable = ['wrong_way', 'overtaker', 'truck_drift', 'cut_in', 'pothole_hwy', 'pothole_rural', 'curve_line', 'narrow', 'ramp_merge', 'closure', 'missed_exit', 'blowout'].includes(r.id), top = most(since(S.hit.t - 3), (q) => q.p);
   if (r.early) say('危险出现前你已经在刹车，这点做得对。');
-  if (m === undefined) return;
+  if (m === undefined) { if (r.rear) { const l = since(lastEv.onset); say('它从后面上来，先在后视镜里出现。'); if (l.length && Math.abs(l.at(-1).x - l[0].x) > 0.6) say('它经过时，你往它那边偏了。'); } return; }
   if (m === null) {
     if (kmh(r.v0) > limit * 1.06) say(`当时车速 ${kmh(r.v0)} km/h，超过限速 ${kmh(r.v0) - limit}。这个速度下，看见后马上踩死也停不住。`); else if (d.follow && head < 1.6) say(`当时离前车只有 ${secs(head)}车程，看见后马上踩死也来不及，只能靠平时留出车距。`); else if (turnable) say('只刹车不够，还要让开。'); else { say('看见后马上踩死也来不及，这次不怪你。能做的是看到苗头就先松油门。'); out.mild = true; } return;
   }
-  if (r.brake === null && !r.early) say('一直没有刹车。'); else if (r.brake !== null && r.brake > m + 0.05) say(`你比最晚时机晚了 ${secs(r.brake - m)}。`); else if (top < 0.85) say(coarse ? '刹车不算晚，但踩得不够重。紧急时连点两下，或手指滑远一些。' : '刹车不算晚，但踩得不够重。紧急时按空格，或快速连按两下 ↓。'); else say('刹车不算晚，但中途松开过，或者方向帮了倒忙。');
+  if (r.brake === null && !r.early) say('一直没有刹车。'); else if (r.brake !== null && r.brake > m + 0.05) say(`刹车比最晚时机晚了 ${secs(r.brake - m)}。`); else if (top < 0.85) say(coarse ? '刹车不算晚，但踩得不够重。紧急时连点两下，或手指滑远一些。' : '刹车不算晚，但踩得不够重。紧急时按空格，或快速连按两下 ↓。'); else say('刹车不算晚，但中途松开过，或者方向帮了倒忙。');
 }
 function timeline(r, tt, front) { // what happened when, counted from the moment the danger could be seen
   const rows = [[0, '危险出现', [r.gap0 !== null ? `${r.rear ? '后方' : '前方'} ${Math.max(0, r.gap0).toFixed(0)} 米` : '', `你 ${kmh(r.v0)} km/h`, r.rear ? (r.rel0 > 1.5 ? `它快 ${kmh(r.rel0)} km/h` : '') : r.rel0 > r.v0 + 3 ? `迎面接近 ${kmh(r.rel0)} km/h` : r.rel0 > 1.5 && r.rel0 < r.v0 - 2 ? `你快 ${kmh(r.rel0)} km/h` : ''].filter(Boolean).join('，'), 'see']];
@@ -234,11 +235,11 @@ $('go').onclick = () => startTrip(); $('cr').onclick = () => { mode = 'credits';
 const full = () => { const d = document; try { (d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen()).catch(() => {}); } catch { /* not allowed here */ } }; for (const b of document.querySelectorAll('.full')) { b.hidden = !document.fullscreenEnabled; b.onclick = full; }
 
 // ======== main loop ========
-let noteT = 0;
+let noteT = 0, bumped = null;
 function advance(dt, i = input(dt)) {
   inp = i; const n = Math.max(1, Math.ceil(dt / (1 / 120))), had = !!S.hit;
   for (let k = 0; k < n; k++) { const on = S.ev?.onset ?? null; step(S, inp, dt / n); if (S.ev) lastEv = S.ev; if (!demo && on === null && S.ev && S.ev.onset !== null) snap = structuredClone(S); if (!demo && !S.hit && (noteT -= dt / n) <= 0) { noteT = 0.1; note(); manners(0.1); } }
-  if (demo) return; while (seenDone < S.done.length) toast(S.done[seenDone++]);
+  if (demo) return; trip.top = Math.max(trip.top, S.ego.v); if (S.bump && S.bump !== bumped) { bumped = S.bump; snd.bump(S.bump.k); } while (seenDone < S.done.length) toast(S.done[seenDone++]);
   if (S.hit && !had) { const a = S.actors.find((q) => q.id === S.hit.id), pan = S.hit.kind === 'edge' ? Math.sign(S.ego.x) * sd() * 0.6 : S.hit.side && a ? Math.sign(a.x - S.ego.x) * sd() * 0.6 : 0; snd.crash(Math.min(1, S.hit.speed / 20), { soft: soft(S.hit.kind), pan }); if (soft(S.hit.kind)) fade(1, true); }
 }
 // Other drivers sound the horn when they have reason to: cut up from the side, held up by a stopped car, or met head-on in their lane.
@@ -251,7 +252,7 @@ function manners(dt) {
 }
 let hudT = 0;
 function hud(dt) {
-  const e = S.ego, v = kmh(e.v); if (v !== prevV) { $('v').textContent = v; prevV = v; } trip.top = Math.max(trip.top, e.v); if (hintT > 0 && (hintT -= dt) <= 0) { $('hint').textContent = ''; if (guide.length) hint(guide.shift(), 4.6); } if (toastT > 0 && (toastT -= dt) <= 0) $('toast').hidden = true;
+  const e = S.ego, v = kmh(e.v); if (v !== prevV) { $('v').textContent = v; prevV = v; } if (hintT > 0 && (hintT -= dt) <= 0) { $('hint').textContent = ''; if (guide.length) hint(guide.shift(), 4.6); } if (toastT > 0 && (toastT -= dt) <= 0) $('toast').hidden = true;
   $('p-b').style.transform = `scaleY(${e.p.toFixed(3)})`; $('p-g').style.transform = `scaleY(${e.th.toFixed(3)})`;
   if ((hudT -= dt) > 0) return; hudT = 0.12; $('l-abs').dataset.on = e.abs ? 1 : 0; $('l-skid').dataset.on = !e.abs && e.skid > 0.25 ? 1 : 0; if ((S.set !== null) !== ($('b-cruise').getAttribute('aria-pressed') === 'true')) $('b-cruise').setAttribute('aria-pressed', String(S.set !== null));
   $('clean').textContent = `无事故 ${((trip.clean + S.dist - (S.counted || 0)) / 1000).toFixed(1)} 公里`; const f = opt.gap ? leader(S) : null, ok = f && f.gap < 180 && f.gap > 0; $('gap').hidden = !ok; if (ok) { const r = kmh(f.rel); $('g-m').textContent = f.gap.toFixed(0) + ' 米'; $('g-s').textContent = e.v > 3 ? f.head.toFixed(1) + ' 秒' : ''; $('g-r').textContent = Math.abs(r) < 2 ? '同速' : r > 0 ? `你快 ${r} km/h` : `你慢 ${-r} km/h`; $('gap').dataset.near = e.v > 8 && f.head < 1 ? 1 : 0; }

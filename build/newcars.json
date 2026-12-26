@@ -80,11 +80,6 @@
     "file": "old90_mr.png",
     "size": 512,
     "q": 78
-   },
-   "nm": {
-    "file": "old90_nm.png",
-    "size": 768,
-    "q": 80
    }
   },
   "maps": {
@@ -94,12 +89,11 @@
    },
    "parts": {
     "base": "parts",
-    "rough": "mr",
-    "normal": "nm"
+    "rough": "mr"
    }
   },
   "hi": {
-   "parts": 21000
+   "parts": 23000
   },
   "lo": {
    "paint": 1100,

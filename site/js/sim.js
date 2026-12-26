@@ -30,7 +30,8 @@ function stage(S, dt) {
 function director(S, dt) {
   if (S.ev) {
     const E = S.ev; byId[E.id].tick(S, E, S.t - E.t0); if (S.ev !== E) return;
-    if (E.onset === null) { if (S.t - E.t0 > 50) cancel(S); } else watch(S, E, dt); return;
+    if (E.onset === null) { if (S.t - E.t0 > (byId[E.id].patience ?? 50) || (byId[E.id].patience && S.ego.v < 4)) cancel(S); } // the moment has passed
+    else watch(S, E, dt); return;
   }
   if (S.t < S.next) return; S.tick += dt; if (S.tick < 0.1) return; S.tick = 0;
   const all = pool(S); if (!all.length) return;

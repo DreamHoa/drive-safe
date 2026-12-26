@@ -1,12 +1,14 @@
 // The dangers of events-more.js one at a time: do they come up, can they be answered, does traffic recover?
 //   node test/more.mjs [id or road, or all] [runs]
-import { byId, laneOf, laneFree, me } from '../site/js/sim.js';
+import { ENVS, byId, laneOf, laneFree, me } from '../site/js/sim.js';
 import { MORE } from '../site/js/events-more.js';
 import { drive } from './driver.mjs';
 const what = process.argv[2] || 'all', N = +(process.argv[3] || 8), SP = { hwy: 108, city: 50, rural: 62 }; let bad = 0;
 // The right answer where braking or changing lane, which the shared driver knows, is not all there is to it.
 const answer = (r) => (S, M) => {
   const E = S.ev, on = E && E.onset !== null && S.t - E.onset >= r; if (!on) { if (laneOf(S, S.ego.x) < -1 && S.env !== 'rural' && S.t > (M.back ??= S.t + 12) && laneFree(S, me(S), 0, 12, 9)) { M.lane = 0; M.moveT = S.t + 6; M.back = undefined; } // keeps right again after overtaking
+    if (E === null && S.only === 'merge_both' && S.t > (M.next ??= 5) && Math.abs(M.lane - S.ego.x) < 0.4) { // this one only happens to people who change lane: do so every eight seconds or so
+      const l = ENVS[S.env].lanes, i = l.indexOf(laneOf(S, S.ego.x)), x = [l[i - 1], l[i + 1]].sort(() => ((S.t | 0) % 2 ? 1 : -1)).find((q) => q !== undefined && laneFree(S, me(S), q, 12, 9)); if (x !== undefined) { M.lane = x; M.moveT = S.t + 4; M.next = S.t + 8; } }
     if (M.mine) { M.mine = 0; M.lane = laneOf(S, S.ego.x); } return; }
   const to = { curve_line: 1.7, narrow: E.far ? 1.6 : undefined }[E.id]; if (to !== undefined) { M.lane = to; M.mine = 1; }
   if (['blind_spot', 'bike_side', 'filter_moto'].includes(E.id)) { M.lane = laneOf(S, S.ego.x); M.moveT = S.t + 1; } // stay put
@@ -17,7 +19,7 @@ for (const d of MORE) for (const env of d.env) {
   for (const [r, looks, look, k] of [[1.2, true, d.looks ? 'night' : 'day', d.looks ? 0.88 : 1], [1.2, true, 'rain', 0.8], [2.6, false, d.looks ? 'night' : 'day', 1.12]]) {
     if (d.looks && look === 'rain') { row.push({ n: 0, c: 0, t: 0, o: 0, first: [], tries: 0 }); continue; }
     const q = { n: 0, c: 0, t: 0, o: 0, first: [], tries: 0, v: 0, m: 0, why: {} }; for (let i = 1; i <= N; i++) {
-      let f0 = null, last = null; const { S } = drive({ env, only: d.id, look, seed: i * 31 + 5, speed: SP[env] * k, head: looks ? 2 : 1, r, looks, wander: 6, time: 60, each: (S, M) => { if (S.ev && S.ev !== last) { last = S.ev; q.tries++; } if (f0 === null && S.ev && S.ev.onset !== null) f0 = S.t; if (looks) answer(r)(S, M); } });
+      let f0 = null, last = null; const { S } = drive({ env, only: d.id, look, seed: i * 31 + 5, speed: SP[env] * k, head: looks ? 2 : 1, r, looks, wander: d.id === 'merge_both' ? 6 : 14, time: 60, each: (S, M) => { if (S.ev && S.ev !== last) { last = S.ev; q.tries++; } if (f0 === null && S.ev && S.ev.onset !== null) f0 = S.t; answer(looks ? r : 1e9)(S, M); } });
       q.first.push(f0 ?? 99); q.t += S.t; q.m += S.dist; for (const e of S.done) if (e.id) { q.n++; if (e.how === 'crash') { q.c++; const w = `${S.hit.kind}${S.hit.rear ? ' 后' : S.hit.side ? ' 侧' : ''}`; q.why[w] = (q.why[w] || 0) + 1; } } else { q.o++; q.why['其他 ' + e.name] = (q.why['其他 ' + e.name] || 0) + 1; }
     } row.push(q);
   }
