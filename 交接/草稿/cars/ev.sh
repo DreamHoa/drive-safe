@@ -1,0 +1,1 @@
+cd /tmp/claude-0/s/023068509043/scratchpad/cars; ../bv/bin/python -u -I /home/user/drive-safe/build/ev.py -- $PWD/obj/glb/95f32d0d.glb $PWD/work 2>&1 | grep --line-buffered -E '^(surf|lens|OUT|Trace|  File|\w*Error|DBG|    )' | tail -${1:-50}
