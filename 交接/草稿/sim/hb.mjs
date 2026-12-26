@@ -1,5 +1,5 @@
-import '/home/user/drive-safe/site/js/sim.js';
-import { drive } from '/home/user/drive-safe/test/driver.mjs';
-import { ahead } from '/home/user/drive-safe/site/js/traffic.js';
+import '/home/claude/drive-safe/site/js/sim.js';
+import { drive } from '/home/claude/drive-safe/test/driver.mjs';
+import { ahead } from '/home/claude/drive-safe/site/js/traffic.js';
 const c={},ex={};for(let i=1;i<=6;i++){const on=new Set();drive({env:'hwy',look:'day',seed:i*7+1,speed:116,time:120,head:2,r:1.2,looks:true,wander:5,each(S){S.next=1e9;for(const a of S.actors)if(a.role==='traffic'){if(a.a<-3&&!on.has(a.id)){on.add(a.id);const f=ahead(S,a,a.s,a.x,1),l=a.lat&&ahead(S,a,a.s,a.lat.x1,1);const who=(l&&(!f||l.g<f.g))?l:f;const k=who?(who.a?(who.a.lat?'cutter':who.a.big?'truck':'car'):'EGO')+(a.lat?' selfmoving':'')+(a.v0>40?' fastself':'')+(who.a&&who.a.a<-3?' chain':''):'none';c[k]=(c[k]||0)+1;ex[k]??=`${i}@${S.t.toFixed(0)} u${(a.u*3.6).toFixed(0)} fv${who?(who.v*3.6).toFixed(0):''} g${who?(who.g-a.l/2).toFixed(0):''} x${a.x.toFixed(1)} rel${(a.s-S.ego.s).toFixed(0)}`}else if(a.a>-1)on.delete(a.id);}}});}
 console.log(Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([k,v])=>v+' '+k+' '+ex[k]).join('\n'));

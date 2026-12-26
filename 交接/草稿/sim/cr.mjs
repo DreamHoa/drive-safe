@@ -1,6 +1,6 @@
 // node cr.mjs env id look n [trace seed]
-import { drive } from '/home/user/drive-safe/test/driver.mjs';
-import { leader, chaser, gapTo, gapBehind } from '/home/user/drive-safe/site/js/sim.js';
+import { drive } from '/home/claude/drive-safe/test/driver.mjs';
+import { leader, chaser, gapTo, gapBehind } from '/home/claude/drive-safe/site/js/sim.js';
 const [env,id,look='day',n=20,tr='',all='']=process.argv.slice(2), SP={hwy:108,city:50,rural:62}, k=look==='rain'?.8:look==='night'?.85:1;
 const go=(i,each)=>drive({env,only:id,look,seed:i*31+5,speed:SP[env]*k,head:2,r:1.2,looks:true,wander:6,time:45,straight:i%2===0,each});
 if(tr){const rows=[];let last=-1;const {S}=go(+tr,(S,M)=>{if(S.t-last<0.1)return;last=S.t;const e=S.ego,E=S.ev,f=leader(S),c=chaser(S);

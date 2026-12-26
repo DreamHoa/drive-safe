@@ -1,4 +1,4 @@
-import { createDrive, step, KMH } from '/home/user/drive-safe/site/js/sim.js';
+import { createDrive, step, KMH } from '/home/claude/drive-safe/site/js/sim.js';
 const blank=(look,v)=>{const S=createDrive({env:'hwy',look,seed:3});S.actors=[];S.frozen=1;S.next=1e9;S.ego.v=v*KMH;S.ego.x=0;return S};
 // key left held until 1.6m over then released / countered
 for(const [look,v,brk,analog,ctr] of [['day',100,0,0,0],['rain',100,0,0,0],['rain',80,1,0,0],['rain',80,1,1,1],['day',120,1,1,1],['rain',130,0,1,1],['rain',120,0,0,2],['day',130,0,0,2]]){

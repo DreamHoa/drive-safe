@@ -1,8 +1,8 @@
 // timeline: node tl.mjs env seed secs speed look only
-import { drive } from '/home/user/drive-safe/test/driver.mjs';
-import { leader, chaser } from '/home/user/drive-safe/site/js/sim.js';
+import { drive } from '/home/claude/drive-safe/test/driver.mjs';
+import { leader, chaser } from '/home/claude/drive-safe/site/js/sim.js';
 const [env='hwy',seed=1,time=120,speed=116,look='day',only='',every=2]=process.argv.slice(2);
-import { MORE } from '/home/user/drive-safe/site/js/events-more.js';
+import { MORE } from '/home/claude/drive-safe/site/js/events-more.js';
 const used=Object.fromEntries(MORE.map(d=>[d.id,1e6]));
 let pe=null,on=null,last=-9,dn=0;
 const {S}=drive({env,look,seed:+seed,speed:+speed,time:+time,head:2,r:1.2,looks:true,wander:5,used:process.env.CORE?used:{},only:only||null,each(S){
