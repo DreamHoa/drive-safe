@@ -108,6 +108,7 @@ function roadMat(w, tex, o) {
       varying vec3 vRaw; varying vec3 vBent; uniform float uWet,uTime,uReflOn; uniform sampler2D uRefl; uniform mat4 uRMat; float gPud=0.;
       float hh(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x*7.31); }
       float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y); }
+      float cells(vec2 p){ vec2 n=floor(p),f=fract(p),g,r,mr; float d=8.; for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ g=vec2(i,j); r=g+vec2(hh(n+g),hh(n+g+57.))-f; if(dot(r,r)<d){ d=dot(r,r); mr=r; } } d=8.; for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ g=vec2(i,j); r=g+vec2(hh(n+g),hh(n+g+57.))-f; if(dot(mr-r,mr-r)>.0001) d=min(d,dot(.5*(mr+r),normalize(r-mr))); } return d; } // distance to the nearest edge of a crazed pattern
       float ln(float d,float r){ float a=fwidth(d)*.75+1e-4; return smoothstep(r+a,r-a,d)*min(1.,r/a*1.2); }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
       vec2 rp=vec2(vRaw.x,mod(-vRaw.z,${f(o.zmod)})); float far=smoothstep(160.,40.,length(vRaw-cameraPosition)); float big=vn(rp*vec2(.31,.07))*.6+vn(rp*vec2(1.1,.23)+7.)*.4; diffuseColor.rgb*=.80+.40*big;${o.slab ? ' diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.6,.1)))*vec3(1.04,1.,.93),.8); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.262,.255,.238),.5)*1.18;' : ''}
@@ -123,7 +124,7 @@ function roadMat(w, tex, o) {
       float jt=max(ln(abs(jz+jw*.4),.016+.02*r2),ln(abs(jx+jw*.3),.012)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.018),jt*.85*(1.-pat));` : `
       diffuseColor.rgb*=1.-.16*tr-.13*exp(-lx*lx*8.);
       float seam=ln(abs(lx-${f(W / 2)}+.12+.03*vn(rp*vec2(0.,.6))),.012); diffuseColor.rgb*=1.-.35*seam;
-      float al=smoothstep(.60,.76,vn(rp*vec2(.16,.045)+31.))*smoothstep(1.2,.5,abs(lx-.8)); vec2 vp=rp*vec2(3.6,3.0); float vc=min(abs(vn(vp)-.5),abs(vn(vp*1.37+9.)-.5)); diffuseColor.rgb*=1.-.5*al*ln(vc,.045)*far; // alligator cracks in the wheel tracks
+      float al=smoothstep(.60,.76,vn(rp*vec2(.16,.045)+31.))*smoothstep(1.2,.5,abs(lx-.8))*far; if(al>.02) diffuseColor.rgb*=(1.-.12*al)*(1.-.6*al*ln(cells(rp*vec2(4.6,3.4)+.35*vn(rp*5.)),.035)); // alligator cracks in the wheel tracks
       float cr=abs(vn(rp*vec2(.55,.16)+3.)-.5); diffuseColor.rgb*=1.-.45*ln(cr,.006)*step(.6,vn(rp*.05+9.));
       vec2 pc=floor(vec2(rp.x/2.4,rp.y/6.)), pf=fract(vec2(rp.x/2.4,rp.y/6.))-.5; float ph=hh(pc+17.); vec2 ps=vec2(.22+.24*hh(pc+3.),.14+.32*hh(pc+8.)); float pe=max((abs(pf.x)-ps.x)*2.4,(abs(pf.y)-ps.y)*6.)+.05*(vn(rp*6.)-.5); float pat=step(${f(1 - (o.patch ?? 0.06))},ph)*smoothstep(.02,-.02,pe); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*(hh(pc+2.)>.5?.62:1.28),pat); diffuseColor.rgb*=1.-.5*step(${f(1 - (o.patch ?? 0.06))},ph)*ln(abs(pe),.018);
       ${o.shoulder ? `float sx=max(rp.x-(${f(o.shoulder[1])}),(${f(o.shoulder[0])})-rp.x)+.16*(vn(rp*vec2(0.,1.3))-.5)+.06*(vn(rp*5.)-.5); float sh=smoothstep(-.015,.03,sx); vec3 con=vec3(.40,.385,.355)*(.62+.75*texture2D(map,vMapUv*.7).g)*(.78+.42*vn(rp*vec2(.9,.2)+40.)); float sj=abs(fract(rp.y/3.+.5)-.5)*3.; con*=1.-.6*ln(sj+.02*vn(rp*3.),.012); con*=1.-.5*ln(abs(vn(rp*vec2(1.1,.5)+60.)-.5),.006); con=mix(con,vec3(.21,.175,.125),smoothstep(.5,.8,vn(rp*vec2(.55,.10)+80.)+max(0.,sx-1.2)*.35)*.7); diffuseColor.rgb=mix(diffuseColor.rgb,con,sh); tr*=1.-sh;` : ''}`}
@@ -134,21 +135,21 @@ function roadMat(w, tex, o) {
   }; m.customProgramCacheKey = () => key; return m;
 }
 // large soft stains on plain ground so the small repeated picture does not show
-function macro(m, k, uWet) {
+function macro(m, k, uWet, gray = 0, gain = 1) {
   m.defines = { ...(m.defines || {}), ROAD_FX: 1 }; m.onBeforeCompile = (s) => { s.uniforms.uWet = uWet; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRaw; varying vec3 vBent;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vRaw; varying vec3 vBent; uniform float uWet; float hh(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x*7.31); } float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y); }`)
-    .replace('#include <map_fragment>', `#include <map_fragment>\n vec2 rp=vec2(vRaw.x,mod(-vRaw.z,2400.)); float mq=vn(rp*.13)*.45+vn(rp*.55+9.)*.35+vn(rp*2.1+4.)*.2; diffuseColor.rgb*=mix(1.,.45+1.1*mq,${k.toFixed(2)})*mix(1.,.72,uWet);`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor*=mix(1.,.6,uWet);'); }; m.customProgramCacheKey = () => 'phmacro' + k; return m;
+    .replace('#include <map_fragment>', `#include <map_fragment>\n vec2 rp=vec2(vRaw.x,mod(-vRaw.z,2400.)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.6,.1))),${gray.toFixed(2)})*${gain.toFixed(2)}; float mq=vn(rp*.13)*.45+vn(rp*.55+9.)*.35+vn(rp*2.1+4.)*.2; diffuseColor.rgb*=mix(1.,.45+1.1*mq,${k.toFixed(2)})*mix(1.,.72,uWet);`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor*=mix(1.,.6,uWet);'); }; m.customProgramCacheKey = () => 'phmacro' + k + gray + gain; return m;
 }
 const SMALL = /^(junk|pots|cart|iron|block|post|bamboo|corner)/, DETAIL = 230; // beyond this many metres small things are left out
 function materials(w) {
   if (w.phM) return w.phM; growAll(); const S = (o) => new THREE.MeshStandardMaterial(o), k = (w.phM = { w });
   for (const n of SHEETS) k[n] = baked(w, n); k.shop = signMat('shop'); k.road = signMat('road'); k.wire = wireMat();
-  const leaf = (o, thr) => w.leafy(S({ map: TX.leaves, alphaTest: 0.36, side: THREE.DoubleSide, roughness: 0.72, vertexColors: true, ...o }), thr); k.leaf = leaf({}, 0.3); k.leafSmall = leaf({}, 0.4); k.leafSmall.defines = { HIDE_FAR: '150.0' }; k.trunk = S({ map: barkTex(), vertexColors: true, roughness: 0.95 });
+  const leaf = (o, thr) => w.leafy(S({ map: TX.leaves, alphaTest: 0.36, side: THREE.DoubleSide, roughness: 1, envMapIntensity: 0.5, vertexColors: true, ...o }), thr); k.leaf = leaf({}, 0.3); k.leafSmall = leaf({}, 0.4); k.leafSmall.defines = { HIDE_FAR: '150.0' }; k.trunk = S({ map: barkTex(), vertexColors: true, roughness: 0.95 });
   k.kerb = S({ map: kerbTex([206, 152, 30], [30, 30, 32]), roughness: 0.85 }); k.kerbRed = S({ map: kerbTex([142, 62, 46], [150, 70, 52]), roughness: 0.85 }); k.kerbW = S({ map: kerbTex([205, 203, 194], [196, 196, 190]), roughness: 0.85 });
   k.city = roadMat(w, 'concrete', { color: 0xd6d8da, x0: 0, w: 3.3, slab: 4.5, zmod: 3600, trench: 2.9, uv: 0.8, bump: 0.7 }); k.side = roadMat(w, 'concrete', { color: 0xcfd0d0, x0: 0, w: 4, slab: 4.5, zmod: 3600, uv: 0.8, bump: 0.7 });
   k.rural = roadMat(w, 'asphalt', { color: 0xf4f4f4, x0: 0, w: 3.5, zmod: 2400, shoulder: [-6.5, 3.0], patch: 0.05 }); k.hwy = roadMat(w, 'asphalt', { color: 0xf0f1f4, x0: 0, w: 3.75, zmod: 2400, patch: 0.012 });
-  const G = (color, t, uv, b, q, o) => macro(w.surface({ color, ...o }, t, uv, b), q, w.fx.uWet);
-  k.walk = G(0xb3aea4, 'concrete', 0.7, 0.8, 0.8); k.tiles = G(0xa8a199, 'pave', 0.6, 1, 0.7); k.verge = G(0xa2b26c, 'grass', 1.5, 0.8, 0.8); k.earth = G(0xd8c9ae, 'dirt', 2.6, 1, 0.8); k.crop = G(0xffffff, 'grass', 1.2, 0.7, 0.45, { vertexColors: true }); k.conc = G(0xb0ada4, 'concrete', 0.5, 0.7, 0.9); k.water = S({ color: 0x4b4a3a, roughness: 0.07, metalness: 0.0, envMapIntensity: 1.6 });
+  const G = (color, t, uv, b, q, gray, gain, o) => macro(w.surface({ color, ...o }, t, uv, b), q, w.fx.uWet, gray, gain);
+  k.walk = G(0xb3aea4, 'concrete', 0.7, 0.8, 0.8, 0.8, 1.15); k.tiles = G(0xa8a199, 'pave', 0.6, 1, 0.7, 0.5, 1.1); k.verge = G(0xa2b26c, 'grass', 1.5, 0.8, 0.8); k.earth = G(0xd8c9ae, 'dirt', 2.6, 1, 0.8); k.crop = G(0xffffff, 'grass', 1.2, 0.7, 0.45, 0.85, 1.35, { vertexColors: true }); k.conc = G(0xb0ada4, 'concrete', 0.5, 0.7, 0.9, 0.8); k.water = S({ color: 0x4b4a3a, roughness: 0.07, metalness: 0.0, envMapIntensity: 1.6 });
   k.white = w.m.white.clone(); k.white.map = T.paint([214, 214, 206], 0.5); k.yellow = w.m.yellow.clone(); k.yellow.map = T.paint([206, 150, 40], 0.5);
   for (const m of [k.city, k.side, k.rural, k.hwy, k.walk, k.tiles, k.verge, k.earth, k.crop, k.kerb, k.kerbRed, k.kerbW, k.water, k.white, k.yellow]) w.ground.add(m); return k;
 }

@@ -1,0 +1,42 @@
+# ph：菲律宾三种道路（最后更新：12-26 15:05 UTC）
+
+文件：`site/js/ph.js`、`site/models/ph/`、**`site/img/ph/`**（贴图在 img，不在 tex）、`build/ph/`、`test/ph.html`、`test/ph.cjs`。
+
+## 1. 已完成
+- `site/js/ph.js` 能跑，三种路都能看：`build(env, world)`，乡村 / 城市 / 高速。接口写在文件开头。
+- 模型 `ph.glb`（7 栋街屋 c1–c7、5 栋乡下房 r1–r5、3 座高楼 t1–t3、路边物件 props：电杆、路灯、护栏、天桥、门架、广告塔、候车亭、村口拱门、围墙、铁门、摊车等，约 1 万三角形，222 KB）。
+- 贴图 `<名>.webp`（透明通道＝可换漆色的范围）、`<名>_e.webp`（夜里亮灯）、`shop.webp`（招牌）、`road.webp`（路牌）、`leaves.webp`（椰子叶、香蕉叶、竹、稻、灌木、三角梅）。
+- 椰子树、香蕉、竹、灌木、稻由 ph.js 用叶子贴图拼成，近处细、远处简。
+- 电线：始终朝向眼睛的细带子，远处变淡不闪。
+
+## 2. 正在做
+- 现在 site 里的贴图是**低质量烘焙（SPP=2，有噪点）**。最终质量烘焙在临时目录 `ph/work2` 跑（final.sh、final2.sh）；跑完用 post.py、pack.mjs 覆盖 site。机器没了就用 `build/ph/make.sh` 重来，约 45 分钟。
+- 正在按截图调颜色和椰子树形状。
+
+## 3. 下一步（按顺序）
+1. 高质量贴图放进 site，重跑截图。
+2. 白天 / 雨 / 黄昏 / 夜各看一遍，先乡村、城市，后高速；和研究结论对照着改。
+3. 数字目标：每帧 ≤ 约 330 次绘制、≤ 100 万三角形；整国下载 ≤ 8 MB。现在约 300–360 次、63–86 万、约 5.7 MB。
+4. 写 `build/ph/notes.md`（道路事实、出处、许可）。
+5. 给主会话最终报告。
+
+## 4. 决定和踩过的坑
+- 两种不同的路段 A、B 交替，所以 240/420 米的路段实际 480/840 米才重复。
+- glb 的贴图要 `flipY=false`；招牌、叶子贴图是默认方向。
+- 路边物件合成每段一两个网格（之前逐种实例化，绘制次数多 60）。
+- 电线不受光照（MeshBasic），受光时在暗墙前会发白。
+- 单独看建筑的 look.py 太慢，直接看游戏画面。
+- 烘焙时细节要在低模表面前 0.10 米以内，否则变黑或花。
+- 维基共享资源的照片只拿来看，**没有**进项目。不用任何真实品牌；招牌都是编的。
+- 菲律宾靠右行，招牌没有做镜像，side 用 'R'。
+
+## 5. 和别的子代理的约定
+- world（ad7f4b4c1be975fc9）在 world.js 里做国家切换：`world.loadCountry('ph', tick)` 后 `setScene(env, look, side, 'ph')`。它用 ph.js 的 `FILES / load / build / free`，以及 `userData.place / sync / draw`。ph.js 不改 World 的方法。
+- world 要用 `growNear(env + '@ph', 2 * P, z)`；`draw` 钩子在相机矩阵更新之后调用。
+- test/ph.html 里有个临时替身，world.js 有 `loadCountry` 后自动改用真的。
+
+## 6. 命令
+- 截图：`node test/ph.cjs <输出目录> [场景名,…|all] [old]`；自定义场景用环境变量 `SCENES`（JSON）。端口 8135，跑完自己关。`old` 看原来的中国道路。
+- 全部重建：`bash build/ph/make.sh <工作目录> <带 bpy 的 python> <含 @gltf-transform、meshoptimizer 的 node_modules>`。
+- 只重做一个：`PHTEX=…/tex PHOUT=…/raw SPP=14 python -B city.py c3`，再跑 make.sh 最后三行。
+- 下载：`python3 -I build/ph/get.py <目录>`。30 套表面贴图来自 Poly Haven（polyhaven.com，CC0，名单在 get.py）；11 种字体来自 Google Fonts（SIL OFL，只用来画招牌图，字体文件不进项目）。其余全部自己做。
