@@ -1,0 +1,2 @@
+const { chromium } = require('playwright');(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}),p=await b.newPage({viewport:{width:640,height:360}});p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>m.type()=='error'&&console.log(m.text().slice(0,300)));
+await p.goto('http://localhost:8131/site/');await p.waitForTimeout(45000);await p.screenshot({path:'a/game.png'});await b.close()})();

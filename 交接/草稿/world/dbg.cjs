@@ -1,0 +1,2 @@
+const { chromium } = require('playwright');(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}),p=await b.newPage({viewport:{width:900,height:500}});p.on('pageerror',e=>console.log('ERR',e.message));await p.goto('http://localhost:8131/test/mirrors.html');await p.waitForFunction('window.ready',null,{timeout:60000});
+console.log(JSON.stringify(await p.evaluate(process.argv[2])));if(process.argv[3])await p.screenshot({path:process.argv[3]});await b.close()})();

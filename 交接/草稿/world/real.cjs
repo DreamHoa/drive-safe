@@ -1,0 +1,5 @@
+// real traffic: base world vs new world with the base sim
+const { chromium } = require('playwright');(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}),p=await b.newPage({viewport:{width:800,height:450}});p.on('pageerror',e=>console.log('ERR',e.message));
+await p.goto(process.argv[2]+'/test/view.html');await p.waitForFunction('window.ready',null,{timeout:60000});
+for(const [e,l] of [['hwy','day'],['hwy','night'],['city','day'],['city','rain'],['rural','day']]){const r=await p.evaluate(([e,l])=>{shot(e,l,'',9,12,50);const c=[];for(let i=0;i<12;i++){W.sync(S,1/60,S.t+i/60);W.render();c.push(W.r.info.render.calls)}return [c.reduce((a,b)=>a+b)/12|0,Math.max(...c),S.actors.length, (()=>{W.mirrorOn=false;W.render();W.render();const x=W.r.info.render.calls;W.mirrorOn=true;return x})(), (()=>{W.lite=true;const q=[];for(let i=0;i<6;i++){W.render();q.push(W.r.info.render.calls)}W.lite=false;return q.reduce((a,b)=>a+b)/6|0})()]},[e,l]);console.log(e,l,'avg',r[0],'max',r[1],'actors',r[2],'mirrors off',r[3],'lite',r[4])}
+await b.close()})();

@@ -1,0 +1,11 @@
+from ed import W
+w=W('/home/user/drive-safe/site/js/cabin.js')
+w.rep("const recess = shell(-0.008, 0.02, 0.1, 1).translate(0, -0.001, 0),","const recess = sheet(44, 1, (i, j) => { const a = Math.PI * i, e = (q) => Math.sign(q) * Math.abs(q) ** 0.5; return [DX - e(Math.cos(a)) * (W - 0.008), 0.814 + e(Math.sin(a)) * 0.13, 0.015 + 0.083 * j]; }), rear = box(0.33, 0.13, 0.004, DX, 0.87, 0.018),")
+w.rep("chin, slab,","rear, chin, slab,")
+w.rep("const V3 = (...a)","const box = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z), V3 = (...a)")
+w.rep("nt = Object.assign(grain(), { anisotropy: 8 }),","nt = Object.assign(grain(), { anisotropy: 8 }), fine = nt.repeat.setScalar(3.6),")
+w.s=w.s.replace("nt = Object.assign(grain(), { anisotropy: 8 }), fine = nt.repeat.setScalar(3.6),","nt = Object.assign(grain(), { anisotropy: 8 }),").replace("  const soft = std(","  nt.repeat.setScalar(3.6); // pebbles of about 3 mm\n  const soft = std(",1)
+w.rep("[0.765, 0.748, 0.731]","[0.762, 0.738]"); w.rep("0.036, y, 0.016, 0.0016)","0.034, y, 0.017, 0.002)")
+w.rep("envMapIntensity: 0.55, side: THREE.DoubleSide }), at), sa","envMapIntensity: 0.4, side: THREE.DoubleSide }), at), sa")
+w.rep("SY = 0.893","SY = 0.886"); w.rep("rb(0.262, 0.166, 0.012, 0.01)","rb(0.246, 0.154, 0.012, 0.008)"); w.rep("show(0.25, 0.15, 0.2,","show(0.24, 0.144, 0.2,")
+w.save()
