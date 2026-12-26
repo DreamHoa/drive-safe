@@ -23,7 +23,7 @@ export function drive(o) {
     let still = null;
     if (seen) for (const id of E.haz) {
       const a = S.actors.find((q) => q.id === id); if (!a || a.hidden || E.rear) continue; const d = gapTo(S, a); if (d < -1) continue;
-      const dx = a.x - e.x, vx = a.u * Math.sin(a.h), away = Math.abs(dx) > (a.w + 1.84) / 2 + 0.35 && !(a.lat && Math.abs(a.lat.x1 - e.x) < 2) && (vx === 0 || Math.sign(vx) === Math.sign(dx)) && !a.scared; if (away) continue;
+      const dx = a.x - e.x, vx = a.u * Math.sin(a.h), away = Math.abs(dx) > (a.w + 1.84) / 2 + 0.35 && !(a.lat && Math.abs(a.lat.x1 - e.x) < 2) && (Math.abs(vx) < 0.3 || Math.sign(vx) === Math.sign(dx)) && !a.scared; if (away) continue;
       if (!still && a.u < 1 && ['static', 'debris', 'traffic'].includes(a.role)) still = a;
       const stop = shoulder && a.role === 'debris' ? 7 : ls.length > 1 && a.u < 0.5 && ['static', 'works'].includes(a.role) ? 8 : 2.5, // leaves room to pull out round it
         cl = e.v - a.u * Math.cos(a.h) * (a.a < -2 ? 0 : 1); if (cl > 0) need = Math.max(need, a.a < -2 ? (e.v ** 2) / (2 * Math.max(d - 2.5 + (a.u ** 2) / (2 * -a.a), 0.5)) : cl ** 2 / (2 * Math.max(d - stop, 0.5)));
