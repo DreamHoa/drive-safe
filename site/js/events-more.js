@@ -19,9 +19,9 @@ const drop = (S, x, from, to = 1e9) => { S.actors = S.actors.filter((a) => !(a.r
 const mine = (S, a, k = 1.9) => Math.abs(S.ego.x - a.x) < k;
 const plain = (a) => a.role === 'traffic' && !a.script && !a.lat && dirOf(a) > 0;
 const near = { day: 1, overcast: 1, dusk: 0.9, rain: 0.8, night: 0.6, fog: 0.52 }; // how far off something flat on the road is noticed
-// On a motorway at night low beams show a hole or a rock only when it is too late to stop from the speed limit. As in life,
+// On a motorway in the dark low beams show a hole or a rock only when it is too late to stop from the speed limit. As in life,
 // somebody has hit it already: they stand on the hard shoulder with the hazard lights on, their triangle by the line further back.
-const victim = (S, E, x, s) => { if (S.env !== 'hwy' || !(S.look === 'night' || S.look === 'fog')) return; put(S, pick(S, CARS), 7.5, s + range(S, 14, 30), { solid: true, hazard: true, brake: false }); put(S, 'triangle', x + 1.62, s - 95); if (S.look === 'night') E.lit = 165; };
+const victim = (S, E, x, s) => { if (S.env !== 'hwy' || !['night', 'dusk', 'fog'].includes(S.look)) return; put(S, pick(S, CARS), 7.5, s + range(S, 14, 30), { solid: true, hazard: true, brake: false }); put(S, 'triangle', x + 1.62, s - 95); if (S.look !== 'fog') E.lit = 165; };
 // Not over before the player is past it or down to walking pace.
 const until = (S, E, a) => { if (E.onset !== null && gapTo(S, a) > -2 && S.ego.v > 6) E.calm = 0; };
 // Gap a driver needs when a slower vehicle moves in ahead: time to react to the closing speed, slowing to its speed, a bit over.
