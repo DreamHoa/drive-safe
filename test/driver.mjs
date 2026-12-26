@@ -11,7 +11,8 @@ export function drive(o) {
   const side = (front, back) => { const i = ls.indexOf(laneOf(S, S.ego.x)); return [ls[i - 1], ls[i + 1]].find((x) => x !== undefined && clear(x, front, back)); };
   const turn = (x) => { if (x !== undefined && x !== M.lane) { M.lane = x; M.n++; M.moveT = S.t + 3; } };
   while (S.t < o.time && S.state !== 'done') {
-    const e = S.ego, E = S.ev, f0 = leader(S), out = f0 && f0.a.role !== 'traffic' && ls.length > 1 && ls.includes(M.lane) && f0.gap < 14 && (f0.gap > 4 || f0.a.kind === 'block') && e.v < 6 && Math.abs(M.lane - e.x) > 0.5, f = out ? null : f0, g = S.mu * G, on = E && E.onset !== null, seen = on && S.t - E.onset >= o.r, settled = Math.abs(M.lane - e.x) < 0.5; let need = 0, thr = e.v < V - 0.3 ? Math.min(1, (V - e.v) * 0.5) : 0, soft = 0;
+    const e = S.ego, E = S.ev, on = E && E.onset !== null, seen = on && S.t - E.onset >= o.r, f1 = leader(S), unseen = f1 && E && !seen && (f1.a.role === 'traffic' ? (E.ids || []).includes(f1.a.id) : [E.a, E.b, ...E.haz].includes(f1.a.id)), f0 = unseen ? null : f1, // whatever lies or stands in the way counts only once it has been noticed
+      out = f0 && f0.a.role !== 'traffic' && ls.length > 1 && ls.includes(M.lane) && f0.gap < 14 && (f0.gap > 4 || f0.a.kind === 'block') && e.v < 6 && Math.abs(M.lane - e.x) > 0.5, f = out ? null : f0, g = S.mu * G, settled = Math.abs(M.lane - e.x) < 0.5; let need = 0, thr = e.v < V - 0.3 ? Math.min(1, (V - e.v) * 0.5) : 0, soft = 0;
     if (out) thr = e.v < 3 ? 0.4 : 0; // stopped short of it: now pull out round it at walking pace
     if (f && f.gap < 160) { // ordinary following
       const stand = ls.length > 1 && f.a.role !== 'traffic' && f.a.u < 1 ? 9 : 3, want = e.v * o.head + stand, close = Math.max(0, f.rel); if (f.gap < want + close * 2) thr = 0; if (f.gap < want * 0.8 && f.rel > -1.5) soft = 0.6 + (want * 0.8 - f.gap) * 0.1;
