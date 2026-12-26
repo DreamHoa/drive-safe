@@ -1,0 +1,3 @@
+// what happens to someone who never reacts: node nore.mjs env id look speed runs r
+import { drive } from '/home/claude/drive-safe/test/driver.mjs'; const [, , env, id, look, sp, n, r = 99] = process.argv; let c = 0, a = 0, w = {};
+for (let i = 1; i <= +n; i++) { const { S } = drive({ env, only: id, look, seed: i * 31 + 5, speed: +sp, head: 1.6, r: +r, looks: false, straight: true, wander: 14, time: 60 }); for (const d of S.done) if (d.id) { a++; if (d.how === 'crash') { c++; const k = S.hit.kind + (S.hit.rear ? ' rear' : ''); w[k] = (w[k] || 0) + 1; } } } console.log(id, look, 'r', r, c + '/' + a, w);
