@@ -298,7 +298,7 @@ export const EVENTS = [
     arm(S, E) { if (!onRoad(S) || S.ego.x < -1.2) return false; const c = nearest(S, (a) => a.role === 'parked' && a.kind !== 'bus' && a.l < 5.2 && gapTo(S, a) > room(S, E) + S.ego.v * 1.6 && gapTo(S, a) < room(S, E) + S.ego.v * 1.6 + 60); if (!c) return false; E.c = c.id; c.brake = true; E.fake = fake(S, E, 0.25); },
     tick(S, E, tt) {
       if (E.onset === null) { const c = byID(S, E.c); if (!c) return cancel(S); const g = gapTo(S, c), R = room(S, E); if (g < R + S.ego.v * 1.2) c.brake = false; if (g > R) return; if (E.fake || S.ego.x < -1.2) return cancel(S); // just parked: the brake lights go out, then the door opens
-        E.a = add(S, { kind: 'door', x: c.x - 0.9, lane: 99, s: c.s + 0.95, w: 0.05, role: 'crosser', open: 0, hx: c.x - 0.9 }).id; E.p = add(S, { kind: 'person', x: c.x - 0.1, lane: 99, s: c.s + 0.2, h: -Math.PI / 2, role: 'crosser', solid: false, hidden: true }).id; E.t1 = tt; live(S, E, byID(S, E.a)); }
+        E.a = add(S, { kind: 'door', x: c.x - 0.9, lane: 99, s: c.s + 0.95, w: 0.05, role: 'crosser', open: 0, hx: c.x - 0.9 }).id; E.p = add(S, { kind: 'person', x: c.x - 0.1, lane: 99, s: c.s + 0.2, h: -Math.PI / 2, role: 'crosser', solid: false, hidden: true }).id; E.t1 = tt; live(S, E, byID(S, E.a), byID(S, E.p)); }
       const d = byID(S, E.a), p = byID(S, E.p), k0 = tt - E.t1; if (!d || !p) return; const k = clamp(k0 / 0.6, 0, 1); d.open = k; d.w = 0.05 + 1.05 * k; d.x = d.hx - d.w / 2; if (k0 > 0.8) { p.hidden = false; p.solid = true; p.x = Math.max(0.95, d.hx - 0.2 - (k0 - 0.8) * 1.1); }
     },
   },
@@ -327,7 +327,7 @@ export const EVENTS = [
     tip: '绿灯过路口也要左右各扫一眼，尤其是视线被楼房或大车挡住时。看不清，就先降速。',
     arm(S, E) {
       const hs = Math.ceil((S.ego.s + 25) / CROSS) * CROSS, D = hs + 1.4 - S.ego.s - EGO.l / 2, T = D / Math.max(S.ego.v, 1); if (!onRoad(S) || T < 3.9 || T > 5.4) return false; // drives in along the side street, hidden by the corner building until late
-      const u = range(S, 9, 13); E.a = add(S, { kind: carKind(S), x: S.ego.x + u * (T + 0.05), lane: 99, s: hs + 2.4, h: -Math.PI / 2, u, role: 'crosser' }).id; E.hs = hs; E.fake = fake(S, E, 0.25);
+      const u = range(S, 6, 7.8); E.a = add(S, { kind: carKind(S), x: S.ego.x + u * (T + 0.05), lane: 99, s: hs + 2.4, h: -Math.PI / 2, u, role: 'crosser' }).id; E.hs = hs; E.fake = fake(S, E, 0.25);
     },
     tick(S, E) {
       const a = byID(S, E.a); if (!a) return cancel(S); const d = E.hs - 10 - S.ego.s; // past the corner?

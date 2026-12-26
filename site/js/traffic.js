@@ -65,6 +65,7 @@ export const byID = (S, id) => S.actors.find((a) => a.id === id);
 export const gapTo = (S, a) => a.s - a.l / 2 - (S.ego.s + EGO.l / 2);
 export const gapBehind = (S, a) => S.ego.s - EGO.l / 2 - (a.s + a.l / 2);
 export function shift(a, x1, dur) { a.lat = { x0: a.x, x1, t: 0, d: dur }; a.lane = x1; }
+export const halfW = (a) => (Math.abs(Math.sin(a.h + a.sway)) * a.l + Math.abs(Math.cos(a.h + a.sway)) * a.w) / 2; // how far it reaches to each side, turned as it is
 export const laneOf = (S, x) => ENVS[S.env].lanes.reduce((p, q) => (Math.abs(q - x) < Math.abs(p - x) ? q : p));
 export const dirOf = (a) => (Math.cos(a.h) < 0 ? -1 : 1);
 
@@ -220,7 +221,7 @@ export function stepActors(S, dt) {
     if (a.ease && S.t > a.ease) { a.ease = 0; a.v0 = a.v1; } // was held up for a while to set a scene
     if (a.release && S.t > a.release) { a.release = 0; a.force = undefined; a.script = 0; }
     // whoever froze sets off again, though never right in front of a car
-    if (a.go && S.t > a.go && !(S.ego.v > 3 && a.s > S.ego.s && a.s - S.ego.s < 8 + S.ego.v * 4.5)) { a.go = 0; a.scared = false; a.yaw = 0; if (a.kind === 'door') { a.solid = false; a.closing = 1; } else if (a.h !== Math.PI) { a.a = 0; a.u = { cow: 1.6, person: 2, child: 3, tricycle: 3, scooter: 3.5, dog: 6 }[a.kind] || 5; } }
+    if (a.go && S.t > a.go && !(S.ego.v > 3 && a.s > S.ego.s - 5 && a.s - S.ego.s < 8 + S.ego.v * 4.5)) { a.go = 0; a.scared = false; a.yaw = 0; if (a.kind === 'door') { a.solid = false; a.closing = 1; } else if (a.h !== Math.PI) { a.a = 0; a.u = { cow: 1.6, person: 2, child: 3, tricycle: 3, scooter: 3.5, dog: 6 }[a.kind] || 5; } }
     if (a.leave && S.t > a.leave) { a.leave = 0; if (a.role === 'static') Object.assign(a, { role: 'traffic', v0: 27, T: 1.3, think: 2, hazard: false, h: 0, lane: laneOf(S, a.x) }); else { a.hidden = true; a.solid = false; } }
     if (a.role === 'traffic' && a.u < 0.3) { a.idle = (a.idle || 0) + dt; // standing about: nobody is left over from a danger that has ended, or stuck halfway into another lane
       if (a.script && !S.ev && a.idle > 6 && !a.release) { a.script = 0; a.force = undefined; a.blind = undefined; a.hazard = false; } if (a.lat && (a.lat.j = (a.lat.j || 0) + dt) > 2.5 && a.lat.t < a.lat.d * 0.35) { a.lat = null; a.lane = laneOf(S, a.x); a.idle = 0; } } else a.idle = 0;

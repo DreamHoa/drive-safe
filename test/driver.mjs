@@ -1,7 +1,7 @@
 // A scripted driver used by the tests. o: speed (km/h), head (s behind the car in front),
 // r (reaction time, s), looks (checks mirrors and side lanes), wander (changes lane every so many seconds),
 // straight (only ever brakes for a danger, never steers round it).
-import { createDrive, step, leader, chaser, laneFree, laneOf, freeSide, me, byId, ENVS, KMH, G, gapTo, gapBehind } from '../site/js/sim.js';
+import { createDrive, step, leader, chaser, laneFree, laneOf, halfW, freeSide, me, byId, ENVS, KMH, G, gapTo, gapBehind } from '../site/js/sim.js';
 export function drive(o) {
   const S = createDrive({ env: o.env, look: o.look || 'day', level: o.level || 'max', seed: o.seed, only: o.only || null, used: o.used || {}, side: 'R' }), dt = 1 / 60, M = { lane: laneOf(S, 0), moveT: 0, clash: 0, n: 0 };
   const V = o.speed * KMH, ls = ENVS[o.env].lanes, shoulder = o.env === 'rural' ? 3.1 : undefined; S.ego.v = Math.min(S.ego.v, V);
@@ -12,10 +12,10 @@ export function drive(o) {
   const turn = (x) => { if (x !== undefined && x !== M.lane) { M.lane = x; M.n++; M.moveT = S.t + 3; } };
   while (S.t < o.time && S.state !== 'done') {
     const e = S.ego, E = S.ev, on = E && E.onset !== null, seen = on && S.t - E.onset >= o.r, f1 = leader(S), unseen = f1 && E && !seen && (f1.a.role === 'traffic' ? (E.ids || []).includes(f1.a.id) : [E.a, E.b, ...E.haz].includes(f1.a.id)), f0 = unseen ? null : f1, // whatever lies or stands in the way counts only once it has been noticed
-      out = f0 && f0.a.role !== 'traffic' && ls.length > 1 && ls.includes(M.lane) && f0.gap < 14 && (f0.gap > 4 || f0.a.kind === 'block') && e.v < 6 && Math.abs(M.lane - e.x) > 0.5, f = out ? null : f0, g = S.mu * G, settled = Math.abs(M.lane - e.x) < 0.5; let need = 0, thr = e.v < V - 0.3 ? Math.min(1, (V - e.v) * 0.5) : 0, soft = 0;
+      out = f0 && ['static', 'works', 'debris'].includes(f0.a.role) && ls.length > 1 && ls.includes(M.lane) && f0.gap < 14 && (f0.gap > 4 || f0.a.kind === 'block') && e.v < 6 && Math.abs(M.lane - e.x) > 0.5, f = out ? null : f0, g = S.mu * G, settled = Math.abs(M.lane - e.x) < 0.5; let need = 0, thr = e.v < V - 0.3 ? Math.min(1, (V - e.v) * 0.5) : 0, soft = 0;
     if (out) thr = e.v < 3 ? 0.4 : 0; // stopped short of it: now pull out round it at walking pace
     if (f && f.gap < 160) { // ordinary following
-      const stand = ls.length > 1 && f.a.role !== 'traffic' && f.a.u < 1 ? 9 : 3, want = e.v * o.head + stand, close = Math.max(0, f.rel); if (f.gap < want + close * 2) thr = 0; if (f.gap < want * 0.8 && f.rel > -1.5) soft = 0.6 + (want * 0.8 - f.gap) * 0.1;
+      const stand = ls.length > 1 && ['static', 'works'].includes(f.a.role) ? 9 : 3, want = e.v * o.head + stand, close = Math.max(0, f.rel); if (f.gap < want + close * 2) thr = 0; if (f.gap < want * 0.8 && f.rel > -1.5) soft = 0.6 + (want * 0.8 - f.gap) * 0.1;
       const n = Math.max(close ** 2 / (2 * Math.max(f.gap - stand, 0.4)), f.a.a < -2 && close > 0 ? e.v ** 2 / (2 * Math.max(f.gap - 2.5 + f.a.u ** 2 / (2 * -f.a.a), 0.5)) - 2 : 0); // its brake lights count as well as its speed
       if (n > 1.2 || f.gap < 5) soft = Math.max(soft, n * 1.2, f.gap < 4 && e.v > 0.5 ? 3 : 0);
     }
@@ -23,11 +23,12 @@ export function drive(o) {
     let still = null;
     if (seen) for (const id of E.haz) {
       const a = S.actors.find((q) => q.id === id); if (!a || a.hidden || E.rear) continue; const d = gapTo(S, a); if (d < -1) continue;
-      const dx = a.x - e.x, vx = a.u * Math.sin(a.h), away = Math.abs(dx) > (a.w + 1.84) / 2 + 0.35 && !(a.lat && Math.abs(a.lat.x1 - e.x) < 2) && (Math.abs(vx) < 0.3 || Math.sign(vx) === Math.sign(dx)) && !a.scared; if (away) continue;
+      const dx = a.x - e.x, vx = a.u * Math.sin(a.h), away = Math.abs(dx) > Math.max(a.w / 2, a.u < 1 && a.l < 6 ? halfW(a) : 0) + 0.92 + 0.35 && !(a.lat && Math.abs(a.lat.x1 - e.x) < 2) && (Math.abs(vx) < 0.3 || Math.sign(vx) === Math.sign(dx)) && !a.scared; if (away) continue; if (d < 4 && a.u < 1) need = Math.max(need, 3); // stay put in front of it
       if (!still && a.u < 1 && ['static', 'debris', 'traffic'].includes(a.role)) still = a;
       const stop = shoulder && a.role === 'debris' ? 7 : ls.length > 1 && a.u < 0.5 && ['static', 'works'].includes(a.role) ? 8 : 2.5, // leaves room to pull out round it
         cl = e.v - a.u * Math.cos(a.h) * (a.a < -2 ? 0 : 1); if (cl > 0) need = Math.max(need, a.a < -2 ? (e.v ** 2) / (2 * Math.max(d - 2.5 + (a.u ** 2) / (2 * -a.a), 0.5)) : cl ** 2 / (2 * Math.max(d - stop, 0.5)));
     }
+    for (const a of S.actors) if (a.role === 'crosser' && a.solid && !a.hidden && !(E && !seen && [E.a, E.b, E.p, ...E.haz].includes(a.id)) && Math.abs(a.x - e.x) < halfW(a) + 1.17 && gapTo(S, a) > -0.5 && gapTo(S, a) < 70) need = Math.max(need, gapTo(S, a) < 4 ? 3 : e.v ** 2 / (2 * (gapTo(S, a) - 2.5))); // anyone still standing in the way
     if (f && f.a.role !== 'traffic' && f.gap < 60) still ??= f.a;
     if (o.looks && ls.includes(M.lane) && M.lane !== laneOf(S, e.x) && Math.abs(e.x - laneOf(S, e.x)) < 0.9 && !clear(M.lane, 4, 3)) { M.lane = laneOf(S, e.x); M.moveT = S.t + 1; } // keeps looking until the car is really on its way over
     if (o.looks && settled && S.t > M.moveT && (!on || seen)) {
