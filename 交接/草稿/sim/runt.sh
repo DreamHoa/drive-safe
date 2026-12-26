@@ -1,1 +1,1 @@
-cd /home/user/drive-safe; D=/tmp/claude-0/s/023068509043/scratchpad/sim; for p in ${@:-car behind rush traffic kinds}; do (S=$SECONDS; node test/sim.test.mjs $p > $D/t_$p.txt 2>&1; echo "-- $p exit $? $((SECONDS-S))s" >> $D/t_$p.txt) & done; wait
+cd /home/claude/drive-safe; D=/home/claude/scratch/sim; for p in ${@:-car behind rush traffic kinds}; do (S=$SECONDS; node test/sim.test.mjs $p > $D/t_$p.txt 2>&1; echo "-- $p exit $? $((SECONDS-S))s" >> $D/t_$p.txt) & done; wait

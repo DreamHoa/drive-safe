@@ -1,4 +1,4 @@
 // share of time a car sits beside the player, per side
-import { createDrive, step, leader, KMH } from '/home/user/drive-safe/site/js/sim.js';
+import { createDrive, step, leader, KMH } from '/home/claude/drive-safe/site/js/sim.js';
 let L=0,R=0,n=0,pl=0;for(let i=0;i<10;i++){const S=createDrive({env:'hwy',look:'day',seed:i*41+9});S.next=1e9;const V=(110+(i%5)*5)*KMH;while(S.t<40){const f=leader(S),slow=f&&f.gap<S.ego.v*1.2+Math.max(0,f.rel)*3;step(S,{thr:slow||S.ego.v>V?0:.6,brk:slow?Math.min(.5,Math.max(0,f.rel)*.06+(f.gap<S.ego.v*.7?.12:0)):0,steer:0,analog:true},1/60);if(S.t<8)continue;n++;const b=(x)=>S.actors.some(a=>Math.abs(a.x-x)<1.9&&a.role==='traffic'&&Math.abs(a.s-S.ego.s)<(a.l+4.7)/2+2);if(b(-3.75))L++;if(b(3.75))R++;if(S.actors.some(a=>a.pace>0&&Math.abs(a.s-S.ego.s)<9))pl++}}
 console.log('left',(L/n).toFixed(2),'right',(R/n).toFixed(2),'pacing',(pl/n).toFixed(2));
