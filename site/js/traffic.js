@@ -122,21 +122,27 @@ export const FAR = { hwy: 520, city: 300, rural: 430 }, BACK = { hwy: 340, city:
 // Beyond this distance a vehicle is only a dot: scenes may be set up there without anyone noticing.
 export const seen = (S) => ({ hwy: 185, city: 125, rural: 165 })[S.env] * (S.look === 'fog' ? 0.6 : 1);
 // Drivers who catch up from behind: how often, how much faster than the player (m/s), and their top speed (km/h).
-const PASS = { hwy: { every: [3, 7.5], dv: [4, 11], cap: 185, fast: 0.45 }, city: { every: [6, 14], dv: [2, 7], cap: 88 }, rural: { every: [14, 30], dv: [3, 8], cap: 110 } };
+const PASS = { hwy: { every: [3, 7.5], dv: [4, 11], cap: 185, fast: 0.57 }, city: { every: [6, 14], dv: [2, 7], cap: 88 }, rural: { every: [14, 30], dv: [3, 8], cap: 110 } };
 
 function spawnIn(S, L, s, o = {}) {
   const dense = S.look === 'fog' || S.look === 'rain' ? 0.82 : 1, tr = rnd(S) < L.trucks;
   let kind = tr ? (rnd(S) < (S.env === 'rural' ? 0.7 : 0.45) ? 'flatbed' : 'truck') : carKind(S); if (kind === 'old90' && S.env === 'hwy' && L.x < -3) kind = 'sedan'; if (S.env === 'city' && L.x !== -3.3 && rnd(S) < 0.07) kind = 'bus';
   const big = tr || kind === 'bus', v0 = (big ? range(S, Math.min(L.v[0], 74), Math.min(L.v[1], 88)) : range(S, L.v[0], L.v[1]) * (kind === 'old90' ? 0.94 : 1)) * KMH * dense * (S.look === 'fog' ? 0.8 : 1);
+  // A driver changing lanes still occupies part of the old lane. Extend
+  // the road beyond that car instead of spawning on top of it at the seam.
+  const dir = Math.sign(s - S.ego.s);
+  for (const b of S.actors) {
+    if (b.lat && Math.abs(b.x - L.x) < 2.2 && Math.abs(b.s - s) < 22) s = b.s + dir * 22;
+  }
   const near = ahead(S, null, s, L.x, L.opp ? -1 : 1);
   return add(S, { kind, x: L.x, lane: L.x, s, u: near ? Math.min(v0, Math.max(near.v, v0 * 0.6)) : v0, v0, h: L.opp ? Math.PI : 0, T: range(S, 0.85, 1.7) + (S.mu < 0.7 ? 0.3 : 0), big, close: !big && rnd(S) < 0.22, rt: big ? range(S, 0.8, 1.3) : range(S, 0.6, 1.1), role: 'traffic', think: range(S, 0, 2), ...o });
 }
 function overtakers(S) {
   const e = S.ego, P = PASS[S.env]; S.passAt ??= S.t + range(S, 2, 6); if (S.t < S.passAt || (S.hold && S.hold.all)) return; S.passAt = S.t + range(S, ...P.every); if (e.v < 7) return;
-  const lanes = ENVS[S.env].lanes, quick = rnd(S) < (P.fast || 0), s = e.s - (S.env === 'hwy' ? (quick ? 230 : 200) : BACK[S.env]), wet = S.look === 'fog' ? 0.75 : S.look === 'rain' ? 0.88 : 1;
+  const lanes = ENVS[S.env].lanes, quick = rnd(S) < (P.fast || 0), s = e.s - (S.env === 'hwy' ? (quick ? 175 : 200) : BACK[S.env]), wet = S.look === 'fog' ? 0.75 : S.look === 'rain' ? 0.88 : 1;
   // whoever is in a hurry takes the emptiest lane
-  const load = (x) => S.actors.filter((a) => Math.abs(a.x - x) < 2 && a.s > s - 20 && a.s < e.s + 60).length + (Math.abs(x - e.x) < 2 ? 1.5 : 0), x = quick ? lanes.reduce((p, q) => (load(q) < load(p) ? q : p)) : S.env === 'hwy' && rnd(S) < 0.8 ? pick(S, lanes.filter((l) => Math.abs(l - e.x) > 2 && Math.abs(l - e.x) < 5)) ?? lanes[1] : pick(S, lanes);
-  if (S.actors.some((a) => Math.abs(a.x - x) < 2 && a.s < s + 45 && a.s > s - (quick ? 25 : 40) && a.role === 'traffic')) return; const v = Math.min(P.cap * KMH * wet, quick ? Math.max(range(S, 148, 182) * KMH * wet, e.v + 4) : e.v + range(S, ...P.dv)); if (v < e.v + 1) return;
+  const load = (x) => S.actors.filter((a) => Math.abs(a.x - x) < 2 && a.s > s - 25 && a.s < e.s + 60).reduce((sum, a) => sum + (a.s < s + 45 ? 20 : a.s < s + 140 ? 4 : 1), 0) + (Math.abs(x - e.x) < 2 ? 1.5 : 0), x = quick ? lanes.reduce((p, q) => (load(q) < load(p) ? q : p)) : S.env === 'hwy' && rnd(S) < 0.8 ? pick(S, lanes.filter((l) => Math.abs(l - e.x) > 2 && Math.abs(l - e.x) < 5)) ?? lanes[1] : pick(S, lanes);
+  if (S.actors.some((a) => (Math.abs(a.x - x) < 2 || Math.abs(a.lat?.x1 - x) < 2) && a.s < s + 45 && a.s > s - (quick ? 25 : 40) && a.role === 'traffic')) return; const v = Math.min(P.cap * KMH * wet, quick ? Math.max(range(S, 148, 182) * KMH * wet, e.v + 4) : e.v + range(S, ...P.dv)); if (v < e.v + 1) return;
   // some of them settle in alongside for a while, right where the mirrors do not reach
   add(S, { kind: quick ? fastKind(S) : carKind(S), x, lane: x, s, u: v, v0: v, T: quick ? 0.6 : range(S, 0.7, 1.3), quick, close: rnd(S) < 0.35, pace: quick ? 0 : rnd(S) < 0.8 ? range(S, 6, 12) : undefined, role: 'traffic', think: range(S, 0, 2) });
 }
@@ -149,6 +155,17 @@ export function populate(S, first) {
     S.want[k] ??= L.gap; const hi = Math.max(-1e9, ...inLane), lo = Math.min(1e9, ...inLane);
     if (!hold && hi < e.s + F - S.want[k]) { spawnIn(S, L, e.s + F); S.want[k] = L.gap * range(S, 0.5, 1.6); }
     else if (!L.opp && lo > e.s - B + S.want[k]) { const a = spawnIn(S, L, e.s - B); if (a.v0 < e.v - 1) S.actors.pop(); else a.u = Math.min(a.u, a.v0); S.want[k] = L.gap * range(S, 0.6, 1.6); }
+  }
+  if (first && S.env === 'hwy') {
+    // Traffic is already moving when a drive starts. Let a distant driver in an
+    // open passing lane approach at cruising speed instead of starting in a queue.
+    const fast = S.actors.find((a) => !a.big && a.x < 0 && e.s - a.s > 125 && e.s - a.s < 240 &&
+      !S.actors.some((b) => b.x === a.x && b.s > a.s && b.s < a.s + 85));
+    if (fast && S.look !== 'rain' && S.look !== 'fog') {
+      fast.quick = true;
+      fast.T = 0.75;
+      fast.u = fast.v0 = range(S, 155, 175) * KMH;
+    }
   }
   if (!first) overtakers(S);
   if (S.env === 'city') {
@@ -189,13 +206,19 @@ function drive(S, a, dt) { // intelligent-driver model: real closing speeds, rea
   if (a.force !== undefined) { a.a = a.force; a.brake = a.force < -0.7; if (a.u <= 0 && a.force < 0) a.a = 0; return; }
   const d = dirOf(a), f = ahead(S, a, a.s, a.x, d); let g = f ? f.g - a.l / 2 : 400, v = f ? f.v : 99;
   if (a.lat) { const q = ahead(S, a, a.s, a.lat.x1, d); if (q && q.g - a.l / 2 < g) { g = q.g - a.l / 2; v = q.v; } }
+  // A stopped driver merging around an obstruction needs to creep into
+  // the free lane. Otherwise the steering animation and the car wait on each other.
+  if (a.lat && a.u < 1.3 && g > 1 && g < 4 && laneFree(S, a, a.lat.x1, 4, 3)) {
+    a.a = clamp(1.1 - a.u, 0, 0.8); a.brake = false; return;
+  }
   const mine = f && !f.a, wary = a.wary > S.t, T = wary ? Math.max(a.T, 1.4) : a.close && mine ? 0.42 : a.T; let v0 = a.v0; // some people sit on your bumper
   // people alongside often keep level with the player for a while, right where the mirrors do not reach
-  if (S.env === 'hwy' && a.pace === undefined && !a.big) { const d = a.s - S.ego.s, side = Math.abs(a.x - S.ego.x); if (side > 2.4 && side < 4.6 && d > -8 && d < 4 && Math.abs(a.u - S.ego.v) < 6 && S.ego.v > 14) a.pace = rnd(S) < 0.75 && !S.actors.some((b) => b.pace > 0 && Math.abs(b.s - S.ego.s) < 12) ? range(S, 5, 10) : 0; }
+  if (S.env === 'hwy' && a.pace === undefined && !a.big) { const d = a.s - S.ego.s, side = Math.abs(a.x - S.ego.x); if (side > 2.4 && side < 4.6 && !a.quick && d > -13 && d < 7 && Math.abs(a.u - S.ego.v) < 9 && S.ego.v > 14) a.pace = rnd(S) < 0.95 && !S.actors.some((b) => b.pace > 0 && Math.abs(b.s - S.ego.s) < 12) ? range(S, 10, 18) : 0; }
   else if (a.pace === 0 && Math.abs(a.s - S.ego.s) > 40) a.pace = undefined;
-  if (a.pace > 0) { const back = S.ego.s - a.s, side = Math.abs(a.x - S.ego.x); if (side > 2.4 && side < 4.6 && back > -5 && back < 9) { a.pace = Math.max(0, a.pace - dt); v0 = Math.max(4, S.ego.v + clamp((back - 2.5) * 0.4, -1.5, 1.5)); if (a.u > v0) { a.a = clamp((v0 - a.u) * 1.5, -3, 0); a.brake = false; return; } } }
+  let paceAcc;
+  if (a.pace > 0) { const back = S.ego.s - a.s, side = Math.abs(a.x - S.ego.x); if (side > 2.4 && side < 4.6 && back > -9 && back < 14) { a.pace = Math.max(0, a.pace - dt); v0 = Math.max(4, S.ego.v + clamp((back - 1) * 0.55, -2.5, 2.5)); paceAcc = clamp((v0 - a.u) * 1.4, -2.8, 1.8); } }
   const want = 2.2 + a.u * T + Math.max(0, (a.u * (a.u - v)) / (2 * Math.sqrt((a.big ? 0.8 : 1.6) * (a.quick ? 9 : 3)))), A = (a.big ? 0.9 : 1.8) * (a.u < v0 * 0.65 ? 1.65 : 1); // people pull away briskly after a hold-up
-  let acc = A * Math.min(1 - (a.u / v0) ** 4, g < 250 ? 1 - (want / Math.max(g, 0.4)) ** 2 : 1); // whichever holds them back more: the speed they like or the car in front
+  let acc = Math.min(paceAcc ?? A * (1 - (a.u / v0) ** 4), g < 250 ? A * (1 - (want / Math.max(g, 0.4)) ** 2) : A); // whichever holds them back more: the speed they like or the car in front
   if (f && g > 4 && !(f.a ? f.a.a < -2.5 : f.dec)) acc = Math.max(acc, -(1 + (Math.max(0, a.u - v) ** 2 / (2 * Math.max(g - 3, 1))) * 1.7 + Math.max(0, 0.5 - g / Math.max(a.u, 1)) * 5)); // someone merged in close but is not slowing: just ease off until the gap is back
   if (f && g < 120 && (f.a ? f.a.a < -2.5 : f.dec)) { const b = S.mu * G * 0.9, need = (a.u * a.u) / (2 * Math.max(g - 2 + (v * v) / (2 * b), 1)); if (need > 2.2) acc = Math.min(acc, -need * 1.15); } // brake lights and a dipping nose: brakes just as hard
   if (v < a.u && g < 140) { const need = (a.u - v) ** 2 / (2 * Math.max(g - 1.5, 0.3)); if (need > 2.6) acc = Math.min(acc, -need * 1.15); }
