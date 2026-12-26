@@ -10,6 +10,7 @@
    for a in world cars sim game dangers ph fleet; do echo "== $a"; grep -nE '^- \[.\]' 交接/计划/$a.md; git log -3 --format='%h %ad %s' --date=iso origin/claude/nice-davinci-xbtrms-$a; done
    ```
 
+   计划文件以工作区 `交接/计划/` 为准；那里没有时从专属分支取：`git checkout origin/claude/nice-davinci-xbtrms-名字 -- 交接/计划/名字.md`。先确认机器有浏览器（`test/play.cjs` 能跑）再派看画面的子代理。
 3. 对每个没做完的子代理，重新派一个（opus，强度 high），叫它先读这三份，**不要重新做计划，也不要重做打了勾的步骤**，直接从第一个没打勾的步骤接着做：
    - `交接/任务书/名字.md`：主会话给它的全部要求。
    - `交接/计划/名字.md`：设计和编号步骤，做完一步勾一步，并写上结果。
