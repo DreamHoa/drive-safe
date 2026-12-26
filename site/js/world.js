@@ -258,7 +258,7 @@ export class World {
     // doors: window ledge, trim, armrest. The ledge is the line you look over at the lane next to you.
     const prof = [[0.03, -0.12], [0.012, -0.02], [0, 0], [-0.03, 0.008], [-0.07, 0.002], [-0.09, -0.025], [-0.1, -0.09], [-0.1, -0.2], [-0.125, -0.225], [-0.16, -0.23], [-0.165, -0.26], [-0.12, -0.29], [-0.11, -0.45], [-0.12, -0.7]], zs = [-0.36, 0.05, 0.4, 0.9, 1.28, 1.8, 2.25], wy = [0.77, 0.892, 0.92, 0.935, 0.942, 0.952, 0.965];
     const door = (s) => sheet(prof.length - 1, zs.length - 1, (i, j) => { const [dx, dy] = prof[Math.round(i * (prof.length - 1))], k = Math.round(j * (zs.length - 1)); return [s * (0.885 + dx), wy[k] + dy, zs[k]]; });
-    const A = (s) => [V3(s * 0.935, 0.8, 0.01), V3(s * 0.68, 1.5, 0.66)], B = (s) => [V3(s * 0.86, 0.9, 1.26), V3(s * 0.695, 1.52, 1.28)], C = (s) => [V3(s * 0.85, 0.94, 2.25), V3(s * 0.66, 1.5, 1.95)];
+    const A = (s) => [V3(s * 0.97, 0.7, -0.083), V3(s * 0.68, 1.5, 0.66)], B = (s) => [V3(s * 0.86, 0.9, 1.26), V3(s * 0.695, 1.52, 1.28)], C = (s) => [V3(s * 0.85, 0.94, 2.25), V3(s * 0.66, 1.5, 1.95)];
     add(mergeG([dash, door(-1), door(1), sheet(2, 2, (i, j) => [i * 1.9 - 0.95, 0.34, 0.35 + j * 2]), ...[-1, 1].flatMap((s) => [bar(...B(s), 0.055, 0.1), bar(...C(s), 0.06, 0.2)])]), soft);
     this.posts = [-1, 1].map((s) => add(bar(...A(s), 0.034, 0.055), soft)); // front pillars, apart so a narrow screen can pull them in
     // a skirt under the rear edge of the bonnet (same curve as egoHood) so the road does not show through the slot
@@ -375,19 +375,21 @@ export class World {
     }
     const u = this.root.userData; for (const t of u.tiles) { const z0 = t.position.z - u.P / 2 - Z, z1 = z0 + u.P; t.visible = (ahead && z0 < 4) || (behind && z1 > -4 && z0 < (kind && !slim ? 700 : 170)); if (!kind) { const near = z1 > -90 && z0 < 30; if (t.userData.lit !== near) { t.userData.lit = near; for (const q of t.userData.cast) q.castShadow = near; } } }
     for (const k of u.marks) { const dz = k.g.position.z - Z; k.g.visible = dz < 0 ? ahead : behind; }
-    const eye = kind === 0; this.carG.visible = eye; this.body.visible = false; for (const k in this.trees) for (const q of this.trees[k].inst) q.visible = eye && q.count > 0; this.rain.visible = this.splash.visible = eye && this.P.rain > 0.02;
+    const eye = kind === 0; this.carG.visible = eye && this.cab; this.body.visible = false; for (const k in this.trees) for (const q of this.trees[k].inst) q.visible = eye && q.count > 0; this.rain.visible = this.splash.visible = eye && this.P.rain > 0.02;
     r.shadowMap.autoUpdate = eye; const on = this.fx.uReflOn.value; if (!eye) this.fx.uReflOn.value = 0; if (kind === 2 && cam.userData.door) { this.body.visible = true; this.body.position.copy(this.carG.position); this.body.rotation.copy(this.carG.rotation); }
     r.setRenderTarget(rt); r.render(this.scene, cam); this.fx.uReflOn.value = on;
   }
   // Is this mirror inside the picture? Those behind the driver's head are not worth drawing.
   mirrorSeen(m) { const v = (this.tv ??= V3()); m.g.getWorldPosition(v).project(this.cam); return v.z < 1 && Math.abs(v.x) < 1.25 && Math.abs(v.y) < 1.3; }
   render() {
-    const r = this.r, C = this.cam; this.frame++; r.info.reset(); C.updateMatrixWorld(); const wet = this.P.wet > 0.05 && !this.lite; this.fx.uReflOn.value = wet ? 1 : 0;
-    if (wet && (this.frame % 2 === 0 || this.frame === 1)) { const q = this.rcam; q.projectionMatrix.copy(C.projectionMatrix); q.projectionMatrixInverse.copy(C.projectionMatrixInverse); q.position.set(C.position.x, -C.position.y, C.position.z); q.rotation.set(-C.rotation.x, C.rotation.y, -C.rotation.z); q.updateMatrixWorld(); this.fx.uRMat.value.multiplyMatrices(q.projectionMatrix, q.matrixWorldInverse); this.draw(q, this.rrt, 1); }
-    // one mirror per frame, in turn, so each is refreshed 20 times a second at 60 frames; all of them on the first frame
+    const r = this.r, C = this.cam; this.frame++; r.info.reset(); C.updateMatrixWorld(); this.cab = this.carG.visible; // test pages hide the cabin
+    const wet = this.P.wet > 0.05 && !this.lite; this.fx.uReflOn.value = wet ? 1 : 0;
+    const mirrorTurn = !wet || this.frame % 3 || this.fresh; // in the wet every third frame draws the reflection instead of a mirror, so no frame has to do both
+    if (wet && (this.frame % 3 === 0 || this.fresh)) { const q = this.rcam; q.projectionMatrix.copy(C.projectionMatrix); q.projectionMatrixInverse.copy(C.projectionMatrixInverse); q.position.set(C.position.x, -C.position.y, C.position.z); q.rotation.set(-C.rotation.x, C.rotation.y, -C.rotation.z); q.updateMatrixWorld(); this.fx.uRMat.value.multiplyMatrices(q.projectionMatrix, q.matrixWorldInverse); this.draw(q, this.rrt, 1); }
+    // one mirror per frame, in turn, so each is refreshed 20 times a second at 60 frames; all of them on the first frame of a scene
     const on = this.mirrorOn, list = on ? this.mir.filter((m) => this.mirrorSeen(m)) : []; for (const m of this.mir) m.g.visible = on;
-    if (list.length) { const todo = this.frame === 1 || this.fresh ? list : [list[this.mirN++ % list.length]]; this.fresh = false; const tip = -this.carG.rotation.x, lean = -this.carG.rotation.z; // only a hint of the car's pitch, or a hard stop would tip the car behind out of the glass just when it matters
+    if (list.length && mirrorTurn) { const todo = this.fresh ? list : [list[this.mirN++ % list.length]]; const tip = -this.carG.rotation.x, lean = -this.carG.rotation.z; // only a hint of the car's pitch, or a hard stop would tip the car behind out of the glass just when it matters
       for (const m of todo) { const c = m.cam, sd = m.side * this.sd; c.position.set(...m.from).applyMatrix4(this.carG.matrixWorld); c.rotation.set(-m.down + tip * 0.2, Math.PI + sd * m.out + this.carG.rotation.y, lean * 0.3); c.userData.door = m.side; m.mat.uniforms.rain.value = this.P.rain; m.mat.uniforms.cabin.value.copy(this.P.hor).multiplyScalar(0.012 * this.P.amb); this.sky.position.copy(c.position); this.draw(c, m.rt, 2); } this.sky.position.copy(C.position); }
-    this.draw(C, this.rt, 0); r.setRenderTarget(null); r.render(this.pscene, this.pcam);
+    this.draw(C, this.rt, 0); this.fresh = false; this.carG.visible = this.cab; r.setRenderTarget(null); r.render(this.pscene, this.pcam);
   }
 }

@@ -19,8 +19,8 @@ export const LOOKS = {
 // How often something happens. The danger itself is the same in both: speeds, distances and
 // other drivers' reactions are as in real life, only far more frequent.
 export const LEVELS = {
-  max: { name: '频繁', rest: [2, 6], wait: 3, busy: 1, chain: 0.1 },
-  hell: { name: '密集', rest: [0.6, 2.5], wait: 1.5, busy: 0.6, chain: 0.4 },
+  max: { name: '频繁', rest: [3, 7.5], wait: 3, busy: 1, chain: 0.1 },
+  hell: { name: '密集', rest: [0.8, 3], wait: 1.5, busy: 0.6, chain: 0.4 },
 };
 
 export const SIZE = {
@@ -169,7 +169,7 @@ function drive(S, a, dt) { // intelligent-driver model: real closing speeds, rea
   if (a.lat) { const q = ahead(S, a, a.s, a.lat.x1, d); if (q && q.g - a.l / 2 < g) { g = q.g - a.l / 2; v = q.v; } }
   const mine = f && !f.a, wary = a.wary > S.t, T = wary ? Math.max(a.T, 1.4) : a.close && mine ? 0.42 : a.T; let v0 = a.v0; // some people sit on your bumper
   if (a.pace > 0) { const back = S.ego.s - a.s, side = Math.abs(a.x - S.ego.x); if (side > 2.4 && side < 4.6 && back > 1 && back < 8) { a.pace -= dt; v0 = Math.max(4, S.ego.v); if (a.u > v0) { a.a = clamp((v0 - a.u) * 1.5, -3, 0); a.brake = false; return; } } }
-  const want = 2.2 + a.u * T + Math.max(0, (a.u * (a.u - v)) / (2 * Math.sqrt((a.big ? 0.8 : 1.6) * 3))), A = (a.big ? 0.8 : 1.6) * (a.u < v0 * 0.6 ? 1.6 : 1); // people pull away briskly after a hold-up
+  const want = 2.2 + a.u * T + Math.max(0, (a.u * (a.u - v)) / (2 * Math.sqrt((a.big ? 0.8 : 1.6) * 3))), A = (a.big ? 0.9 : 1.8) * (a.u < v0 * 0.65 ? 1.65 : 1); // people pull away briskly after a hold-up
   let acc = A * Math.min(1 - (a.u / v0) ** 4, g < 250 ? 1 - (want / Math.max(g, 0.4)) ** 2 : 1); // whichever holds them back more: the speed they like or the car in front
   if (v < a.u && g < 140) { const need = (a.u - v) ** 2 / (2 * Math.max(g - 1.5, 0.3)); if (need > 2.6) acc = Math.min(acc, -need * 1.15); }
   a.a = clamp(acc, -S.mu * G * 0.94, A); a.brake = a.a < -0.9 || a.u < 0.3;
@@ -185,6 +185,7 @@ export function stepActors(S, dt) {
     if (a.leave && S.t > a.leave) { a.leave = 0; if (a.role === 'static') Object.assign(a, { role: 'traffic', v0: 27, T: 1.3, think: 2, hazard: false, h: 0, lane: laneOf(S, a.x) }); else { a.hidden = true; a.solid = false; } }
     if (a.closing) a.open = Math.max(0, a.open - dt * 2);
     if (a.role === 'traffic') { if (th) think(S, a); drive(S, a, dt); }
+    else if (a.ghost) { const f = ahead(S, a, a.s, a.x, -1); a.a = f && f.g - a.l / 2 < 5 + (a.u * a.u) / 9 ? -7 : a.u > 8 ? -3.5 : a.u < 7 ? 1.5 : 0; a.hazard = true; } // going the wrong way and has noticed: creeps on, stops for what is in front
     else if (a.role === 'rider' && !a.script) { const f = ahead(S, a, a.s, a.x, 1); a.a = f && f.g - 0.9 < 4 + a.u && f.v < a.u ? -3 : a.u < 6 ? 0.8 : 0; }
     if (a.slide) { a.vy -= G * dt; a.y += a.vy * dt; if (a.y <= 0) { a.y = 0; a.vy = a.vy < -1.2 ? -a.vy * 0.32 : 0; a.u = Math.max(0, a.u - a.slide * dt); a.vx *= 1 - 0.9 * dt; } if (a.u > 0) { a.x += a.vx * dt; a.spin += a.u * dt * 0.5; } }
     a.u += a.a * dt; if (a.u < 0) { a.u = 0; a.a = 0; }

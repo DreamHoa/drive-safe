@@ -27,7 +27,7 @@ o = lathe([(0, .0035), (.62, .0022), (.62, .0001)], 6, 'aerial', 'steel'); o.dat
 def steel_wheel(x, y, s):  # pressed-steel wheel behind a plastic trim ring with ten slots
     rim, w = .178, .175; h = w / 2; os = [tyre(x, y, R, w, rim, s, 3, 56)]; q = lambda pts, n, nm, m, d=30: place(lathe(pts, n, nm, m, d), x, y, R, s)
     os.append(q([(h - .012, rim - .002), (h - .004, rim + .004), (h + .001, rim + .002), (h - .001, rim - .007), (h - .016, rim - .012), (h - .05, rim - .02), (-h + .02, rim - .022)], 56, 'rim', 'steel'))
-    os.append(q([(h - .046, .150), (h - .040, .13), (h - .034, .06), (h - .04, 0.001)], 32, 'dish', 'rimdark'))
+    os.append(q([(h - .034, .150), (h - .030, .13), (h - .028, .06), (h - .03, 0.001)][::1], 32, 'dish', 'rimdark')); orient(os[-1], (x - s * .3, y, R), (1, 9, 9))
     f = lambda r: h + .001 - .016 * (r / .17) ** 3 - .010 * math.exp(-((r - .075) / .028) ** 2)
     os.append(q([(h - .012, rim - .003), (h - .003, rim - .008), (h - .001, rim - .014), (f(.156), .156), (f(.150), .150), (f(.150) - .018, .149)], 56, 'cap', 'hubcap'))
     os.append(q([(f(.108) - .018, .109), (f(.107), .107), (f(.09), .09), (f(.075), .075), (f(.06), .06), (f(.045) + .003, .045), (f(.03) + .007, .03), (f(0) + .008, .0008)], 40, 'cap2', 'hubcap'))
@@ -37,8 +37,10 @@ wheel = join(steel_wheel(.722, WY[0], 1), 'wheel0')
 # --- lamps: own meshes that light up at runtime
 mat('tail', (.4, .01, .01), .15); mat('head', (1, 1, 1), .1)
 def lampmesh(src, name, fn, off=.004):
-    o = src.copy(); o.data = src.data.copy(); link(o); cut(o, lambda q: not fn(q)); setmat(o, name); c = co(o); n = nrm(o); setco(o, c + n * off); return o
-tail = join([lampmesh(P['Brakelights_glass'], 'tail', lambda q: True), lampmesh(P['Turnsignals_Rear_glass'], 'tail', lambda q: abs(q.x) > .49 and abs(q.x) < .67)], 'tail')
+    o = src.copy(); o.data = src.data.copy(); link(o)
+    for x in (-.69, -.50, .50, .69): edit(o, lambda bm: bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(x, 0, 0), plane_no=(1, 0, 0)))
+    cut(o, lambda q: not fn(q)); setmat(o, name); c = co(o); n = nrm(o); setco(o, c + n * off); return o
+tail = join([lampmesh(P['Brakelights_glass'], 'tail', lambda q: True), lampmesh(P['Turnsignals_Rear_glass'], 'tail', lambda q: abs(q.x) > .50 and abs(q.x) < .69)], 'tail')
 head = lampmesh(P['Headlights_glass'], 'head', lambda q: True); head.name = 'head'
 for n in ('tail', 'head'): c = co(D.objects[n]); print('LAMP', n, c.min(0).round(3), c.max(0).round(3), abs(c[:, 0]).mean().round(3), c.mean(0).round(3))
 drop(P, 'Healights', 'Taillights')
@@ -68,6 +70,7 @@ sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; s
 others = [o for o in D.objects if o.type == 'MESH' and o.name in ('tail', 'head')]
 for o in others: o.hide_render = True
 bpy.ops.mesh.primitive_plane_add(size=14, location=(0, 0, 0)); gp = bpy.context.object; setmat(gp, 'plastic')
+st = [o for o in D.objects if o.type == 'MESH' and o.data.materials[0].name == 'seat']; [decimate(o, .45) for o in st]
 def shoot(ob, size, what, samples=1):  # bakes a shader input, or AO / POSITION / NORMAL, and returns it as an array
     img = D.images.new('bk', size, size, alpha=False, float_buffer=True); img.colorspace_settings.name = 'Non-Color'; undo = []
     ob.data.uv_layers['src'].active_render = True; ob.data.uv_layers['atlas'].active = True
@@ -113,12 +116,12 @@ def wear(p, n, ao, plastic=False):  # layers of age, returned as colour + covera
     over((.045, .038, .03), .30 * ss(.50, .80, streak) * ss(.3, .8, 1 - abs(n[..., 2])) * ss(.45, .62, big + .12))  # rain streaks
     over((.05, .04, .032), .75 * ss(.86, .25, ao) * (.6 + .4 * mid))  # grime in gaps
     tail = ss(-1.95, -2.12, y) * ss(.3, .8, -n[..., 1]); over((.085, .075, .062), tail * (.10 + .34 * ss(1.0, .35, z)) * (.55 + .45 * mid + .3 * (fine - .5)))  # road film on the back
-    spray = 0
+    spray = 0; whl = (np.min([np.hypot(y - wy, z - R) for wy in WY], 0) < R + .004) * (abs(x) > .60) * (abs(x) < .84) * plastic
     for wy in WY: d = np.hypot(y - (wy - .42), (z - .30) * .9); spray = np.maximum(spray, ss(.50, .06, d) * (y < wy))
-    low = np.maximum(ss(.62, .20, z + .10 * (mid - .5)), spray * .9); over((.17, .145, .115), low * (.30 + .42 * ss(.35, .65, mid) + .25 * (fine - .5)))  # dried mud from the road
+    low = np.maximum(ss(.62, .20, z + .10 * (mid - .5)), spray * .9); over((.17, .145, .115), low * (.30 + .42 * ss(.35, .65, mid) + .25 * (fine - .5)) * (1 - .62 * whl))  # dried mud from the road
     if not plastic:
-        r = np.min([np.hypot(y - wy, z - R - .015) for wy in WY], 0); arch = ss(.40, .345, r) * (abs(x) > .6); sill = ss(.29, .21, z) * (abs(x) > .6); lid = ss(.05, .0, abs(z - .935)) * (y < -2.0) * .5; seam = ss(.55, .2, ao) * (z < .75)
-        q = noise(p, 14, 7) * .7 + noise(p, 55, 8, 3) * .3; e = np.maximum.reduce([arch, sill, lid * .8, seam * .55]); rust = ss(.0, .10, e * .42 + q - .86 + .04 * big); halo = ss(-.09, .05, e * .42 + q - .86 + .04 * big) * (e > .05)
+        r = np.min([np.hypot(y - wy, z - R - .015) for wy in WY], 0); arch = ss(.385, .335, r) * (abs(x) > .6); sill = ss(.29, .21, z) * (abs(x) > .6); lid = ss(.05, .0, abs(z - .935)) * (y < -2.0) * .5; seam = ss(.55, .2, ao) * (z < .75)
+        q = noise(p, 14, 7) * .7 + noise(p, 55, 8, 3) * .3; e = np.maximum.reduce([arch, sill, lid * .8, seam * .55]); q = q * .75 + .25 * noise(p, 150, 11, 2); t = e * .42 + q - .925 + .10 * (big - .5); rust = ss(.0, .06, t); halo = ss(-.08, .04, t) * (e > .05)
         over((.20, .095, .045), halo * .35); over((.095, .036, .016), rust * .95); over((.21, .085, .03), rust * ss(.45, .75, fine) * .7)
         chips = (noise(p, 95, 9, 2) > .80) & (y > 1.75) & (z > .5); over((.10, .07, .05), chips * .8)
     else: over((.17, .17, .168), .35 * ss(.45, .75, big) * (.5 + up))  # plastic gone grey
@@ -131,10 +134,10 @@ G = D.objects['glass'] if 'glass' in D.objects else None
 gl = [o for o in D.objects if o.type == 'MESH' and o.data.materials[0].name == 'glass']
 for o in gl: o.hide_render = True
 def layers(ob, size):
-    p = shoot(ob, size, 'POSITION'); m = np.abs(p).sum(-1) > 1e-6; p = spread(p, m); n = spread(shoot(ob, size, 'NORMAL') * 2 - 1, m); ao = shoot(ob, size, 'AO', 48)[..., 0]; return p, n, ao
+    p = shoot(ob, size, 'POSITION'); m = np.abs(p).sum(-1) > 1e-6; p = spread(p, m); n = spread(shoot(ob, size, 'NORMAL') * 2 - 1, m); ao = shoot(ob, size, 'AO', 32)[..., 0]; return p, n, ao
 SP = 1536; p, n, ao = layers(paint, SP); print('RANGE', p.reshape(-1, 3).min(0), p.reshape(-1, 3).max(0), n.reshape(-1, 3).min(0), float(ao.mean())); C, A = wear(p, n, ao); save(np.dstack([C, A]), 'old90_dirt'); save(np.repeat((.45 + .55 * ao)[..., None], 3, 2), 'old90_ao', False)
 SA = 1024; p, n, ao = layers(atlas, SA); base = shoot(atlas, SA, 'Base Color'); ro = shoot(atlas, SA, 'Roughness')[..., 0]; me = shoot(atlas, SA, 'Metallic')[..., 0]; tn = shoot(atlas, SA, 'TN')
-C, A = wear(p, n, ao, True); red = ss(.02, .10, base[..., 0] - 1.6 * base[..., 1]); A = A * (1 - .72 * red); base = np.where(red[..., None] > .3, base * 1.9, base); col = base * (.55 + .45 * ao)[..., None] * (1 - A[..., None]) + C * A[..., None]; ro2 = np.clip(ro * (1 - A) + .92 * A, .08, 1); save(col, 'old90_parts'); save(np.dstack([np.ones_like(ro), ro2, me * (1 - A)]), 'old90_mr', False); save(tn, 'old90_nm', False)
+C, A = wear(p, n, ao, True); red = ss(.02, .10, base[..., 0] - 1.6 * base[..., 1]); A = A * (1 - .72 * red); base = np.where(red[..., None] > .3, base * 1.7, base); hl = ((p[..., 1] > 2.0) & (abs(p[..., 2] - .658) < .075) & (abs(abs(p[..., 0]) - .60) < .12) & (red < .3))[..., None]; base = np.where(hl, np.minimum(base * 2.6 + .05, .85), base); hub = ((np.hypot(p[..., 1] - WY[0], p[..., 2] - R) < .18) & (p[..., 0] > .7) & (base[..., 0] > .3))[..., None]; base = np.where(hub, base * 1.25, base); A = A * (1 - .5 * hl[..., 0]) * (1 - .35 * hub[..., 0]); col = base * (.55 + .45 * ao)[..., None] * (1 - A[..., None]) + C * A[..., None]; ro2 = np.clip(ro * (1 - A) + .92 * A, .08, 1); save(col, 'old90_parts'); save(np.dstack([np.ones_like(ro), ro2, me * (1 - A)]), 'old90_mr', False); save(tn, 'old90_nm', False)
 D.objects.remove(gp)
 # --- the other three wheels share the first one's texture space
 w = atlas.copy(); w.data = atlas.data.copy(); link(w); cut(w, lambda q: not (math.hypot(q.y - WY[0], q.z - R) < R + .003 and q.x > .61 and q.x < .84)); 

@@ -11,7 +11,7 @@ export const BASE = new URL('../', import.meta.url).href;
 const std = (o) => new THREE.MeshStandardMaterial(o);
 export const M = {}, CAR = {}, WHO = {}; let CLIPS = {};
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-const CARFILES = ['sedan', 'sedan2', 'sedan3', 'suv', 'hatch', 'wagon', 'truck', 'flatbed', 'bus', 'ev'], PEOPLE = ['m1', 'm2', 'm3', 'm4', 'f1', 'f2', 'k1', 'k2', 'cow', 'cow2', 'dog'];
+const CARFILES = ['sedan', 'sedan2', 'sedan3', 'suv', 'hatch', 'wagon', 'truck', 'flatbed', 'bus', 'ev', 'old90'], PEOPLE = ['m1', 'm2', 'm3', 'm4', 'f1', 'f2', 'k1', 'k2', 'cow', 'cow2', 'dog'];
 
 export async function loadModels(tick) {
   const json = (f) => fetch(f).then((r) => { if (!r.ok) throw new Error(f); return r.json(); });
@@ -44,7 +44,7 @@ function prepCar(name, scene, meta) {
   scene.traverse((o) => {
     if (!o.isMesh) return; let p = o; while (p && !['hi', 'lo', 'tail', 'head'].includes(p.name)) p = p.parent; const part = p ? p.name : 'hi'; if (part === 'tail' || part === 'head') { out[part] = take(o); return; }
     const m = o.material, n = m.name; let mat = m; if (/^glassd/.test(n)) mat = M.darkglass; else if (/^glass/.test(n)) { mat = m; m.roughness = 0.05; m.envMapIntensity = 1.4; m.opacity = 0.86; if (!m.map) m.color.set(0x0a0d10); } else if (/^led/.test(n)) mat = M.led; else if (/^paint/.test(n)) mat = 'paint';
-    if (mat.isMaterial) { mat.side = THREE.FrontSide; if (mat.map) mat.map.anisotropy = 8; } if (mat === 'paint' && m.aoMap) out.ao = m.aoMap; const e = { g: take(o), m: mat }; if (n.startsWith('led')) { const a = e.g.attributes.position, b = e.g.attributes.normal, u = new Float32Array(a.count * 2); for (let i = 0; i < a.count; i++) { const back = b.getZ(i) > 0; u[i * 2] = 0.5 + (back ? 1 : -1) * a.getX(i) / (back ? 1.32 : 1.92); u[i * 2 + 1] = (a.getY(i) - 2.43) / 0.56; if (a.getZ(i) > 0) u[i * 2 + 1] = (a.getY(i) - 2.43) / 0.24; else u[i * 2 + 1] = (a.getY(i) - 2.73) / 0.26; } e.g.setAttribute('uv', new THREE.BufferAttribute(u, 2)); } out[part].push(e);
+    if (mat.isMaterial) { mat.side = THREE.FrontSide; if (mat.map) mat.map.anisotropy = 8; } if (mat === 'paint') { if (m.aoMap) out.ao = m.aoMap; if (m.map) { out.wear = m.map; m.map.anisotropy = 8; } } const e = { g: take(o), m: mat }; if (n.startsWith('led')) { const a = e.g.attributes.position, b = e.g.attributes.normal, u = new Float32Array(a.count * 2); for (let i = 0; i < a.count; i++) { const back = b.getZ(i) > 0; u[i * 2] = 0.5 + (back ? 1 : -1) * a.getX(i) / (back ? 1.32 : 1.92); u[i * 2 + 1] = (a.getY(i) - 2.43) / 0.56; if (a.getZ(i) > 0) u[i * 2 + 1] = (a.getY(i) - 2.43) / 0.24; else u[i * 2 + 1] = (a.getY(i) - 2.73) / 0.26; } e.g.setAttribute('uv', new THREE.BufferAttribute(u, 2)); } out[part].push(e);
   });
   if (!out.lo.length) out.lo = out.hi;
   // find the bodywork behind the plate so the number plate sits flush
@@ -53,6 +53,9 @@ function prepCar(name, scene, meta) {
   const big = /truck|flatbed|bus/.test(name), y1 = out.meta.plate ? out.meta.plate[1] : name === 'bus' ? 0.78 : 0.62, y2 = out.meta.plateF ? out.meta.plateF[1] : name === 'bus' ? 0.62 : 0.42; out.pl = [[y1, probe(y1, 1) + 0.012], [y2, probe(y2, -1) - 0.012], big]; if (name === 'truck') out.backZ = probe(2.2, 1) + 0.012;
   return out;
 }
+// wear: colour of dirt, chalk and rust with its coverage in alpha, laid over whatever paint colour the car gets
+const worn = (sh) => { const f = (a, b) => { sh.fragmentShader = sh.fragmentShader.replace(`#include <${a}>`, b); }; f('map_fragment', 'vec4 wear = texture2D(map, vMapUv); diffuseColor.rgb = mix(diffuseColor.rgb, wear.rgb, wear.a);'); f('roughnessmap_fragment', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.96, wear.a);'); f('metalnessmap_fragment', '#include <metalnessmap_fragment>\nmetalnessFactor *= 1.0 - wear.a;'); f('lights_physical_fragment', '#include <lights_physical_fragment>\nmaterial.clearcoat *= 1.0 - min(1.0, wear.a * 1.6);'); };
+function wornPaint(c, ao, map) { const k = c + map.uuid; if (!paints.has(k)) { const m = new THREE.MeshPhysicalMaterial({ color: c, metalness: 0.12, roughness: 0.5, clearcoat: 0.55, clearcoatRoughness: 0.22, envMapIntensity: 1, aoMap: ao || null, map }); m.onBeforeCompile = worn; m.customProgramCacheKey = () => 'worn'; paints.set(k, m); } return paints.get(k); }
 const paints = new Map(); function paint(c, ao) { const k = c + (ao ? ao.uuid : ''); if (!paints.has(k)) paints.set(k, new THREE.MeshPhysicalMaterial({ color: c, metalness: 0.4, roughness: 0.38, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.05, aoMap: ao || null })); return paints.get(k); }
 const plates = {}; const plate = (y) => { plates[y] ??= Array.from({ length: 6 }, () => std({ map: T.plate(y), roughness: 0.45 })); return T.choose(plates[y]); };
 const sprite = (g, c, x, y, z, s) => { const o = new THREE.Sprite(new THREE.SpriteMaterial({ map: M.glow, color: c, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); o.position.set(x, y, z); o.scale.setScalar(s); o.visible = false; g.add(o); return o; };
@@ -60,7 +63,7 @@ const mesh = (geo, mat, x = 0, y = 0, z = 0, cast = true) => { const m = new THR
 function blob(g, l, w) { const b = mesh(new THREE.PlaneGeometry(w * 1.42, l * 1.13).rotateX(-Math.PI / 2), M.blob, 0, 0.02, 0, false); b.renderOrder = 1; g.add(b); return g; }
 
 function vehicle(file, color) {
-  const c = CAR[file], g = new THREE.Group(), hi = new THREE.Group(), lo = new THREE.Group(), P = paint(color, c.ao), m = c.meta; g.add(hi, lo); lo.visible = false;
+  const c = CAR[file], g = new THREE.Group(), hi = new THREE.Group(), lo = new THREE.Group(), P = c.wear ? wornPaint(color, c.ao, c.wear) : paint(color, c.ao), m = c.meta; g.add(hi, lo); lo.visible = false;
   for (const e of c.hi) { const q = mesh(e.g, e.m === 'paint' ? P : e.m); if (q.material.transparent) q.renderOrder = 2; q.receiveShadow = true; hi.add(q); } for (const e of c.lo) { const q = mesh(e.g, e.m === 'paint' ? P : e.m, 0, 0, 0, false); if (q.material.transparent) q.renderOrder = 2; lo.add(q); }
   const [r, f, big] = c.pl, pm = plate(big), pg = new THREE.PlaneGeometry(0.44, big ? 0.18 : 0.14); hi.add(mesh(pg, pm, 0, r[0], r[1], false)); const pf = mesh(pg, pm, 0, f[0], f[1], false); pf.rotation.y = Math.PI; hi.add(pf);
   const tail = c.tail ? mesh(c.tail, M.tail[0], 0, 0, 0, false) : null, head = c.head ? mesh(c.head, M.head[0], 0, 0, 0, false) : null; for (const q of [tail, head]) if (q) { q.renderOrder = 3; g.add(q); }
@@ -72,11 +75,11 @@ function vehicle(file, color) {
   // o: night, wet, blink, time, brake, ind, hazard, v; flash: high beam blinking at the player; front, back: which end the
   // player can see (left out: both); drl: daytime running lamps; dim: how much of a lamp gets through the fog
   u.lights = (o) => {
-    if (!u.aim) { u.aim = 1; for (const s of HS) s.material.defines = { FACING: '-1.0' }; for (const s of TS) s.material.defines = { FACING: '1.0' }; } // sprite shader in world.js
+    if (!u.aim) { u.aim = 1; for (const s of HS) s.material.defines = { FACING: '-1.0' }; for (const s of TS) s.material.defines = { FACING: '1.0' }; for (const s of IS) s.material.color.setRGB(2.4, 1.05, 0.1); } // sprite shader in world.js
     const on = o.night || 0, dim = o.dim ?? 1, front = o.front !== false, back = o.back !== false, fl = !!o.flash && (o.time * 3) % 1 < 0.55; if (tail) tail.material = M.tail[o.brake ? 2 : on ? 1 : 0]; if (head) head.material = M.head[on || fl ? 1 : 0];
     for (const s of TS) { s.visible = back && (!!o.brake || on > 0); s.scale.setScalar((big ? 1.1 : 1) * (o.brake ? 0.9 + on * 1.1 : 0.7)); s.material.opacity = (o.brake ? 0.45 + on * 0.5 : 0.5 * on) * dim; }
     for (const s of HS) { s.visible = front && (on > 0 || fl || !!o.drl); s.scale.setScalar(fl ? 2.4 + on * 2 : on > 0 ? 0.8 + on * 0.7 : 0.55); s.material.opacity = (fl ? 1 : on > 0 ? 0.4 + 0.6 * on : 0.6) * dim; const k = fl ? 4 + on * 4 : 1 + on * 0.8; s.material.color.setRGB(k, k * (fl ? 0.95 : 0.86), k * (fl ? 0.86 : 0.7)); }
-    const nose = front && !back; [-1, 1].forEach((s, i) => { const v = !!((o.hazard || o.ind * s > 0) && o.blink); IS[i].visible = v; IL[i].visible = v; if (v) for (const q of [IS[i], IL[i]]) q.position.set(s * ((nose ? h : t)[0] + 0.11), (nose ? h : t)[1], nose ? Math.min(h[2], -m.l / 2 + 0.25) - 0.1 : q === IL[i] ? t[2] + 0.02 : Math.max(t[2] + 0.12, tz - 0.2)); }); // indicators move to the end in view
+    const nose = front && !back; [-1, 1].forEach((s, i) => { const v = !!((o.hazard || o.ind * s > 0) && o.blink); IS[i].visible = v; IL[i].visible = v; IS[i].scale.setScalar(nose ? 1.1 : 0.8); if (v) for (const q of [IS[i], IL[i]]) q.position.set(s * ((nose ? h : t)[0] + 0.11), (nose ? h : t)[1], nose ? Math.min(h[2], -m.l / 2 + 0.25) - 0.1 : q === IL[i] ? t[2] + 0.02 : Math.max(t[2] + 0.12, tz - 0.2)); }); // indicators move to the end in view
     const sp = o.wet && o.v > 9 ? Math.min(1, (o.v - 8) / 24) * o.wet : 0; mist.forEach((q, i) => { q.visible = sp > 0.02 && !u.far; if (!q.visible) return; const k = (o.time * 2.3 + i / 3 + g.id * 0.37) % 1, w = (big ? 1.9 : 1.15); q.position.set(Math.sin(g.id + i * 2.1) * 0.35, 0.35 + k * 0.75 * w, m.l / 2 + 0.4 + k * 5.5 * w); q.scale.set((1.6 + k * 2.6) * w, (0.8 + k * 1.8) * w, 1); q.material.rotation = g.id + i + k; q.material.opacity = sp * 0.34 * Math.sin(k * Math.PI) * (big ? 1.25 : 1); });
   };
   u.lights({}); return blob(g, m.l, m.w);
@@ -141,7 +144,7 @@ function prop(k) {
 export function build(a) {
   if (PROPS.has(a.kind)) return buildProp(a, { M, T, std, mesh, blob, rb, wheel, paint, person, vehicle, sprite });
   const k = a.kind; switch (k) {
-    case 'sedan': return vehicle(['sedan', 'sedan2', 'sedan3'][a.id % 3 | 0] || 'sedan', a.color); case 'suv': return vehicle('suv', a.color); case 'hatch': return vehicle('hatch', a.color); case 'mpv': return vehicle('wagon', a.color); case 'ev': return vehicle('ev', a.color); case 'taxi': return taxi(); case 'truck': return vehicle('truck', T.choose([0xe2e4e4, 0xd5d8d9, 0xc9d3da, 0xe2e4e4])); case 'flatbed': return flatbed(); case 'bus': return vehicle('bus', 0xe3e6e5);
+    case 'sedan': return vehicle(['sedan', 'sedan2', 'sedan3'][a.id % 3 | 0] || 'sedan', a.color); case 'suv': return vehicle('suv', a.color); case 'hatch': return vehicle('hatch', a.color); case 'mpv': return vehicle('wagon', a.color); case 'ev': return vehicle('ev', a.color); case 'old90': return vehicle('old90', a.color); case 'taxi': return taxi(); case 'truck': return vehicle('truck', T.choose([0xe2e4e4, 0xd5d8d9, 0xc9d3da, 0xe2e4e4])); case 'flatbed': return flatbed(); case 'bus': return vehicle('bus', 0xe3e6e5);
     case 'person': return person({ dark: a.dark }); case 'child': return person({ child: true }); case 'scooter': return scooter(); case 'tricycle': return tricycle(); case 'dog': return beast('dog', false); case 'cow': return beast(a.id % 2 ? 'cow' : 'cow2', true); default: return prop(k);
   }
 }

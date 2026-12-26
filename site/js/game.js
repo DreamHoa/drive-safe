@@ -148,7 +148,7 @@ const LOOKKEY = () => (coarse ? '“看左”“看右”' : 'Q、E');
 // Why it happened, in plain words. Returns { title, sub, name, rows, why, tip, mild }; mild: nothing the player did wrong.
 function explain(r) {
   const h = S.hit, a = S.actors.find((q) => q.id === h.id), d = r.id ? byId[r.id] : null, E = d ? lastEv : null, mine = !!E && (E.haz.includes(h.id) || (h.kind === 'edge')), t0 = E ? E.onset : null, tt = E ? h.t - t0 : 0, n = trace.at(-1) ?? null;
-  const what = h.kind === 'edge' ? ENVS[S.env].edge : thing(a ?? h.kind), car = what ?? '前车', other = what ?? '旁边的车', against = a && Math.cos(a.h) < -0.5 && a.u > 1, limit = ENVS[S.env].limit;
+  const what = h.kind === 'edge' ? ENVS[S.env].edge : thing(a ?? h.kind), car = what ?? '前车', other = what ?? '旁边的车', against = a && Math.cos(a.h) < -0.5 && !['parked', 'static', 'prop'].includes(a.role), limit = ENVS[S.env].limit;
   const out = { title: '', sub: `当时车速 ${kmh(h.v)} km/h${h.kind === 'edge' ? '' : `，相对速度 ${kmh(h.speed)} km/h`}`, name: d ? d.name : '', rows: [], why: [], tip: '', mild: false, react: null }, say = (t) => out.why.push(t);
   if (d) out.rows = timeline(r, tt, mine && !E.rear && !h.rear);
 
@@ -199,7 +199,7 @@ function frontEvent(r, d, out, say, n) { // a danger ahead: was there a way out,
   if (r.brake === null && !r.early) say('一直没有刹车。'); else if (r.brake !== null && r.brake > m + 0.05) say(`你比最晚时机晚了 ${secs(r.brake - m)}。`); else if (top < 0.85) say(coarse ? '刹车不算晚，但踩得不够重。紧急时连点两下，或手指滑远一些。' : '刹车不算晚，但踩得不够重。紧急时按空格，或快速连按两下 ↓。'); else say('刹车不算晚，但中途松开过，或者方向帮了倒忙。');
 }
 function timeline(r, tt, front) { // what happened when, counted from the moment the danger could be seen
-  const rows = [[0, '危险出现', [r.gap0 !== null ? `${r.rear ? '后方' : '前方'} ${Math.max(0, r.gap0).toFixed(0)} 米` : '', `你 ${kmh(r.v0)} km/h`, r.rel0 > 1.5 ? `${r.rear ? '它' : '你'}快 ${kmh(r.rel0)} km/h` : ''].filter(Boolean).join('，'), 'see']];
+  const rows = [[0, '危险出现', [r.gap0 !== null ? `${r.rear ? '后方' : '前方'} ${Math.max(0, r.gap0).toFixed(0)} 米` : '', `你 ${kmh(r.v0)} km/h`, r.rear ? (r.rel0 > 1.5 ? `它快 ${kmh(r.rel0)} km/h` : '') : r.rel0 > r.v0 + 3 ? `迎面接近 ${kmh(r.rel0)} km/h` : r.rel0 > 1.5 && r.rel0 < r.v0 - 2 ? `你快 ${kmh(r.rel0)} km/h` : ''].filter(Boolean).join('，'), 'see']];
   if (r.lift > 0.05) rows.push([r.lift, '松开油门', '']); if (r.early) rows.push([0, '你已经在刹车', '']); else if (r.brake !== null) rows.push([r.brake, '踩下刹车', r.brakeM ? `又开出 ${r.brakeM.toFixed(0)} 米` : '']); if (r.steer !== null) rows.push([r.steer, '开始打方向', '']);
   let m; if (front && snap) { m = latestBrake(snap); if (m !== null && m <= tt) rows.push([m, '全力刹车的最晚时机', '再晚就停不住', 'last']); }
   rows.sort((a, b) => a[0] - b[0]); rows.push([tt, '相撞', `${kmh(S.hit.v)} km/h`, 'hit']); rows.last = m; return rows;
@@ -213,9 +213,9 @@ function toast(r) { // shown while driving on, nothing stops
 }
 function crashed() {
   tally(); trip.crashes++; trip.clean = 0; const r = S.done.at(-1); if (trip.done.at(-1) !== r) trip.done.push(r); mode = 'debrief'; hush();
-  const x = explain(r), react = r.id && !r.rear && !S.hit.rear && !S.hit.lane && x.rows.length; r.title = x.title; r.mild = x.mild; x.tip = lr(x.tip);
+  const x = explain(r), react = r.id && !r.rear && !S.hit.rear && !S.hit.lane && !r.early && x.rows.length; r.title = x.title; r.mild = x.mild; x.tip = lr(x.tip);
   $('debrief').dataset.state = x.mild ? 'warn' : 'bad'; $('debrief').dataset.plain = x.rows.length ? 0 : 1; $('d-h').textContent = x.title; $('d-sub').textContent = x.sub; $('d-name').textContent = lr(x.name); $('d-name').hidden = !x.name;
-  $('d-re').hidden = !react; $('d-react').textContent = r.early ? '提前' : r.react !== null ? r.react.toFixed(2) : '没有操作'; $('d-unit').textContent = r.react !== null && !r.early ? '秒反应' : '';
+  $('d-re').hidden = !react; $('d-react').textContent = r.react !== null ? r.react.toFixed(2) : '没有操作'; $('d-unit').textContent = r.react !== null ? '秒反应' : '';
   $('d-list').innerHTML = x.rows.map(([t, a, b, c]) => `<li class="${c || ''}"><time>${t.toFixed(1)} 秒</time><b>${a}</b><span>${b}</span></li>`).join(''); $('d-list').hidden = !x.rows.length;
   $('d-why').textContent = x.why.join(''); $('d-why').hidden = !x.why.length; $('d-tip').textContent = x.tip; show('debrief');
 }

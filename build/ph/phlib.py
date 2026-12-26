@@ -60,7 +60,17 @@ def mat(name, color=0xffffff, tex=None, scale=2.0, mix=1.0, paint=0, glow=None, 
     L.new(cur, b.inputs[0]); m['paint'] = paint; m['glow'] = list(srgb(glow[0])) + [glow[1]] if glow else [0, 0, 0, 0]; MATS[name] = m; return m
 
 class Asset:
-    def __init__(s, name): s.name = name; s.isl = []; s.low = []; s.hi = []; s.himesh = []
+    def __init__(s, name): s.name = name; s.groups = []; s.ox = 0; s.isl = []; s.low = []; s.hi = []; s.himesh = []
+    def begin(s, name): # several things sharing one picture: each stands 14 m from the next while baking
+        s.close(); s.groups.append([name, len(s.low), None, 0]); s.mark = (len(s.low), len(s.hi), len(s.himesh))
+    def close(s):
+        if not s.groups or s.groups[-1][2] is not None: return
+        g = s.groups[-1]; g[2] = len(s.low); g[3] = s.ox; O = Vector((s.ox, 0, 0)); a, b, c = s.mark
+        for i in range(a, len(s.low)): t = s.low[i]; s.low[i] = ([Vector(p) + O for p in t[0]], *t[1:])
+        for i in range(b, len(s.hi)): t = s.hi[i]; s.hi[i] = ([Vector(p) + O for p in t[0]], t[1])
+        for i in range(c, len(s.himesh)):
+            h = s.himesh[i]; s.himesh[i] = ('b', h[1] + s.ox, h[2] + s.ox, *h[3:]) if h[0] == 'b' else ('c', Vector(h[1]) + O, Vector(h[2]) + O, *h[3:])
+        s.ox += 14 if max(abs(p[0] - s.ox) for t in s.low[a:] for p in t[0]) < 6.5 else 50
     # ---- low polygons; every island is a flat rectangle of w by h metres in the picture
     def island(s, w, h, d=1.0): s.isl.append([w, h, d]); return len(s.isl) - 1
     def poly(s, pts, uv, isl, m, smooth=0): s.low.append((pts, uv, isl, m, smooth))
@@ -138,12 +148,14 @@ class Asset:
         w, h, d = s.isl[isl]; x, y, a, b, rot = s.pos[isl]; u, v = u / w, v / h
         return ((x + (v if rot else u) * a) / s.W, (y + ((1 - u) if rot else v) * b) / s.H)
     # ---- to Blender
+    def lowmesh(s, name, low, off=0):
+        lm = bpy.data.meshes.new(name); V = []; F = []; UV = []; SM = []
+        for pts, uv, isl, m, sm in low: F.append(range(len(V), len(V) + len(pts))); V += [(p[0] - off, p[1], p[2]) for p in pts]; UV += [s.uv(isl, *q) for q in uv]; SM.append(sm)
+        lm.from_pydata(V, [], F); u = lm.uv_layers.new(name='UVMap'); u.data.foreach_set('uv', np.array(UV, np.float32).ravel()); lm.polygons.foreach_set('use_smooth', SM); lo = bpy.data.objects.new(name, lm); bpy.context.scene.collection.objects.link(lo)
+        bm = bmesh.new(); bm.from_mesh(lm); bmesh.ops.remove_doubles(bm, verts=[v for v in bm.verts if any(f.smooth for f in v.link_faces)], dist=1e-5); bm.to_mesh(lm); bm.free(); return lo # smooth cylinders need shared corners
+    def split(s): return [s.lowmesh(n, s.low[a:b], off) for n, a, b, off in s.groups]
     def meshes(s):
-        lm = bpy.data.meshes.new(s.name); V = []; F = []; UV = []; SM = []
-        for pts, uv, isl, m, sm in s.low: F.append(range(len(V), len(V) + len(pts))); V += [tuple(p) for p in pts]; UV += [s.uv(isl, *q) for q in uv]; SM.append(sm)
-        lm.from_pydata(V, [], F); u = lm.uv_layers.new(name='UVMap'); u.data.foreach_set('uv', np.array(UV, np.float32).ravel()); lm.polygons.foreach_set('use_smooth', SM); lo = bpy.data.objects.new(s.name, lm); bpy.context.scene.collection.objects.link(lo)
-        # smooth cylinders need shared corners
-        bm = bmesh.new(); bm.from_mesh(lm); bmesh.ops.remove_doubles(bm, verts=[v for v in bm.verts if any(f.smooth for f in v.link_faces)], dist=1e-5); bm.to_mesh(lm); bm.free()
+        s.close(); lo = s.lowmesh(s.name, s.low)
         hm = bpy.data.meshes.new(s.name + '_h'); V = []; F = []; MI = []; ms = []; idx = lambda m: ms.index(m) if m in ms else (ms.append(m), len(ms) - 1)[1]
         def addp(pts, m): F.append(range(len(V), len(V) + len(pts))); V.extend(tuple(p) for p in pts); MI.append(idx(m))
         for pts, uv, isl, m, sm in s.low:

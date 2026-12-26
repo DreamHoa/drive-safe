@@ -1,12 +1,13 @@
 // The dangers of events-more.js one at a time: do they come up, can they be answered, does traffic recover?
 //   node test/more.mjs [id or road, or all] [runs]
-import { byId, laneOf } from '../site/js/sim.js';
+import { byId, laneOf, laneFree, me } from '../site/js/sim.js';
 import { MORE } from '../site/js/events-more.js';
 import { drive } from './driver.mjs';
 const what = process.argv[2] || 'all', N = +(process.argv[3] || 8), SP = { hwy: 108, city: 50, rural: 62 }; let bad = 0;
 // The right answer where braking or changing lane, which the shared driver knows, is not all there is to it.
 const answer = (r) => (S, M) => {
-  const E = S.ev, on = E && E.onset !== null && S.t - E.onset >= r; if (!on) { if (M.mine) { M.mine = 0; M.lane = laneOf(S, S.ego.x); } return; }
+  const E = S.ev, on = E && E.onset !== null && S.t - E.onset >= r; if (!on) { if (laneOf(S, S.ego.x) < -1 && S.env !== 'rural' && S.t > (M.back ??= S.t + 12) && laneFree(S, me(S), 0, 12, 9)) { M.lane = 0; M.moveT = S.t + 6; M.back = undefined; } // keeps right again after overtaking
+    if (M.mine) { M.mine = 0; M.lane = laneOf(S, S.ego.x); } return; }
   const to = { curve_line: 1.7, narrow: E.far ? 1.6 : undefined }[E.id]; if (to !== undefined) { M.lane = to; M.mine = 1; }
   if (['blind_spot', 'bike_side', 'filter_moto'].includes(E.id)) { M.lane = laneOf(S, S.ego.x); M.moveT = S.t + 1; } // stay put
   if (E.id === 'merge_both' && !M.mine) { M.lane = laneOf(S, S.ego.x - (E.to - S.ego.x) * 0.4); M.mine = 1; M.moveT = S.t + 3; }

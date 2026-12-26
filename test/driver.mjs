@@ -29,7 +29,7 @@ export function drive(o) {
       else if (seen && E.id === 'overtaker') turn(2);
       else if (seen && E.id === 'wrong_way') turn(side(6, 4));
       else if (still && !o.straight && (need > g * 0.25 || e.v < 6)) { // something that will not move: round it, over the shoulder on a country road
-        if (shoulder) { if (e.v < 2 && gapTo(S, still) > 5) turn(shoulder); } else if (gapTo(S, still) > 2.5) turn(side(12, 5));
+        if (shoulder) { if (e.v < 11 && gapTo(S, still) > Math.max(5, e.v * 2)) turn(shoulder); } else if (gapTo(S, still) > 2.5) turn(side(12, 5));
       } else if (seen && !o.straight && need > g * 0.8) turn(side(6, 4));
     }
     if (!on && S.t > M.moveT) { // ordinary driving: past slow cars when there is room, back off the shoulder afterwards
@@ -38,7 +38,8 @@ export function drive(o) {
       else if (ls.length > 1 && o.wander && slow) { const x = o.looks ? side(12, 9) : ls[i - 1] ?? ls[i + 1]; if (x !== undefined) { M.lane = x; M.n++; } M.moveT = S.t + o.wander; }
     }
     if (seen && !settled && Math.abs(M.lane - e.x) > 1 && E.id === 'wrong_way') need = Math.min(need, g * 0.4); // moving out of its way matters more than stopping
-    if (!ls.includes(M.lane) && f && Math.abs(f.a.x - M.lane) > (f.a.w + 1.84) / 2 + 0.1) { soft = Math.min(soft, 0); thr = e.v < (settled ? 6 : 2.5) ? 0.4 : 0; if (seen && f.a.u < 1) need = 0; } // creeping past it
+    if (still && M.lane === shoulder && !settled && gapTo(S, still) > e.v * 1.7) need = 0; // slow enough to steer past it
+    if (!ls.includes(M.lane) && f && Math.abs(f.a.x - M.lane) > (f.a.w + 1.84) / 2 + 0.1) { soft = Math.min(soft, 0); thr = e.v < (settled ? 9 : 2.5) ? 0.4 : 0; if (seen && f.a.u < 1) need = 0; } // creeping past it
     const brk = Math.min(1, Math.max(need > 1 ? need * 1.15 : 0, soft) / g), err = M.lane - e.x, urgent = on && seen, want = Math.max(-1, Math.min(1, (err * (urgent ? 1.6 : 0.9) - e.v * Math.sin(e.psi) * 1.5) * 0.22));
     step(S, { thr: brk ? 0 : thr, brk: brk > 0.02 ? brk : 0, steer: Math.abs(want) < 0.06 ? 0 : want, analog: true }, dt); if (o.each) o.each(S, M);
   }

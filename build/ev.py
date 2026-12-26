@@ -37,7 +37,7 @@ def flat(ob, cen, rad, axis, ring=2.6, **kw):
     c = co(ob); a, b = [i for i in range(3) if i != axis]; d = np.hypot((c[:, a] - cen[a]) / rad[0], (c[:, b] - cen[b]) / rad[1]); near = abs(c[:, axis] - cen[axis]) < .12; box = [(-9, 9)] * 3; box[axis] = (cen[axis] - .12, cen[axis] + .12); box[a] = (cen[a] - ring * rad[0], cen[a] + ring * rad[0]); box[b] = (cen[b] - ring * rad[1], cen[b] + ring * rad[1])
     f = surf(ob, box, axis, keep=lambda q: np.hypot((q[:, a] - cen[a]) / rad[0], (q[:, b] - cen[b]) / rad[1]) > 1, deg=(3, 3), **kw); s = (d <= 1) & near
     hole(ob, cen, rad, axis, f)
-flat(body, (0, -2.385, .951), (.045, .036), 1); flat(body, (0, 2.271, .724), (.047, .05), 1)
+flat(body, (0, -2.385, .960), (.052, .047), 1); flat(body, (0, 2.271, .724), (.047, .05), 1)
 band = P['Material.021']; c = co(band); f = surf(band, [(-.5, .5), (2.1, 2.5), (.5, .8)], 1, keep=lambda q: abs(q[:, 0]) > .21, deg=(6, 3), out=.002); s = (abs(c[:, 0]) < .215) & (c[:, 1] > 2.2); c[s, 1] = f(c[s]) - .012; setco(band, c); bandf = f
 # own mirrors replace the originals
 cut(body, lambda q: abs(q.x) > .815 and q.z > .915 and .25 < q.y < .95 and abs(q.x) > .815 + (1.02 - q.z) * .35)
@@ -130,6 +130,8 @@ for s in (-1, 1):
         for w, h, off, m in ((.262, .05, .0012, 'gloss'), (.250, .038, .0042, 'paint')):
             add(obj('handle', *grid(lambda u, v: (lambda p: (float(f((0, y0 + p[0], zz0 + p[1] + .01 * p[0]))[0]) + s * off, y0 + p[0], zz0 + p[1] + .01 * p[0]))(rr(u, v, w, h, .018)), 16, 4, flip=s < 0), m))
 
+ys = [h[0].y for h in (bvb.ray_cast(Vector((x, -4, z)), Vector((0, 1, 0))) for x in (-.23, 0, .23) for z in (.70, .765, .83)) if h[0]]; print('DBG plate', [round(q, 3) for q in ys])
+box('plateb', (.47, .02, .148), (0, min(ys) + .008, .762), 'gloss', .003, 1)
 # --- rear reflectors, black underside, interior, lining
 for s in (-1, 1):
     b2 = bvh([P['Material.056'], P['Material.058'], body])

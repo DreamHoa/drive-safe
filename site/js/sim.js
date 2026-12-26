@@ -23,6 +23,7 @@ const seenBy = (S) => (d) => (S.used[d.id] || 0) + (S.tries[d.id] || 0) * 0.4;
 // Between dangers the traffic quietly moves towards the scenes that have come up least: a lorry turns up
 // further on, a car merges in front. All of it is ordinary driving and none of it is a danger by itself.
 function stage(S, dt) {
+  S.cruise = Math.max(S.ego.v, ENVS[S.env].limit * KMH * 0.75, (S.cruise || 0) - dt * 0.1); // the speed the player has been driving at lately
   S.stT = (S.stT || 0) + dt; if (S.stT < 0.4 || S.ev || S.next > S.t + 30) return; S.stT = 0; const n = seenBy(S);
   const L = pool(S).filter((d) => d.stage).sort((a, b) => n(a) - n(b)); for (const d of L.slice(0, 2)) if (n(d) <= n(L[0]) + 1) d.stage(S);
 }
@@ -48,7 +49,7 @@ function resolve(S, how) {
   S.done.push({ id: E.id, name: byId[E.id].name, how, rear: !!E.rear, react: early ? null : first, early, brake: E.brake, steer: E.steer, lift: E.lift, v0: E.v0, gap0: E.gap0, rel0: E.rel0, minGap: E.minGap < 1e8 ? E.minGap : null, minKind: E.minKind, brakeM: E.brakeM ?? null, dist: S.dist - E.dist0, t: S.t });
   for (const a of S.actors) if ([E.a, E.b].includes(a.id) && a.role === 'traffic') { if (a.force !== undefined && a.force < 0) a.release = S.t + 0.8; else { a.force = undefined; a.script = 0; } a.blind = undefined; a.flash = a.horn = false; a.rush = 0; }
   if (E.ids) for (const a of S.actors) if (E.ids.includes(a.id)) a.release = S.t + 1; // the queue starts moving again
-  for (const a of S.actors) if (a.role === 'static' || a.role === 'debris') a.leave ??= S.t + 7; // broken-down cars get going again, debris is cleared
+  for (const a of S.actors) if (a.role === 'static' || a.role === 'debris') a.leave ??= S.t + (a.role === 'debris' ? 4 : 5); // broken-down cars get going again, debris is cleared
   if (how === 'avoid') for (const a of S.actors) if (a.role === 'crosser' && (E.haz.includes(a.id) || a.id === E.p)) a.go = S.t + 0.9; // whoever froze now clears the road
   const R = LEVELS[S.level], r = R.rest; S.ev = null; S.hold = null; S.waitT = null; S.next = S.t + (rnd(S) < R.chain ? range(S, 0.4, 1) : range(S, r[0], r[1]));
 }
