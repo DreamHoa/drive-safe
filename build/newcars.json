@@ -1,0 +1,9 @@
+{
+  "ev": {
+    "textures": { "ao": { "file": "ev_raw_ao.png", "size": 1024, "q": 80 } },
+    "maps": { "paint": { "ao": "ao" } },
+    "hi": { "paint": 29000, "gloss": 5000, "trim": 4000, "glass": 1800, "glassd": 2800, "tyre": 7600, "rim": 5200, "rimdark": 2600, "seat": 900, "disc": 700 },
+    "lo": { "paint": 1400, "gloss": 260, "trim": 260, "glass": 220, "glassd": 260, "tyre": 360, "rim": 160 },
+    "meta": { "plate": [0, 0.755, 2.4], "plateF": [0, 0.40, -2.4], "tail": [0.6, 0.9, 2.2], "head": [0.72, 0.7, -2.1] }
+  }
+}

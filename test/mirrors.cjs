@@ -19,7 +19,7 @@ const scenes = {
 (async () => {
   fs.mkdirSync(out, { recursive: true }); const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: W, height: H } });
   p.on('pageerror', (e) => console.log('PAGE ERROR', e.message)); p.on('console', (m) => /error|warn/i.test(m.type()) && !/GPU stall|swiftshader/i.test(m.text()) && console.log(m.type(), m.text().slice(0, 600)));
-  await p.goto(url); await p.waitForFunction('window.ready', null, { timeout: 120000 });
+  await p.goto(url); await p.waitForFunction('window.ready', null, { timeout: 60000 });
   for (const [n, o] of Object.entries(scenes)) { if (only && !only.includes(n)) continue; const r = await p.evaluate((q) => shot(q), o); await p.screenshot({ path: path.join(out, n + '.png') }); console.log(n.padEnd(11), 'draw calls', r.calls.join(' '), ' average', r.avg, ' triangles', r.tris); }
   await b.close();
 })();

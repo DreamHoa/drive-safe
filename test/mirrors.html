@@ -7,7 +7,7 @@ const L = { sedan: 4.7, suv: 4.75, hatch: 4.2, mpv: 4.5, taxi: 4.55, truck: 9.6,
 let id = 0; // new ids for every scene: World caches a model per id
 // o: { env, look, side, ego: {...}, cars: [[kind, x, metres ahead of the player, extra]], head, lite, mirror, t, blank }
 window.shot = (o) => {
-  const env = o.env || 'hwy', look = o.look || 'day', side = o.side || 'R', s0 = o.s ?? (env === 'city' ? -5000 : 2360);
+  const env = o.env || 'hwy', look = o.look || 'day', side = o.side || 'R', s0 = o.s ?? (env === 'city' ? -4960 : 2130);
   const ego = { s: s0, x: 0, v: 28, psi: 0, st: 0, p: 0, a: 0, ay: 0, skid: 0, ...o.ego };
   const actors = (o.cars || []).map(([kind, x, ds, more], i) => ({ id: ++id, kind, x, y: 0, s: s0 + ds, u: 28, h: 0, sway: 0, l: L[kind] || 1, w: 1.85, color: COL[i % COL.length], brake: false, ind: 0, hazard: false, role: 'traffic', ...more }));
   const S = { env, look, side, ego, actors, t: o.t ?? 20, hit: null }; w.mirrorOn = o.mirror !== false; w.lite = !!o.lite; w.calm = !!o.calm; w.resize(innerWidth, innerHeight); w.setScene(env, look, side); w.headTarget = o.head || 0;
