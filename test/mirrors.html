@@ -1,0 +1,19 @@
+<!DOCTYPE html><meta charset=utf8><title>Mirror and head-turn check</title><style>body{margin:0}canvas{display:block;width:100vw;height:100vh}</style><canvas id=c></canvas><script type=module>
+// Puts named cars at exact places around the player and draws one still frame. Uses a plain
+// hand-written state, so it does not depend on sim.js. Driven by mirrors.cjs.
+import { World } from '../site/js/world.js';
+const w = (window.W = new World(document.getElementById('c'))); await w.load(() => {});
+const L = { sedan: 4.7, suv: 4.75, hatch: 4.2, mpv: 4.5, taxi: 4.55, truck: 9.6, flatbed: 9.6, bus: 11.5 }, COL = [0xe9eaeb, 0x7a1518, 0x1f3a63, 0x1a1c20, 0x8d9297];
+let id = 0; // new ids for every scene: World caches a model per id
+// o: { env, look, side, ego: {...}, cars: [[kind, x, metres ahead of the player, extra]], head, lite, mirror, t, blank }
+window.shot = (o) => {
+  const env = o.env || 'hwy', look = o.look || 'day', side = o.side || 'R', s0 = o.s ?? (env === 'city' ? -5000 : 2360);
+  const ego = { s: s0, x: 0, v: 28, psi: 0, st: 0, p: 0, a: 0, ay: 0, skid: 0, ...o.ego };
+  const actors = (o.cars || []).map(([kind, x, ds, more], i) => ({ id: ++id, kind, x, y: 0, s: s0 + ds, u: 28, h: 0, sway: 0, l: L[kind] || 1, w: 1.85, color: COL[i % COL.length], brake: false, ind: 0, hazard: false, role: 'traffic', ...more }));
+  const S = { env, look, side, ego, actors, t: o.t ?? 20, hit: null }; w.mirrorOn = o.mirror !== false; w.lite = !!o.lite; w.calm = !!o.calm; w.resize(innerWidth, innerHeight); w.setScene(env, look, side); w.headTarget = o.head || 0;
+  const n = 40, calls = []; for (let k = 0; k < n; k++) w.sync(S, 1 / 60, S.t + k / 60); // let springs and the head settle
+  for (let k = 0; k < (o.frames || 3); k++) { w.render(); calls.push(w.r.info.render.calls); } window.S = S;
+  return { calls, avg: Math.round(calls.reduce((a, b) => a + b) / calls.length), tris: w.r.info.render.triangles };
+};
+window.ready = 1;
+</script>

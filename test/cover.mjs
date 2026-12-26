@@ -1,11 +1,14 @@
-// Endless drive: does a long trip meet every kind of hazard, in both levels?
-import { EVENTS, createDrive, step, leader, G } from '../site/js/sim.js';
-const LOOK = ['day', 'rain', 'night', 'fog', 'dusk'];
-for (const level of ['max', 'hell']) for (const env of ['hwy', 'city', 'rural']) {
-  const used = {}, pool = EVENTS.filter((d) => d.env.includes(env)); let t = 0, crash = 0, n = 0, all = null, k = 0; while (t < 1500) { const S = createDrive({ env, level, look: LOOK[k % 5], seed: 17 * ++k + 3, used }); let lk = 0;
-    while (S.state !== 'done' && S.t < 300 && t + S.t < 1500) { const f = leader(S), e = S.ego, V = { hwy: 36, city: 15, rural: 20 }[env], E = S.ev; let i = { thr: e.v < V ? 1 : 0, brk: 0, steer: 0 }; if (S.t > lk + 80) { lk = S.t; S.look = LOOK[(k + (S.t / 80 | 0)) % 5]; }
-      if (f) { const s = f.gap - Math.max(0, f.rel) ** 2 / (2 * S.mu * G * 0.55); if (s < e.v * 0.75 + 1.5) i = { thr: 0, brk: s < e.v * 0.45 ? 0.6 : 0.1, steer: 0 }; } const lane = env === 'hwy' ? [0, 3.75, 0, -3.75][(S.t / 25 | 0) % 4] : 0; if (Math.abs(e.x - lane) > 0.35) i.steer = Math.sign(lane - e.x) * 0.45; if (E && E.onset !== null && S.t - E.onset > 0.45) i = { thr: 0, brk: 1, steer: 0 };
-      if (e.v < 1 && f && f.gap < 14 && f.a.role !== 'traffic') { S.stuck = (S.stuck || 0) + 1 / 60; if (S.stuck > 4) { S.actors = S.actors.filter((a) => a !== f.a); S.stuck = 0; } } step(S, i, 1 / 60); if (!all && pool.every((d) => used[d.id])) all = t + S.t; }
-    t += S.t; n += S.done.length; if (S.hit) crash++; }
-  console.log(level, env, `all ${pool.length} kinds after`, all ? (all / 60).toFixed(1) + ' min' : 'NO: missing ' + pool.filter((d) => !used[d.id]).map((d) => d.id), `| one every ${(t / n).toFixed(0)} s, ${crash} crashes in 25 min |`, JSON.stringify(used));
+// How a long trip goes for different kinds of driver: node test/cover.mjs [hwy|city|rural] [minutes]
+import { EVENTS } from '../site/js/sim.js';
+import { drive } from './driver.mjs';
+const env = process.argv[2] || 'hwy', min = +(process.argv[3] || 25), LIM = { hwy: 120, city: 55, rural: 70 }[env], LOOK = ['day', 'rain', 'night', 'dusk', env === 'city' ? 'day' : 'fog'];
+const slow = { rain: 0.82, fog: 0.6, night: 0.92 };
+for (const [name, o] of [['眼观六路', { head: 2.2, r: 0.9, looks: true, wander: 5, k: 0.97 }], ['普通', { head: 1.4, r: 1.3, looks: true, wander: 5, k: 1.02 }], ['不看镜子', { head: 1.2, r: 1.3, looks: false, wander: 5, k: 1.05 }], ['走神', { head: 0.9, r: 2.4, looks: false, wander: 7, k: 1.1 }]]) {
+  let t = 0, n = 0, dist = 0, k = 0, all = null; const used = {}, by = {}, cr = {}, plain = {}, pool = EVENTS.filter((d) => d.env.includes(env));
+  while (t < min * 60) {
+    const look = LOOK[k % 5], { S } = drive({ env, look, seed: 17 * ++k + 3, used, time: Math.min(240, min * 60 - t + 5), ...o, speed: LIM * o.k * (o.looks ? slow[look] || 1 : 1), each: (S) => { if (!all && pool.every((d) => used[d.id])) all = t + S.t; } });
+    t += S.t; dist += S.dist; for (const d of S.done) if (d.id) { n++; by[d.id] = (by[d.id] || 0) + 1; if (d.how === 'crash') cr[d.id] = (cr[d.id] || 0) + 1; } else plain[d.name] = (plain[d.name] || 0) + 1;
+  }
+  const c = Object.values(cr).reduce((a, b) => a + b, 0);
+  console.log(`${env} ${name}: ${(dist / t * 3.6).toFixed(0)} km/h, 每 ${(t / n).toFixed(0)} 秒一次, 撞 ${c}/${n} (${(c / n * 100).toFixed(0)}%), ${all ? (all / 60).toFixed(1) + ' 分钟遇全' : '缺 ' + pool.filter((d) => !used[d.id]).map((d) => d.id)}\n   ${pool.map((d) => `${d.id} ${cr[d.id] || 0}/${by[d.id] || 0}`).join('  ')}\n   其他 ${JSON.stringify(plain)}`);
 }
