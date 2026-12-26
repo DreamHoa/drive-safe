@@ -23,7 +23,7 @@ const near = { day: 1, overcast: 1, dusk: 0.9, rain: 0.8, night: 0.6, fog: 0.52 
 // somebody has hit it already: they stand on the hard shoulder with the hazard lights on, their triangle by the line further back.
 const victim = (S, E, x, s) => { if (S.env !== 'hwy' || !(S.look === 'night' || S.look === 'fog')) return; put(S, pick(S, CARS), 7.5, s + range(S, 14, 30), { solid: true, hazard: true, brake: false }); put(S, 'triangle', x + 1.62, s - 95); if (S.look === 'night') E.lit = 165; };
 // Not over before the player is past it or down to walking pace.
-const until = (S, E, a) => { if (E.lit && E.onset !== null && gapTo(S, a) > -2 && S.ego.v > 6) E.calm = 0; };
+const until = (S, E, a) => { if (E.onset !== null && gapTo(S, a) > -2 && S.ego.v > 6) E.calm = 0; };
 // Gap a driver needs when a slower vehicle moves in ahead: time to react to the closing speed, slowing to its speed, a bit over.
 const berth = (S, a, t = 2.3) => { const cl = Math.max(0, S.ego.v - a.u); return 3 + cl * t + (cl * cl) / (2 * S.mu * G * 0.75); };
 const free = { script: 0, force: undefined, ind: 0, wob: 0 }; // hands a vehicle back to ordinary traffic
@@ -80,6 +80,10 @@ const FX = {
   on(S, a) { const b = byID(S, a.on); if (!b) { a.hidden = true; return; } a.s = b.s + a.ds; a.x = b.x + a.dx; a.u = b.u; }, // rides along with another vehicle
   kerb(S, a) { // stopped at the kerb with half the car in the lane; moves off again when there is room
     if (S.t < a.goT) return; a.ind = -1; if (S.t < a.goT + 1.4 || !laneFree(S, a, 0, 5, 14)) return; a.fx = undefined; a.force = 1.3; shift(a, 0, 3); later(S, a, [3.4, free]);
+  },
+  lorry(S, a, dt, e) { // parked half in the lane: it gets going again once told to (a.leave), but never while the player is beside it
+    if (!a.leave || S.t < a.leave) return; const d = a.s - e.s; if (d < 16 && d > -45 && (dirOf(a) < 0 || d < 7.5 || Math.abs(e.x) > 0.9)) { a.leave = S.t + 0.5; return; } if (dirOf(a) > 0) { a.fx = undefined; return; }
+    Object.assign(a, { leave: 0, fx: undefined, role: 'traffic', v0: 17, T: 1.5, think: 2, hazard: false, big: true }); shift(a, -3.5, 3.5);
   },
   aside(S, a, dt, e) { // someone slow notices the car behind and lets it by
     const g = gapTo(S, a); if (g > 0 && g < 32 && Math.abs(e.x - a.x) < 3 && e.v < a.u + 4.5) a.held = (a.held || 0) + dt; if (a.held > 1.6 && !a.lat) { a.fx = undefined; a.role = 'shoulder'; a.a = 0; shift(a, a.ax, a.kind === 'tractor' ? 4.5 : 2); }
@@ -347,14 +351,14 @@ export const MORE = [
     id: 'pothole_rural', clear: 1, env: ['rural'], name: '乡村路上的坑洼和塌陷',
     tip: '路面颜色突然变深、变花，或者别人都在绕着走，就先减速。看清对面没车再借道绕过去，对面有车就慢慢从坑边压过去。',
     arm(S, E) { const s = S.ego.s + 215, k = pick(S, [1, -1]); if (holes(S, E, s, [[0.5 * k, 0, 1.25, 1.9], [-0.55 * k, 5.5, 0.95, 1.3], [0.75 * k, 10.5, 1.15, 1.6], [-0.9 * k, 14, 0.6, 0.8]], 12.5, 60) === false) return false; put(S, 'patch', 0.1, s + 7, { l: 22 }); if (rnd(S) < 0.5) put(S, 'sign', 4.7, s - 55, { sign: 'bump' }); },
-    tick(S, E) { const a = byID(S, E.a); if (!a) return cancel(S); if (E.onset === null && gapTo(S, a) < Math.min(room(S, E, 1.05), 72 * near[S.look])) { if (mine(S, a, 2.3)) live(S, E, a, ...S.actors.filter((b) => b.kind === 'pothole' && b.s > a.s && b.s < a.s + 16 && b.w > 0.7)); else cancel(S); } },
+    tick(S, E) { const a = byID(S, E.a); if (!a) return cancel(S); until(S, E, a); if (E.onset === null && gapTo(S, a) < Math.min(room(S, E, 1.05), 72 * near[S.look])) { if (mine(S, a, 2.3)) live(S, E, a, ...S.actors.filter((b) => b.kind === 'pothole' && b.s > a.s && b.s < a.s + 16 && b.w > 0.7)); else cancel(S); } },
   },
   {
     id: 'narrow', clear: 1, env: ['rural'], name: '路变窄，对面正好来车',
     tip: '前面被大车占住半边、对面又有车来，就在宽的地方停下让它先过。别抢着同时挤过去，也不要停得太近，留出绕行的角度。',
     arm(S, E) {
       const e = S.ego, f = leader(S); if (e.v < 9 || (f && f.gap < 120)) return false; drop(S, 0, 115); S.hold = { all: 1 }; E.far = rnd(S) < 0.35; const s = e.s + 235, tp = 235 / e.v; S.actors = S.actors.filter((a) => !(a.role === 'traffic' && dirOf(a) < 0 && a.s > e.s + 235));
-      const kind = pick(S, ['truck', 'flatbed']); E.b = add(S, { kind, x: E.far ? -4.35 : 0.95, lane: 99, s, h: E.far ? Math.PI : 0, hazard: true, role: 'static' }).id; put(S, 'sign', E.far ? 4.7 : 2.6, s - (E.far ? 60 : 34), { sign: 'narrow' }); if (!E.far) put(S, 'triangle', 0.7, s - 45);
+      const kind = pick(S, ['truck', 'flatbed']); E.b = add(S, { kind, x: E.far ? -4.35 : 0.95, lane: 99, s, h: E.far ? Math.PI : 0, hazard: true, role: 'static', fx: 'lorry' }).id; put(S, 'sign', E.far ? 4.7 : 2.6, s - (E.far ? 60 : 34), { sign: 'narrow' }); if (!E.far) put(S, 'triangle', 0.7, s - 45);
       const u = range(S, 14, 18); E.a = add(S, { kind: pick(S, CARS), x: -3.5, lane: -3.5, s: s + (E.far ? 30 : 5) + u * tp * (E.far ? 0.62 : 1), u, v0: u, h: Math.PI, role: 'traffic', T: 1.3, script: 1, think: 9 }).id;
       if (E.far) byID(S, E.a).blind = E.b;
     },

@@ -20,7 +20,7 @@ const answer = (r) => (S, M) => {
 const honest = (S) => {
   const E = S.ev, on = E && E.onset !== null, hid = on ? [] : S.actors.filter((a) => a.solid && a.s > S.ego.s && (['debris', 'static', 'crosser', 'works'].includes(a.role) || a.kind === 'tractor') && gapTo(S, a) > 40);
   if (!S.eyes) { let v = S.inp; S.eyes = 1; Object.defineProperty(S, 'inp', { configurable: true, get: () => v, set: (q) => { v = q; if (S.all) { S.actors = S.all; S.all = null; } for (const a of S.slow || []) a.u = 0; S.slow = null; } }); } // step() sees everything again
-  if (on) { S.slow = S.actors.filter((a) => a.kind === 'pothole' && E.haz.includes(a.id)); for (const a of S.slow) a.u = a.max * 0.8; } // nobody stops dead for a hole: slow down to a speed at which it can be driven over
+  if (on) { S.slow = S.actors.filter((a) => a.kind === 'pothole' && E.haz.includes(a.id)); for (const a of S.slow) a.u = S.ego.v - Math.sqrt(Math.max(0, S.ego.v ** 2 - (a.max * 0.8) ** 2)); } // nobody stops dead for a hole: brake down to a speed at which it can be driven over (the driver reckons with closing speeds, hence the root)
   if (hid.length) { S.all = S.actors; S.actors = S.all.filter((a) => !hid.includes(a)); }
 };
 // Whatever is fixed to the road is hardest at the speed limit and where it shows late. A careful driver keeps to
@@ -41,7 +41,7 @@ if (what === 'wx') {
   for (const [r, looks, look, k] of [[1.2, true, d.looks ? 'night' : 'day', d.looks ? 0.88 : 1], [1.2, true, 'rain', 0.8], [2.6, false, d.looks ? 'night' : 'day', 1.12]]) {
     if (d.looks && look === 'rain') { row.push({ n: 0, c: 0, t: 0, o: 0, first: [], tries: 0 }); continue; }
     const q = { n: 0, c: 0, t: 0, o: 0, first: [], tries: 0, v: 0, m: 0, why: {} }; for (let i = 1; i <= N; i++) {
-      let f0 = null, last = null; const { S } = drive({ env, only: d.id, look, seed: i * 31 + 5, speed: SP[env] * k, head: looks ? 2 : 1, r, looks, wander: d.id === 'merge_both' ? 6 : 14, time: 60, each: (S, M) => { if (S.ev && S.ev !== last) { last = S.ev; q.tries++; } if (f0 === null && S.ev && S.ev.onset !== null) f0 = S.t; answer(looks ? r : 1e9)(S, M); } });
+      let f0 = null, last = null; const { S } = drive({ env, only: d.id, look, seed: i * 31 + 5, speed: SP[env] * k, head: looks ? 2 : 1, r, looks, wander: d.id === 'merge_both' ? 6 : 14, time: 60, each: (S, M) => { if (S.ev && S.ev !== last) { last = S.ev; q.tries++; } if (f0 === null && S.ev && S.ev.onset !== null) f0 = S.t; answer(looks ? r : 1e9)(S, M); honest(S); } });
       q.first.push(f0 ?? 99); q.t += S.t; q.m += S.dist; for (const e of S.done) if (e.id) { q.n++; if (e.how === 'crash') { q.c++; const w = `${S.hit.kind}${S.hit.rear ? ' 后' : S.hit.side ? ' 侧' : ''}`; q.why[w] = (q.why[w] || 0) + 1; } } else { q.o++; q.why['其他 ' + e.name] = (q.why['其他 ' + e.name] || 0) + 1; }
     } row.push(q);
   }
