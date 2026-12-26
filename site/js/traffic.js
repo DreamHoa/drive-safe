@@ -19,7 +19,7 @@ export const LOOKS = {
 // How often something happens. The danger itself is the same in both: speeds, distances and
 // other drivers' reactions are as in real life, only far more frequent.
 export const LEVELS = {
-  max: { name: '频繁', rest: [5, 12], wait: 5, busy: 1, chain: 0.1 },
+  max: { name: '频繁', rest: [3, 9], wait: 4, busy: 1, chain: 0.1 },
   hell: { name: '密集', rest: [1.5, 5], wait: 2.5, busy: 0.6, chain: 0.4 },
 };
 
@@ -102,7 +102,7 @@ export const freeSide = (S, a, front = 6, back = 3) => { const l = ENVS[S.env].l
 const LANES = { // desired speed range km/h, mean spacing m, truck share
   hwy: [{ x: -3.75, v: [116, 134], gap: 88, trucks: 0 }, { x: 0, v: [98, 116], gap: 74, trucks: 0.1 }, { x: 3.75, v: [78, 96], gap: 72, trucks: 0.55 }],
   city: [{ x: -3.3, v: [46, 62], gap: 62, trucks: 0 }, { x: 0, v: [36, 54], gap: 70, trucks: 0 }, { x: -6.6, v: [40, 55], gap: 75, opp: 1, trucks: 0 }, { x: -9.9, v: [36, 50], gap: 70, opp: 1, trucks: 0 }],
-  rural: [{ x: 0, v: [48, 68], gap: 125, trucks: 0.2 }, { x: -3.5, v: [55, 76], gap: 150, opp: 1, trucks: 0.2 }],
+  rural: [{ x: 0, v: [48, 68], gap: 125, trucks: 0.34 }, { x: -3.5, v: [55, 76], gap: 150, opp: 1, trucks: 0.2 }],
 };
 export const FAR = { hwy: 520, city: 300, rural: 430 }, BACK = { hwy: 340, city: 170, rural: 230 };
 // Drivers who catch up from behind: how often, how much faster than the player (m/s), and their top speed (km/h).
@@ -110,7 +110,7 @@ const PASS = { hwy: { every: [4, 10], dv: [2, 13], cap: 190 }, city: { every: [6
 
 function spawnIn(S, L, s, o = {}) {
   const dense = S.look === 'fog' || S.look === 'rain' ? 0.82 : 1, tr = rnd(S) < L.trucks;
-  let kind = tr ? (rnd(S) < 0.4 ? 'flatbed' : 'truck') : pick(S, CARS); if (S.env === 'city') { const r = rnd(S); if (r < 0.2) kind = 'taxi'; else if (r > 0.93 && L.x !== -3.3) kind = 'bus'; }
+  let kind = tr ? (rnd(S) < (S.env === 'rural' ? 0.7 : 0.45) ? 'flatbed' : 'truck') : pick(S, CARS); if (S.env === 'city') { const r = rnd(S); if (r < 0.2) kind = 'taxi'; else if (r > 0.93 && L.x !== -3.3) kind = 'bus'; }
   const big = tr || kind === 'bus', v0 = (big ? range(S, Math.min(L.v[0], 74), Math.min(L.v[1], 88)) : range(S, L.v[0], L.v[1])) * KMH * dense * (S.look === 'fog' ? 0.8 : 1);
   const near = ahead(S, null, s, L.x, L.opp ? -1 : 1);
   return add(S, { kind, x: L.x, lane: L.x, s, u: near ? Math.min(v0, Math.max(near.v, v0 * 0.6)) : v0, v0, h: L.opp ? Math.PI : 0, T: range(S, 0.85, 1.7) + (S.mu < 0.7 ? 0.3 : 0), big, close: !big && rnd(S) < 0.22, rt: big ? range(S, 0.8, 1.3) : range(S, 0.6, 1.1), role: 'traffic', think: range(S, 0, 2), ...o });
@@ -163,7 +163,7 @@ function drive(S, a, dt) { // intelligent-driver model: real closing speeds, rea
   if (a.lat) { const q = ahead(S, a, a.s, a.lat.x1, d); if (q && q.g - a.l / 2 < g) { g = q.g - a.l / 2; v = q.v; } }
   const mine = f && !f.a, T = a.close && mine ? 0.42 : a.T; let v0 = a.v0; // some people sit on your bumper
   if (a.pace > 0) { const back = S.ego.s - a.s, side = Math.abs(a.x - S.ego.x); if (side > 2.4 && side < 4.6 && back > 1 && back < 8) { a.pace -= dt; v0 = Math.max(4, S.ego.v); if (a.u > v0) { a.a = clamp((v0 - a.u) * 1.5, -3, 0); a.brake = false; return; } } }
-  const want = 2.2 + a.u * T + Math.max(0, (a.u * (a.u - v)) / (2 * Math.sqrt((a.big ? 0.8 : 1.6) * 3))), A = a.big ? 0.8 : 1.6;
+  const want = 2.2 + a.u * T + Math.max(0, (a.u * (a.u - v)) / (2 * Math.sqrt((a.big ? 0.8 : 1.6) * 3))), A = (a.big ? 0.8 : 1.6) * (a.u < v0 * 0.6 ? 1.6 : 1); // people pull away briskly after a hold-up
   let acc = A * (1 - (a.u / v0) ** 4 - (g < 250 ? (want / Math.max(g, 0.4)) ** 2 : 0));
   if (v < a.u && g < 140) { const need = (a.u - v) ** 2 / (2 * Math.max(g - 1.5, 0.3)); if (need > 2.6) acc = Math.min(acc, -need * 1.15); }
   a.a = clamp(acc, -S.mu * G * 0.94, A); a.brake = a.a < -0.9 || a.u < 0.3;
