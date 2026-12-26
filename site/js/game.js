@@ -107,20 +107,21 @@ const ROADS = Object.keys(ENVS), other = (list, x) => pick(list.filter((q) => q 
 const looksFor = (env) => ['day', 'overcast', 'rain', 'dusk', 'night', ...(env === 'city' ? [] : ['fog'])];
 function chooseLook() { const d = only && byId[only]; if (d?.looks) return d.looks.includes(opt.look) ? opt.look : pick(d.looks); return opt.look !== 'any' ? opt.look : pick(['day', 'day', 'overcast', 'rain', 'dusk', 'night']); }
 function startTrip(id = null) {
-  only = id; trip = { done: [], dist: 0, time: 0, top: 0, crashes: 0, used: {}, clean: 0, best: 0 }; const want = opt.env === 'any' ? pick(ROADS) : opt.env, env = id ? (byId[id].env.includes(want) ? want : byId[id].env[0]) : want; go(env, chooseLook());
+  only = id; trip = { done: [], dist: 0, time: 0, top: 0, crashes: 0, used: {}, clean: 0, best: 0 }; const want = opt.env === 'any' ? pick(ROADS) : opt.env, env = id ? (byId[id].env.includes(want) ? want : byId[id].env[0]) : want; go(env, chooseLook(), 'start');
   if ((store.guided || 0) < 3) { store.guided = (store.guided || 0) + 1; save(); guide = coarse ? ['左手滑动打方向，右手踩油门和刹车', '刹车：轻点轻刹，手指滑得越远刹得越重，连点两下急刹', '变道前先看后视镜，再按住“看左”“看右”转头看一眼'] : ['↑ 油门　↓ 刹车：轻按轻刹，按住加重　空格急刹', '← → 打方向：轻点小幅，按住加大', '变道前先看后视镜，再按住 Q 或 E 转头看一眼旁边']; if (guide.length) hint(guide.shift(), 4.6); }
   else if (only && byId[only].follow) hint('这种情况要跟着前车才会出现', 5);
 }
 let guide = [];
-function go(env, look, keep = false) { // keep: driving on into another kind of road
-  S = createDrive({ env, look, level: opt.level, only, seed: (Math.random() * 2 ** 31) | 0, used: trip.used, side: sd() < 0 ? 'L' : 'R' }); S.next = Math.max(S.next, GRACE); snap = lastEv = null; trace.length = 0; demo = false; seenDone = 0; if (!keep) { letGo(); guide = []; } roadT = 150 + Math.random() * 60; lookT = 60 + Math.random() * 45; nextLook = null;
+function go(env, look, how = 'again') { // how: 'start' of a trip, 'on' into another kind of road, 'again' after a crash
+  S = createDrive({ env, look, level: opt.level, only, seed: (Math.random() * 2 ** 31) | 0, used: trip.used, side: sd() < 0 ? 'L' : 'R' }); S.next = Math.max(S.next, GRACE); snap = lastEv = null; trace.length = 0; demo = false; seenDone = 0; if (how !== 'on') { letGo(); guide = []; } leaving = 0; nextLook = null;
+  if (how === 'again') { roadT = Math.max(roadT, 25); lookT = lookT > 1e6 ? 40 : Math.max(lookT, 30); } else { roadT = 150 + Math.random() * 60; lookT = 60 + Math.random() * 45; } // a crash does not hold up the change of road and weather
   world.setScene(env, look, S.side); world.mirrorOn = opt.mirror; document.body.dataset.side = S.side; mode = 'run'; show(null); fade(0); toastT = 0; hintT = 0; $('hint').textContent = ''; $('toast').hidden = true; $('b-cruise').setAttribute('aria-pressed', 'false');
   $('limit').textContent = ENVS[env].limit; place(); $('c').focus({ preventScroll: true }); snd.start(); last = performance.now();
 }
 let roadT = 1e9, lookT = 1e9, leaving = 0, nextRoad = 'hwy', nextLook = null;
 function place() { const pool = EVENTS.filter((d) => d.env.includes(S.env)); $('place').textContent = `${ENVS[S.env].name} · ${LOOKS[S.look].name}`; $('seen').textContent = only ? '单项练习' : `已遇到 ${pool.filter((d) => trip.used[d.id]).length}/${pool.length} 种`; }
 function journey(dt) { // runs only while driving
-  if (leaving > 0) { leaving -= dt; if (leaving <= 0) { tally(); const v = S.ego.v, set = S.set, e = nextRoad, top = e === 'hwy' ? 34 : e === 'city' ? 14 : 19; go(e, opt.look === 'any' ? pick(looksFor(e)) : opt.look, true); S.ego.v = Math.min(v, top); if (set !== null) S.set = Math.min(set, top); hint(`进入${ENVS[e].name}`, 3); } return; }
+  if (leaving > 0) { leaving -= dt; if (leaving <= 0) { tally(); const v = S.ego.v, set = S.set, e = nextRoad, top = e === 'hwy' ? 34 : e === 'city' ? 14 : 19; go(e, opt.look === 'any' ? pick(looksFor(e)) : opt.look, 'on'); S.ego.v = Math.min(v, top); if (set !== null) S.set = Math.min(set, top); hint(`进入${ENVS[e].name}`, 3); } return; }
   const quiet = !S.ev && !S.hit; lookT -= dt; roadT -= dt;
   if (opt.look === 'any' && !only && lookT <= 0 && !world.to && !nextLook && quiet && roadT > 25) { nextLook = other(looksFor(S.env), S.look); world.drift(nextLook, 16); lookT = 1e9; }
   if (nextLook && quiet && (!world.to || world.k >= 0.5)) { S.look = nextLook; nextLook = null; lookT = 70 + Math.random() * 60; place(); } // the road follows once the sky has visibly changed
@@ -192,6 +193,7 @@ function explain(r) {
 }
 function frontEvent(r, d, out, say, n) { // a danger ahead: was there a way out, and what was missing?
   const limit = ENVS[S.env].limit, head = r.gap0 !== null ? r.gap0 / Math.max(r.v0, 1) : 9, m = out.rows.last, turnable = ['wrong_way', 'overtaker', 'truck_drift', 'cut_in', 'pothole_hwy', 'pothole_rural', 'curve_line', 'narrow', 'ramp_merge', 'closure', 'missed_exit', 'blowout'].includes(r.id), top = most(since(S.hit.t - 3), (q) => q.p);
+  if (S.env === 'rural' && n && n.x < -1.3) say(`你越过了中线，开到了${sideName(-1)}边。`);
   if (r.early) say('危险出现前你已经在刹车，这点做得对。');
   if (m === undefined) { if (r.rear) { const l = since(lastEv.onset); say('它从后面上来，先在后视镜里出现。'); if (l.length && Math.abs(l.at(-1).x - l[0].x) > 0.6) say('它经过时，你往它那边偏了。'); } return; }
   if (m === null) {
@@ -275,4 +277,4 @@ async function boot() {
   } catch (e) { console.error(e); $('l-msg').textContent = '这个浏览器没能启动 3D 画面。请换用新版 Chrome 或 Edge，并确认已开启硬件加速。'; $('l-track').hidden = true; }
 }
 boot();
-export const debug = { get S() { return S; }, get mode() { return mode; }, get trip() { return trip; }, get world() { return world; }, get input() { return inp; }, get opt() { return opt; }, snd, trace, setOpt, input, advance, startTrip, go, frame };
+export const debug = { get S() { return S; }, get mode() { return mode; }, get trip() { return trip; }, get world() { return world; }, get input() { return inp; }, get opt() { return opt; }, snd, trace, setOpt, input, advance, startTrip, go, journey, hud, crashed };

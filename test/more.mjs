@@ -24,6 +24,6 @@ for (const d of MORE) for (const env of d.env) {
     } row.push(q);
   }
   const [a, w, l] = row, n = a.n + w.n, med = [...a.first, ...w.first].sort((x, y) => x - y), fail = (a.c + w.c) / Math.max(n, 1) > 0.1 || n < N || med[Math.floor(med.length * 0.75)] > 35 || a.o + w.o > 0.1 * n + 1; if (fail) bad++;
-  console.log(`${fail ? '✗' : '✓'} ${env.padEnd(5)} ${d.id.padEnd(13)} 专心 晴 ${a.c}/${a.n} 雨 ${w.c}/${w.n}  走神 ${l.c}/${l.n}  首次 ${med[med.length >> 1].toFixed(0)}s(最慢 ${med.at(-1).toFixed(0)})  布置 ${a.tries + w.tries}  其他 ${a.o + w.o}/${l.o}  均速 ${((a.m + w.m) / (a.t + w.t) * 3.6).toFixed(0)}  ${JSON.stringify([a.why, w.why, l.why])}`);
+  console.log(`${fail ? '✗' : '✓'} ${env.padEnd(5)} ${d.id.padEnd(13)} 专心 晴 ${a.c}/${a.n} 雨 ${w.c}/${w.n}  走神 ${l.c}/${l.n}  首次 ${med[med.length >> 1].toFixed(0)}s(最慢 ${med.at(-1).toFixed(0)})  布置 ${a.tries + w.tries}  其他 ${a.o + w.o}/${l.o}  均速 ${((a.m + (w.m || 0)) / (a.t + w.t) * 3.6).toFixed(0)}  ${JSON.stringify([a.why, w.why, l.why])}`);
 }
 console.log(bad ? `${bad} 项不合格` : '全部合格');

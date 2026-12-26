@@ -61,7 +61,7 @@ const nearest = (S, ok) => { let b = null; for (const a of S.actors) if (a.s > S
 // Someone to follow: a car alongside merges in front, or one further on dawdles until the player has caught up.
 function wantLeader(S) {
   const e = S.ego, f = leader(S), x = laneOf(S, e.x); if (e.v < 8 || Math.abs(e.x - x) > 1) return f;
-  if (f && f.a.role === 'traffic' && f.head < 2.8) { if (free(f.a) && f.a.v0 < S.cruise) ease(S, f.a, S.cruise + 0.3); return f; }
+  if (f && f.a.role === 'traffic' && f.head < 2.8) { if (free(f.a) && !f.a.big && f.a.v0 < S.cruise) ease(S, f.a, S.cruise + 0.3); return f; }
   const c = nearest(S, (a) => free(a) && !a.big && Math.abs(a.x - x) > 2.6 && Math.abs(a.x - x) < 4.4 && gapTo(S, a) > 6 + e.v * 0.5);
   if (c && gapTo(S, c) < e.v * 2.6) { ease(S, c, S.cruise + 0.3, 25); if (c.u > e.v - 2.5 && laneFree(S, c, x, 10, 6 + e.v * 0.4)) merge(S, c, x); }
   else for (const a of [c, f && f.a]) if (a && free(a) && gapTo(S, a) < 230) ease(S, a, Math.max(S.cruise - 6, own(a) * 0.65), 3);

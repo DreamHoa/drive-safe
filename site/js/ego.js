@@ -97,7 +97,8 @@ export function stepEgo(S, inp, env, dt) {
 
   // --- brushing the barrier or kerb at a shallow angle scrapes; hitting it hard is a crash
   const r = e.x + EGO.w / 2 - env.maxX, l = env.minX - (e.x - EGO.w / 2); S.scrape = Math.max(0, S.scrape - dt * 3);
-  if ((r > 0 || l > 0) && !S.hit) {
+  if ((r > 0 || l > 0) && S.hit) { e.x = r > 0 ? env.maxX - EGO.w / 2 : env.minX + EGO.w / 2; e.vy = e.r = 0; e.psi *= 1 - Math.min(1, dt * 6); } // after a crash the barrier still holds
+  else if (r > 0 || l > 0) {
     const vl = Math.abs(e.v * Math.sin(e.psi) + e.vy);
     if (vl > 3.2) S.hit = { t: S.t, kind: 'edge', v: e.v, speed: vl };
     else { e.x = r > 0 ? env.maxX - EGO.w / 2 : env.minX + EGO.w / 2; e.psi *= -0.15; e.vy = e.r = 0; e.v = Math.max(0, e.v - (1.5 + e.v * 1.2) * dt); S.scrape = 1; }

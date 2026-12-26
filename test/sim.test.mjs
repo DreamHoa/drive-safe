@@ -1,34 +1,106 @@
-import { EVENTS, ENVS, LOOKS, LEVELS, createDrive, step, leader, overlap, KMH, thrust, drag, G } from '../site/js/sim.js';
-const LV = process.argv[3] || 'max'; let bad = 0; const check = (ok, m) => { if (!ok) { bad++; console.log('FAIL', m); } };
-const blank = (look = 'day', v = 0) => { const S = createDrive({ env: 'hwy', look, seed: 3 }); S.actors = []; S.frozen = 1; S.next = 1e9; S.ego.v = v; return S; };
-{ // straight-line performance
-  const S = blank(); let t100, t180; while (S.t < 90) { step(S, { thr: 1, brk: 0, steer: 0 }, 1 / 120); if (!t100 && S.ego.v >= 100 * KMH) t100 = S.t; if (!t180 && S.ego.v >= 179.9 * KMH) { t180 = S.t; break; } }
-  console.log('0-100', t100?.toFixed(1), 's  0-180', t180?.toFixed(1), 's'); check(t100 > 6 && t100 < 11 && t180, 'acceleration');
-  for (let i = 0; i < 1200; i++) step(S, { thr: 1, brk: 0, steer: 0 }, 1 / 120); check(Math.abs(S.ego.v * 3.6 - 180) < 0.1, 'top speed');
-  for (const [look, v] of [['day', 100], ['day', 120], ['day', 180], ['rain', 120]]) { const B = blank(look, v * KMH), d0 = B.dist; while (B.ego.v > 0) step(B, { thr: 0, brk: 1, steer: 0 }, 1 / 120); console.log(look, v + '->0', (B.dist - d0).toFixed(1), 'm'); }
-  for (const v of [50, 120, 180]) { const B = blank('day', v * KMH); let t = 0, first = 0; while (Math.abs(B.ego.x) < 3 && t < 9) { step(B, { thr: 0, brk: 0, steer: -1 * (B.ego.x > -1.5 ? 1 : 0) }, 1 / 120); t += 1 / 120; if (!first && B.ego.x < -0.1) first = t; } console.log('lane change at', v, t.toFixed(2), 's; first 10 cm after', first.toFixed(2)); }
-}
-// long free drives with a scripted driver: follows at `head` seconds, brakes r seconds after a hazard shows
-function run(env, look, level, seed, o) {
-  const S = createDrive({ env, look, level, seed, only: o.only }); let clash = 0, pop = 0, seen = new Set(S.actors.map((a) => a.id)), lane = 0, steps = 0;
-  while (S.t < o.time && S.state !== 'done') {
-    const f = leader(S), e = S.ego; let inp = { thr: e.v < o.v * KMH ? 1 : 0, brk: 0, steer: 0 };
-    if (f) { const safe = f.gap - (Math.max(0, f.rel) ** 2) / (2 * S.mu * G * 0.55); if (safe < e.v * o.head + 1.5) inp = { thr: 0, brk: safe < e.v * o.head * 0.6 + 1 ? (f.gap < 6 || safe < 1 ? 0.7 : 0.25) : 0, steer: 0 }; }
-    const E = S.ev; if (E && E.onset !== null) { const on = S.t - E.onset >= o.r; inp = on ? { thr: 0, brk: 1, steer: 0 } : { thr: 0, brk: 0, steer: 0 }; if (on && o.steer && ['wrong_way', 'overtaker'].includes(E.id)) inp.steer = E.id === 'overtaker' ? (e.x < 1.5 ? 1 : 0) : e.x < 3.3 ? 1 : 0; S.set = on ? null : S.set ?? e.v; } else S.set = null;
-    if (e.v < 1 && f && (f.gap < 14) && f.a.role !== 'traffic') { S.stuck = (S.stuck || 0) + 1 / 60; if (S.stuck > 4) { S.actors = S.actors.filter((a) => a !== f.a); S.stuck = 0; } }
-    if (!E && Math.abs(e.x - lane) > 0.4) inp.steer = Math.sign(lane - e.x) * 0.5;
-    step(S, inp, 1 / 60); steps++;
-    if (steps % 12 === 0) { const c = (a) => { const h = a.h, C = Math.cos(h), N = Math.sin(h); return [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([i, j]) => [a.s + (i * a.l * C - j * a.w * N) / 2.1, a.x + (i * a.l * N + j * a.w * C) / 2.1]); }; const v = S.actors.filter((a) => a.role === 'traffic'); for (let i = 0; i < v.length; i++) for (let j = i + 1; j < v.length; j++) if (Math.abs(v[i].s - v[j].s) < 12 && Math.abs(v[i].x - v[j].x) < 3 && overlap(c(v[i]), c(v[j]))) clash++; }
-    for (const a of S.actors) if (!seen.has(a.id)) { seen.add(a.id); if (a.role === 'traffic' && a.s - e.s > 0 && a.s - e.s < 200) pop++; }
-  }
-  return { S, clash, pop, steps };
-}
-const part0 = process.argv[2]; console.log('\nfree drives, 3 min each, driver follows at 0.9 s and brakes after 0.7 s');
-for (const env of Object.keys(ENVS).filter((_, i) => part0 === undefined || i % 2 === +part0)) for (const [look, v] of [['day', { hwy: 135, city: 60, rural: 75 }[env]], ['rain', { hwy: 105, city: 45, rural: 60 }[env]], ['night', { hwy: 115, city: 50, rural: 60 }[env]]]) {
-  let ev = {}, n = 0, crash = 0, clash = 0, steps = 0, pop = 0, km = 0, hd = [], sec = 0; for (let k = 0; k < 4; k++) { const R = run(env, look, LV, k * 91 + 7, { time: 180, v, head: 0.9, r: 0.7, steer: 1 }); clash += R.clash; steps += R.steps; pop += R.pop; km += R.S.dist / 1000; sec += R.S.t; for (const d of R.S.done) { n++; ev[d.id] = (ev[d.id] || 0) + 1; if (d.how === 'crash') crash++; if (d.id === 'lead_brake') hd.push(d.gap0 / d.v0); } }
-  console.log(env, look, `avg ${(km / sec * 3600).toFixed(0)} km/h, ${n} events in ${(sec / 60).toFixed(1)} min, ${crash} crashes, overlap frames ${(clash / steps * 1200).toFixed(1)}%, pop-ins ${pop}`, JSON.stringify(ev)); check(n / (sec / 60) > 1.7, env + look + ' too few events'); check(clash / steps * 12 < 0.004, env + look + ' cars overlap ' + clash);
-}
-console.log('\nper event: started / crash% with reaction 0.4 0.7 1.0 1.5 none (hard)');
-const part = process.argv[2]; for (const d of EVENTS.filter((_, i) => part === undefined || i % 2 === +part)) { const env = d.env[0], v = { hwy: 125, city: 55, rural: 70 }[env], look = d.looks ? d.looks[0] : 'day', cols = []; let n0 = 0; for (const r of [0.4, 0.7, 1, 1.5, 99]) { let c = 0, n = 0; for (let k = 0; k < 6; k++) { const { S } = run(env, look, LV, k * 37 + 5, { time: 100, v: look === 'fog' ? 75 : v, head: 0.8, r, only: d.id, steer: r < 90 }); const f = S.done.find((q) => q.id === d.id); if (f) { n++; if (f.how === 'crash') c++; } } cols.push(n ? String(Math.round((c / n) * 100)).padStart(4) : '   -'); n0 = Math.max(n0, n); } console.log(d.id.padEnd(14), n0 + '/6', cols.join('')); check(n0 >= 2, d.id + ' rarely starts'); if (d.id === 'wrong_way') continue; // depends on looking for a free lane, which this driver does not do
- check(+cols[4] >= 45, d.id + ' harmless'); check(+cols[0] <= (LV === 'hell' ? 60 : 34), d.id + ' unavoidable at 0.4 s'); }
-console.log(bad ? bad + ' failures' : 'ALL OK'); process.exit(bad ? 1 : 0);
+// The whole simulation without graphics, in about a minute: node test/sim.test.mjs [part]
+// Parts run side by side: car (the player's car), behind (what a brake or a lane change does to the others),
+// rush (fast cars from behind), traffic (long drives stay sane), kinds (every danger arms, shows and ends).
+import { fork } from 'node:child_process';
+import { EVENTS, createDrive, step, leader, laneFree, laneOf, freeSide, me, latestBrake, overlap, gapBehind, KMH, EGO, WRAP } from '../site/js/sim.js';
+import { add, rnd } from '../site/js/traffic.js';
+import { MORE } from '../site/js/events-more.js';
+import { drive } from './driver.mjs';
+const dt = 1 / 60; let bad = 0;
+const check = (ok, name, val = '') => { if (!ok) bad++; console.log(`${ok ? '✓' : '✗'} ${name}${val === '' ? '' : ': ' + val}`); };
+const pct = (a, b) => `${a}/${b} (${Math.round((a / Math.max(b, 1)) * 100)}%)`;
+const blank = (look, kmh, env = 'hwy', seed = 3) => { const S = createDrive({ env, look, seed }); S.actors = []; S.frozen = 1; S.next = 1e9; S.ego.v = kmh * KMH; S.ego.x = laneOf(S, 0); return S; };
+const cruise = (S, v, on = {}) => step(S, { thr: S.ego.v < v ? Math.min(1, (v - S.ego.v) * 2 + 0.15) : 0, brk: 0, steer: 0, analog: true, ...on }, dt);
+// steering of an ordinary driver towards x: about three seconds for a lane
+const steer = (S, x) => Math.max(-1, Math.min(1, ((x - S.ego.x) * 0.9 - S.ego.v * Math.sin(S.ego.psi) * 1.5) * 0.22));
+
+const parts = {
+  car() {
+    const S = blank('day', 0); let t = 0, t100, t180; while (t < 60 && !t180) { step(S, { thr: 1, brk: 0, steer: 0 }, dt); t += dt; if (!t100 && S.ego.v >= 100 * KMH) t100 = t; if (S.ego.v >= 179 * KMH) t180 = t; }
+    check(t100 > 6.8 && t100 < 8.3, '0-100 km/h', t100?.toFixed(1) + ' s'); check(t180 < 35, '0-180 km/h', t180?.toFixed(1) + ' s'); check(S.ego.gear >= 4 && S.ego.rpm > 1500, 'gears change', `gear ${S.ego.gear}, ${S.ego.rpm.toFixed(0)} rpm`);
+    const stop = (look, v, inp = {}) => { const B = blank(look, v), d = B.dist; let n = 0; while (B.ego.v > 0 && n++ < 1800) step(B, { thr: 0, brk: 1, steer: 0, hard: true, ...inp }, dt); return B.dist - d; };
+    const dry = stop('day', 100), wet = stop('rain', 100), fast = stop('day', 180); check(dry > 39 && dry < 46, '100-0 dry', dry.toFixed(1) + ' m'); check(wet > 58 && wet < 72, '100-0 rain', wet.toFixed(1) + ' m'); check(fast > 125 && fast < 150, '180-0 dry', fast.toFixed(0) + ' m');
+    { const B = blank('day', 100); for (let i = 0; i < 9; i++) step(B, { thr: 0, brk: 1, steer: 0 }, dt); check(B.ego.p < 0.45, 'a tap on the brake key is a light touch', B.ego.p.toFixed(2)); }
+    for (const [v, look] of [[50, 'day'], [110, 'day'], [130, 'day'], [100, 'rain']]) { // keys: hold, let go, the car straightens
+      let hold = 2, B, done; for (let h = 0.2; h < 2; h += 0.05) { B = blank(look, v); done = null; for (let q = 0; q < 480; q++) { cruise(B, v * KMH, { steer: q * dt < h ? -1 : 0, analog: false }); if (done === null && B.ego.x < -3.2) done = q * dt; } if (B.ego.x < -3.4) { hold = h; break; } }
+      check(done > 1.6 && done < 4 && Math.abs(B.ego.psi) < 0.01 && !B.hit, `lane change ${v} km/h ${look}`, `${done?.toFixed(1)} s, key held ${hold.toFixed(2)} s, ends at ${B.ego.x.toFixed(1)} m`);
+    }
+    const slide = (look) => { const B = blank(look, 90); let m = 0, s = 0; for (let i = 0; i < 240 && !B.hit; i++) { step(B, { thr: 0, brk: 1, steer: i < 70 ? -1 : i < 150 ? 1 : 0, hard: true }, dt); m = Math.max(m, Math.abs(B.ego.beta)); s = Math.max(s, B.ego.skid); } return [m * 57.3, s, B]; }, w = slide('rain'), d = slide('day');
+    check(w[0] > 3 && w[1] > 0.5 && w[0] > d[0], 'braking and swerving slides more in the wet', `${w[0].toFixed(0)}° wet, ${d[0].toFixed(0)}° dry`); check(Math.abs(w[2].ego.psi) < 0.6, 'the slide can be caught', `heading ${(w[2].ego.psi * 57.3).toFixed(0)}°`);
+    { const B = blank('day', 90); let far = 0; for (let i = 0; i < 300; i++) { step(B, { thr: 0, brk: 0, steer: 0.35, analog: true }, dt); far = Math.max(far, B.ego.x); } check((B.hit?.kind === 'edge' || B.scrape > 0) && far < 9, 'the barrier stops the car', `${B.hit?.kind ?? 'scrape'}, x ${far.toFixed(1)}`); }
+  },
+
+  behind() {
+    // one car follows at a steady distance, then the player brakes
+    const run = (head, seed, brk, o = {}) => {
+      const S = blank(o.look || 'day', 0, 'hwy', seed), v = (85 + rnd(S) * 40) * KMH, close = head < 0.5; S.ego.v = v; const a = add(S, { kind: 'sedan', x: 0, lane: 0, s: 0, u: v, v0: v + 4, T: head, close, role: 'traffic' }); a.s = S.ego.s - (EGO.l + a.l) / 2 - 2.2 - v * (close ? 0.42 : head);
+      for (let i = 0; i < 240; i++) { a.think = 99; cruise(S, v); } const h = gapBehind(S, a) / a.u;
+      for (let i = 0; i < 480 && !S.hit; i++) { a.think = 99; step(S, { thr: 0, brk, steer: 0, analog: true, hard: brk === 1 }, dt); }
+      return { hit: !!S.hit?.rear, h, v: S.hit?.speed || 0 };
+    };
+    const many = (head, brk, o, n = 60) => { const r = Array.from({ length: n }, (_, i) => run(head, i * 17 + 1, brk, o)), k = r.filter((q) => q.hit).length; return [k, n, r.reduce((a, q) => a + q.h, 0) / n, r.reduce((a, q) => a + q.v, 0) / Math.max(1, k)]; };
+    let r = many(0.4, 1); check(r[0] / r[1] > 0.6, `full brake with a car ${r[2].toFixed(1)} s behind: hit from behind`, `${pct(r[0], r[1])}, at ${(r[3] * 3.6).toFixed(0)} km/h`);
+    r = many(1.7, 1); check(r[0] === 0, `full brake with a car ${r[2].toFixed(1)} s behind`, pct(r[0], r[1])); r = many(1.9, 1, { look: 'rain' }); check(r[0] / r[1] < 0.03, `the same in rain, ${r[2].toFixed(1)} s`, pct(r[0], r[1]));
+    r = many(0.4, 0.35 / 0.95); check(r[0] / r[1] < 0.03, `gentle braking (0.35 g) with a car ${r[2].toFixed(1)} s behind`, pct(r[0], r[1]));
+    // changing lane in real traffic, no dangers about: without looking, and when the lane is free
+    const change = (look, n) => {
+      let c = 0, k = 0, rear = 0, side = 0; for (let i = 0; k < n && i < n * 3; i++) {
+        const S = createDrive({ env: 'hwy', look: 'day', seed: i * 41 + 9 }), V = (110 + (i % 5) * 5) * KMH, wait = 12 + (i % 7) * 2; S.next = 1e9; let x1 = 0, at = null;
+        while (S.t < 45 && !S.hit) {
+          const f = leader(S), slow = f && f.gap < S.ego.v * 1.2 + Math.max(0, f.rel) * 3; if (at === null && S.t > wait) { const o = [-3.75, 3.75], q = look ? o.find((x) => laneFree(S, me(S), x)) : o[i % 2]; if (q !== undefined) { x1 = q; at = S.t; k++; } }
+          step(S, { thr: slow || S.ego.v > V ? 0 : 0.6, brk: slow ? Math.min(0.5, Math.max(0, f.rel) * 0.06 + (f.gap < S.ego.v * 0.7 ? 0.12 : 0)) : 0, steer: steer(S, x1), analog: true }, dt); if (at !== null && S.t > at + 5) break;
+        }
+        if (S.hit && at !== null) { c++; if (S.hit.rear) rear++; if (S.hit.lane) side++; }
+      } return [c, k, rear, side];
+    };
+    r = change(false, 160); check(r[0] / r[1] > 0.3 && r[0] / r[1] < 0.6, 'blind lane change at 110-130 km/h: crash', `${pct(r[0], r[1])}, beside ${r[3]}, from behind ${r[2]}`);
+    r = change(true, 160); check(r[0] / r[1] < 0.02, 'lane change after looking: crash', pct(r[0], r[1]));
+  },
+
+  rush() {
+    // how often someone comes up at 150-180 km/h without any danger being staged, and that both answers are safe
+    let t = 0, n = 0; const seen = new Set(); for (let i = 1; i <= 4; i++) drive({ env: 'hwy', seed: i * 7, speed: 108, head: 2, r: 1.2, looks: true, wander: 6, time: 90, each: (S) => { S.next = 1e9; t += dt; for (const a of S.actors) if (a.u > 145 * KMH && a.s < S.ego.s && gapBehind(S, a) < 120 && !seen.has(i + '-' + a.id)) { seen.add(i + '-' + a.id); n++; } } });
+    check(n / (t / 60) >= 1.5, 'cars doing 145+ km/h coming up from behind', `${(n / (t / 60)).toFixed(1)} a minute`);
+    const run = (seed, mode, look) => { // aside: over when the lane is free; hold: steady speed, both sides taken
+      const S = createDrive({ env: 'hwy', look, seed, only: 'rush' }), V = (look === 'rain' ? 88 : 105) * KMH; let x = 0, n = 0;
+      while (S.t < 70 && !S.hit && S.done.length === 0) {
+        const E = S.ev, f = leader(S), a = E && S.actors.find((q) => q.id === E.a), on = E && E.onset !== null; if (on) n = 1;
+        if (mode === 'hold' && on) for (const l of [-3.75, 3.75]) for (const ds of [-9, 7]) { const id = `${l}${ds}`; S.wall ??= {}; let w = S.actors.find((q) => q.id === S.wall[id]); if (!w && !S.actors.some((q) => Math.abs(q.x - l) < 2.2 && Math.abs(q.s - S.ego.s - ds) < 9)) { w = add(S, { kind: 'sedan', x: l, lane: l, s: S.ego.s + ds, u: S.ego.v, v0: S.ego.v, role: 'traffic', script: 1, force: 0 }); S.wall[id] = w.id; } if (w) w.u = S.ego.v; }
+        if (mode === 'aside' && on && S.t - E.onset > 1.2 && a && Math.abs(a.x - x) < 1 && Math.abs(S.ego.x - x) < 0.3) { const y = freeSide(S, me(S), 6, 6); if (y !== undefined) x = y; }
+        const slow = f && f.gap < S.ego.v * 1.5 + Math.max(0, f.rel) * 4; step(S, { thr: slow ? 0 : S.ego.v < V ? 0.5 : 0.1, brk: slow ? Math.min(0.45, Math.max(0, f.rel) * 0.05 + (f.gap < S.ego.v * 0.8 ? 0.1 : 0)) : 0, steer: steer(S, x), analog: true }, dt);
+      } return { n, hit: !!S.hit };
+    };
+    for (const [mode, name] of [['aside', 'moving aside'], ['hold', 'holding a steady speed, no free lane']]) for (const look of ['day', 'rain']) { let c = 0, k = 0; for (let i = 0; i < 24; i++) { const r = run(i * 29 + 3, mode, look); k += r.n; if (r.hit) c++; } check(k >= 18 && c / k < 0.05, `150-180 km/h from behind, ${name}, ${look}: crash`, pct(c, k)); }
+  },
+
+  traffic() {
+    const box = (a) => { const C = Math.cos(a.h), N = Math.sin(a.h); return [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([i, j]) => [a.s + (i * a.l * C - j * a.w * N) / 2.1, a.x + (i * a.l * N + j * a.w * C) / 2.1]); };
+    for (const [env, speed, min] of [['hwy', 116, 78], ['city', 54, 35], ['rural', 68, 47]]) {
+      let T = 0, D = 0, n = 0, fr = 0, clash = 0, nan = 0, pop = 0, worst = 0; for (let i = 1; i <= 5; i++) {
+        const seen = new Set(), still = {}; let first = true, k = 0;
+        const { S } = drive({ env, seed: i * 19 + 4, speed, head: 2, r: 1.1, looks: true, wander: 5, time: 170, each: (S) => {
+          if (k++ % 15) return; const e = S.ego; if (![e.s, e.x, e.v, e.psi, e.rpm, ...S.actors.flatMap((a) => [a.s, a.x, a.u, a.h, a.a])].every(Number.isFinite)) nan++;
+          const v = S.actors.filter((a) => a.role === 'traffic' && a.solid && !a.hidden); fr++; for (let p = 0; p < v.length; p++) for (let q = p + 1; q < v.length; q++) if (Math.abs(v[p].s - v[q].s) < 12 && Math.abs(v[p].x - v[q].x) < 3 && overlap(box(v[p]), box(v[q]))) clash++;
+          for (const a of v) { if (a.u < 0.3) { still[a.id] ??= S.t; worst = Math.max(worst, S.t - still[a.id]); } else delete still[a.id]; if (!seen.has(a.id)) { seen.add(a.id); if (!first && a.s > e.s && a.s - e.s < 120 && !S.ev) pop++; } } first = false;
+        } }); T += S.t; D += S.dist; n += S.done.filter((d) => d.id).length;
+      }
+      check(nan === 0, `${env}: numbers stay finite`); check((D / T) * 3.6 > min, `${env}: average speed`, `${((D / T) * 3.6).toFixed(0)} km/h`); check(T / n > 10 && T / n < 25, `${env}: a danger every`, `${(T / n).toFixed(0)} s`); check(clash / fr < 0.01, `${env}: cars inside each other`, `${((clash / fr) * 100).toFixed(2)}% of the time`); check(worst < 45, `${env}: longest standstill of any car`, `${worst.toFixed(0)} s`); check(pop === 0, `${env}: cars appearing close ahead`, pop);
+    }
+    { const S = createDrive({ env: 'hwy', seed: 5 }); S.next = 1e9; const d = WRAP + 590 - S.ego.s; S.ego.s += d; for (const a of S.actors) a.s += d; let wrapped = false, jump = 0; while (S.t < 4) { const was = new Map(S.actors.map((a) => [a.id, a.s - S.ego.s])), s0 = S.ego.s; cruise(S, 100 * KMH); if (S.ego.s < s0) wrapped = true; for (const a of S.actors) if (was.has(a.id)) jump = Math.max(jump, Math.abs(a.s - S.ego.s - was.get(a.id))); } check(wrapped && jump < 2, 'the road wraps round unnoticed', `biggest jump ${jump.toFixed(2)} m`); }
+    { let snap = null; drive({ env: 'hwy', seed: 12, speed: 105, head: 1.6, r: 9, looks: false, time: 60, only: 'lead_brake', each: (S) => { if (!snap && S.ev && S.ev.onset !== null) snap = structuredClone(S); } }); const l = snap && latestBrake(snap); check(snap && l !== null && l > 0.3 && l <= 3, 'latest moment to brake', l === null ? 'none' : l?.toFixed(1) + ' s'); }
+  },
+
+  kinds() { // each danger on its own, in every road it belongs to
+    for (const d of EVENTS.filter((q) => !MORE.includes(q))) for (const env of d.env) {
+      const SP = { hwy: 108, city: 50, rural: 62 }[env], look = d.looks ? 'night' : 'day'; let on = 0, end = 0, first = 0, t = 0, n = 0; for (let i = 1; i <= 4; i++) {
+        let seen = false; const { S } = drive({ env, only: d.id, look, seed: i * 53 + 1, speed: SP * (look === 'night' ? 0.85 : 1), head: 2, r: 1.2, looks: true, wander: 6, time: 60, each: (S) => { if (!seen && S.ev && S.ev.onset !== null) { seen = true; first += S.t; } } }); if (seen) on++; else first += 60; if (S.done.some((q) => q.id === d.id)) end++; t += S.t; n += S.done.filter((q) => q.id).length;
+      }
+      check(on >= 3 && end >= on - 1, `${env} ${d.id}`, `seen in ${on}/4 drives, first after ${(first / 4).toFixed(0)} s, then every ${(t / Math.max(n, 1)).toFixed(0)} s`);
+    }
+  },
+};
+const part = process.argv[2];
+if (part) { parts[part](); process.exit(bad ? 1 : 0); }
+const t0 = Date.now(), all = await Promise.all(Object.keys(parts).map((p) => new Promise((ok) => { const c = fork(process.argv[1], [p], { silent: true }); let o = ''; c.stdout.on('data', (d) => (o += d)); c.stderr.on('data', (d) => (o += d)); c.on('close', (code) => ok([p, code, o])); })));
+for (const [p, , o] of all) console.log(`\n== ${p}\n${o.trim()}`); const f = all.filter((a) => a[1]).map((a) => a[0]);
+console.log(`\n${f.length ? 'FAILED: ' + f.join(', ') : 'ALL OK'} (${((Date.now() - t0) / 1000).toFixed(0)} s)`); process.exit(f.length ? 1 : 0);

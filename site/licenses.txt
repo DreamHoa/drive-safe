@@ -89,3 +89,14 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Cars "ev" and "old90"
+Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+
+ev: based on "Generic Electric sedan vector" by Antonis_zks
+https://sketchfab.com/3d-models/generic-electric-sedan-vector-95f32d0d23bf4db48b1b28843385685f
+Modified: badges removed, nose, rear lamps, wheels, mirrors and interior rebuilt, resized, simplified.
+
+old90: based on "Japanese sedan '86 - Low poly model" by Daniel Zhabotinsky
+https://sketchfab.com/3d-models/japanese-sedan-86-low-poly-model-5c17c582ef9549798f694b660feea42a
+Modified: badges and plates removed, bumpers, grille and wheels rebuilt, wear and dirt added, resized, simplified.

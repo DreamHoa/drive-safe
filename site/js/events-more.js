@@ -29,8 +29,8 @@ const later = (S, a, ...l) => { a.todo = l.map(([t, set, to]) => ({ t: S.t + t, 
 // Setting the scene between dangers (stage in sim.js): a car drives a little faster or slower for a moment.
 const coax = (S, a, v) => { if (a.ease || (a.todo && a.vk === undefined)) return; a.vk ??= a.v0; a.v0 = Math.max(6, v); later(S, a, [1.5, { v0: a.vk, vk: undefined }]); };
 const wantLeader = (S) => { EVENTS.find((d) => d.id === 'lead_brake').stage?.(S); const f = leader(S); if (f && f.head > 2.4 && plain(f.a) && S.ego.v > 8) coax(S, f.a, Math.max(S.ego.v * 0.72, 8)); };
-// While a scene is being set the car in front keeps the player's pace, a second or two ahead.
-const steady = (S) => { const f = leader(S); if (f && plain(f.a) && f.gap < 170) coax(S, f.a, S.ego.v + clamp((S.ego.v * 1.9 + 4 - f.gap) * 0.12, -4, 1.5)); };
+// While a scene is being set the car in front keeps the player's pace, two seconds ahead at most; whoever tailgates stays that close.
+const steady = (S) => { const f = leader(S); if (f && plain(f.a) && f.gap < 170) coax(S, f.a, S.ego.v + clamp((S.ego.v * 1.9 + 4 - f.gap) * 0.12, -4, 0)); };
 // Nobody ahead in this lane for `clear` metres: the car in front pulls over if it can, else the danger waits.
 function openLane(S, x, clear) {
   const f = leader(S); if (f && f.gap < clear) { if (!plain(f.a) || f.gap < 12) return false; const y = freeSide(S, f.a, 10, 6); if (y === undefined) return false; const n = ahead(S, f.a, f.a.s, f.a.x, 1, true); if (n && n.a && n.a.s - S.ego.s < clear) return false; f.a.plan = undefined; f.a.ind = Math.sign(y - f.a.x); shift(f.a, y, 2.5); }
@@ -94,7 +94,7 @@ export const MORE = [
     arm(S, E) {
       const f = follow(S, 4, 1.2), e = S.ego; if (!f || e.v < 11) return false; let c = chaser(S); if (c && (c.a.script || c.a.lat || c.gap < 3)) return false; c = c && c.gap < 95 ? c.a : null;
       if (!c) { const x = laneOf(S, e.x); drop(S, x, -260, -100); c = add(S, { kind: pick(S, CARS), x, lane: x, s: e.s - 125, u: e.v + 9, role: 'traffic', think: 9 }); }
-      scripted(c); Object.assign(c, { close: true, T: 0.6, v0: Math.max(c.v0 || 0, e.v + 10), rt: range(S, 0.55, 0.8) }); E.b = c.id; E.wait = range(S, 2, 5); E.hard = range(S, 0.4, 0.62); E.to = range(S, 0.4, 0.65); E.fake = rnd(S) < 0.22;
+      scripted(c); Object.assign(c, { close: true, T: 0.6, v0: Math.max(c.v0 || 0, e.v + 10), rt: range(S, 0.55, 0.8) }); E.b = c.id; E.wait = range(S, 2, 5); E.hard = range(S, 0.42, 0.64); E.to = range(S, 0.2, 0.5); E.fake = rnd(S) < 0.22;
     },
     tick(S, E, tt) {
       const c = byID(S, E.b); if (!c) return cancel(S);
@@ -318,7 +318,7 @@ export const MORE = [
     tip: '进弯之前就把速度降下来，靠自己这边走，不要贴着中线。对方压过来时先减速，再往右让半个车身，方向要稳。',
     arm(S, E) {
       const e = S.ego; if (e.v < 8) return false; const u = range(S, 17, 21), D = 390, sm = e.s + (D * e.v) / (e.v + u); if (Math.abs(curve(sm)) < 0.45 || S.actors.some((a) => a.x < -2 && a.role !== 'works' && a.s > e.s + D - 40 && a.s < e.s + D + 60)) return false;
-      S.hold = { x: -3.5 }; E.a = add(S, { kind: pick(S, ['sedan', 'suv', 'hatch', 'mpv']), x: -3.5, lane: -3.5, s: e.s + D, u, h: Math.PI, role: 'crosser' }).id; E.fake = rnd(S) < 0.22; E.to = range(S, -1.35, -0.85); E.back = rnd(S) < 0.4; E.T = range(S, 4.1, 5.2);
+      S.hold = { x: -3.5 }; E.a = add(S, { kind: pick(S, ['sedan', 'suv', 'hatch', 'mpv']), x: -3.5, lane: -3.5, s: e.s + D, u, h: Math.PI, role: 'crosser' }).id; E.fake = rnd(S) < 0.22; E.to = range(S, -1.55, -1.05); E.back = rnd(S) < 0.4; E.T = range(S, 4.4, 5.5);
     },
     tick(S, E) {
       const c = byID(S, E.a), e = S.ego; if (!c) return cancel(S); const g = gapTo(S, c), T = g / (e.v + c.u); if (E.onset === null && T < E.T + 2 && !E.w) { E.w = 1; c.wob = 0.28; } if (E.onset === null) { if (T > E.T) return; c.wob = 0; if (E.fake) { Object.assign(c, { role: 'traffic', v0: c.u, T: 1.4 }); return cancel(S); } shift(c, E.to, 1.8); live(S, E, c); return; }
@@ -375,7 +375,8 @@ export const MORE = [
     arm(S, E) {
       const e = S.ego, f = leader(S), x = laneOf(S, e.x), hw = S.env === 'hwy', wet = S.look === 'rain' ? rnd(S) < 0.75 : S.look === 'overcast' ? rnd(S) < 0.4 : false; if (e.v < 9 || (f && f.gap < 60 && wet)) return false; const s = e.s + 250, sx = hw ? 9.7 : 4.7; if (S.actors.some((a) => ['water', 'rock'].includes(a.kind) && a.s > e.s)) return false; if (!wet && !openLane(S, x, 125)) return false; E.wet = wet;
       if (wet) { E.a = put(S, 'water', x + 0.2, s, { l: range(S, 14, 22), fx: 'water' }).id; put(S, 'sign', sx, s - 75, { sign: 'water' }); return; }
-      S.hold = { x }; const k = range(S, -0.5, 0.6); E.a = put(S, 'rock', x + k, s, { solid: true, role: 'debris', size: 1 }).id; put(S, 'rock', x + k + 1.35, s + 2.2, { solid: true, role: 'debris', size: 0.6, l: 0.55, w: 0.55 }); put(S, 'rubble', x + 1.5, s + 1, {}); put(S, 'sign', sx, s - 80, { sign: 'rocks' });
+      S.hold = { x }; const k = hw ? range(S, -0.5, 0.6) : range(S, -0.7, 0.1); // on a narrow road there is room to pass on the right
+      E.a = put(S, 'rock', x + k, s, { solid: true, role: 'debris', size: 1 }).id; put(S, 'rock', x + k + 1.35, s + 2.2, { solid: true, role: 'debris', size: 0.6, l: 0.55, w: 0.55 }); put(S, 'rubble', x + 1.5, s + 1, {}); put(S, 'sign', sx, s - 80, { sign: 'rocks' });
     },
     tick(S, E) { const a = byID(S, E.a); if (!a) return cancel(S); if (E.onset === null && gapTo(S, a) < Math.min(room(S, E, 1.1), (E.wet ? 130 : 115) * near[S.look])) { if (mine(S, a, 2.5)) live(S, E, a); else cancel(S); } },
   },
