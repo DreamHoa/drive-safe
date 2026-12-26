@@ -61,7 +61,7 @@ const FX = {
     }
     const f = a.s - e.s; if (f > 1.6 || f < -1.8 || a.done) return; // front or rear axle over it, either wheel
     if (![1.2, -1.5].some((z) => Math.abs(f - z) < a.l / 2) || ![-0.78, 0.78].some((w) => Math.abs(e.x + w - a.x) < a.w / 2 + 0.06)) return;
-    a.done = 1; const max = a.max || 17; if (e.v > max && a.w > 0.7) { S.bump = { t: S.t, k: 1.5 }; S.hit = { t: S.t, kind: 'pothole', id: a.id, v: e.v, speed: e.v * 0.5, side: false, rear: false, push: -5 }; return; }
+    a.done = 1; const max = a.max || 17; if (e.v > max && a.w > 0.7 && S.ev && S.ev.haz.includes(a.id)) { S.bump = { t: S.t, k: 1.5 }; S.hit = { t: S.t, kind: 'pothole', id: a.id, v: e.v, speed: e.v * 0.5, side: false, rear: false, push: -5 }; return; }
     jolt(S, clamp(e.v / max, 0.15, 1) * Math.min(1, a.w)); e.v *= 0.97; e.r += (a.x > e.x ? 0.05 : -0.05) * Math.min(1, e.v / 12);
   },
   hop(S, a) { const k = S.t - a.hop; a.y = k < 0.7 ? Math.abs(Math.sin(k * 12)) * 0.09 * (1 - k / 0.7) : 0; if (k > 0.7) a.fx = undefined; },
@@ -86,7 +86,10 @@ const FX = {
     Object.assign(a, { leave: 0, fx: undefined, role: 'traffic', v0: 17, T: 1.5, think: 2, hazard: false, big: true }); shift(a, -3.5, 3.5);
   },
   aside(S, a, dt, e) { // someone slow notices the car behind and lets it by
-    const g = gapTo(S, a); if (g > 0 && g < 32 && Math.abs(e.x - a.x) < 3 && e.v < a.u + 4.5) a.held = (a.held || 0) + dt; if (a.held > 1.6 && !a.lat) { a.fx = undefined; a.role = 'shoulder'; a.a = 0; shift(a, a.ax, a.kind === 'tractor' ? 4.5 : 2); }
+    const g = gapTo(S, a); if (g > 0 && g < 32 && Math.abs(e.x - a.x) < 3 && e.v < a.u + 4.5) a.held = (a.held || 0) + dt; if (a.held > 1.6 && !a.lat) { a.fx = 'verge'; a.v0 ||= a.u; a.role = 'shoulder'; a.a = 0; shift(a, a.ax, a.kind === 'tractor' ? 4.5 : 2); }
+  },
+  verge(S, a, dt, e) { // carries on along the edge of the road, and waits if the player has stopped there
+    const d = e.s - a.s - (a.l + EGO.l) / 2; a.a = d > -a.l && d < 3 + a.u * 2 && Math.abs(e.x - (a.lat ? a.lat.x1 : a.x)) < (a.w + EGO.w) / 2 + 0.3 ? -2.5 : a.u < a.v0 ? 0.6 : 0; a.brake = a.a < 0;
   },
   ride(S, a, dt) { // two-wheelers threading between the lanes; they give way late, and only to what is right in front of them
     const seen = past(S, 0.5), v0 = a.v0; let g = 1e9, v = 99; for (const b of [...S.actors, { s: S.ego.s, x: seen.x, l: EGO.l, w: EGO.w, u: S.ego.v, h: 0, solid: true }]) { if (b === a || !b.solid || b.hidden || b.y > 1.3 && b.kind !== 'block' || b.kind === 'block') continue; const d = b.s - a.s - (b.l + a.l) / 2; if (d < -a.l || d > g || b.s < a.s || Math.abs(b.x - a.x) > (b.w + a.w) / 2 + 0.02) continue; g = d; v = b.u * Math.cos(b.h); }
@@ -331,11 +334,11 @@ export const MORE = [
     tip: '进弯之前就把速度降下来，靠自己这边走，不要贴着中线。对方压过来时先减速，再往右让半个车身，方向要稳。',
     arm(S, E) {
       const e = S.ego; if (e.v < 8) return false; const u = range(S, 17, 21), D = 390, sm = e.s + (D * e.v) / (e.v + u); if (Math.abs(curve(sm)) < 0.45 || S.actors.some((a) => a.x < -2 && a.role !== 'works' && a.s > e.s + D - 40 && a.s < e.s + D + 60)) return false;
-      S.hold = { x: -3.5 }; E.a = add(S, { kind: pick(S, ['sedan', 'suv', 'hatch', 'mpv']), x: -3.5, lane: -3.5, s: e.s + D, u, h: Math.PI, role: 'crosser' }).id; E.fake = rnd(S) < 0.22; E.to = range(S, -1.55, -1.05); E.back = rnd(S) < 0.4; E.T = range(S, 4.4, 5.5);
+      S.hold = { x: -3.5 }; E.a = add(S, { kind: pick(S, ['sedan', 'suv', 'hatch', 'mpv']), x: -3.5, lane: -3.5, s: e.s + D, u, h: Math.PI, role: 'crosser' }).id; E.fake = rnd(S) < 0.22; E.to = range(S, -1.55, -1.05); E.back = rnd(S) < 0.4; E.T = range(S, 4.4, 5.5); E.wake = range(S, 4.4, 5.4); // when the other driver notices: too late for someone who just drives on, in time for someone who brakes
     },
     tick(S, E) {
       const c = byID(S, E.a), e = S.ego; if (!c) return cancel(S); const g = gapTo(S, c), T = g / (e.v + c.u); if (E.onset === null && T < E.T + 2 && !E.w) { E.w = 1; c.wob = 0.28; } if (E.onset === null) { if (T > E.T) return; c.wob = 0; if (E.fake) { Object.assign(c, { role: 'traffic', v0: c.u, T: 1.4 }); return cancel(S); } shift(c, E.to, 1.8); live(S, E, c); return; }
-      if (!E.done && !c.lat && (g < -c.l || (E.back && T < 1.1))) { E.done = 1; shift(c, -3.4, 1.1); later(S, c, [1.2, { role: 'traffic', v0: c.u, T: 1.4 }]); }
+      if (!E.done && !c.lat && (g < -c.l || (E.back && T < 1.1) || S.t - E.onset > E.wake)) { E.done = 1; shift(c, -3.4, 1.1); later(S, c, [1.2, { role: 'traffic', v0: c.u, T: 1.4 }]); }
     },
   },
   {
