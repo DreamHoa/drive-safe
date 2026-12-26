@@ -8,4 +8,4 @@ a=a.replace("""  ride(S, a, dt) {""","""  kerb(S, a) { // stopped at the kerb wi
     const g = gapTo(S, a); if (g > 0 && g < 32 && Math.abs(e.x - a.x) < 3 && e.v < a.u + 4.5) a.held = (a.held || 0) + dt; if (a.held > 1.6 && !a.lat) { a.fx = undefined; a.role = 'shoulder'; a.a = 0; shift(a, a.ax, a.kind === 'tractor' ? 4.5 : 2); }
   },
   ride(S, a, dt) {""")
-open('/home/user/drive-safe/site/js/events-more.js','w').write(a+open(b+'new2.js').read())
+open('/home/claude/drive-safe/site/js/events-more.js','w').write(a+open(b+'new2.js').read())
