@@ -19,9 +19,9 @@ const drop = (S, x, from, to = 1e9) => { S.actors = S.actors.filter((a) => !(a.r
 const mine = (S, a, k = 1.9) => Math.abs(S.ego.x - a.x) < k;
 const plain = (a) => a.role === 'traffic' && !a.script && !a.lat && dirOf(a) > 0;
 const near = { day: 1, overcast: 1, dusk: 0.9, rain: 0.8, night: 0.6, fog: 0.52 }; // how far off something flat on the road is noticed
-// On a motorway at night low beams show a hole or a rock only when it is too late to stop from the speed limit. As in life,
+// On a motorway in the dark low beams show a hole or a rock only when it is too late to stop from the speed limit. As in life,
 // somebody has hit it already: they stand on the hard shoulder with the hazard lights on, their triangle by the line further back.
-const victim = (S, E, x, s) => { if (S.env !== 'hwy' || !(S.look === 'night' || S.look === 'fog')) return; put(S, pick(S, CARS), 7.5, s + range(S, 14, 30), { solid: true, hazard: true, brake: false }); put(S, 'triangle', x + 1.62, s - 95); if (S.look === 'night') E.lit = 165; };
+const victim = (S, E, x, s) => { if (S.env !== 'hwy' || !['night', 'dusk', 'fog'].includes(S.look)) return; put(S, pick(S, CARS), 7.5, s + range(S, 14, 30), { solid: true, hazard: true, brake: false }); put(S, 'triangle', x + 1.62, s - 95); if (S.look !== 'fog') E.lit = 165; };
 // Not over before the player is past it or down to walking pace.
 const until = (S, E, a) => { if (E.onset !== null && gapTo(S, a) > -2 && S.ego.v > 6) E.calm = 0; };
 // Gap a driver needs when a slower vehicle moves in ahead: time to react to the closing speed, slowing to its speed, a bit over.
@@ -36,7 +36,7 @@ const coax = (S, a, v, T) => { if (a.ease || (a.todo && a.vk === undefined)) ret
 const press = (S) => { const c = chaser(S); if (c && c.gap < 150 && plain(c.a) && !c.a.big) coax(S, c.a, S.ego.v + (c.gap > 14 ? 7 : 1.5), 0.75); }; // the car behind comes up close
 const wantLeader = (S) => { EVENTS.find((d) => d.id === 'lead_brake').stage?.(S); const f = leader(S); if (f && f.head > 2.4 && plain(f.a) && S.ego.v > 8) coax(S, f.a, Math.max(S.ego.v * 0.72, 8)); };
 // While a scene is being set the car in front keeps the player's pace, two seconds ahead at most; whoever tailgates stays that close.
-const steady = (S) => { const f = leader(S); if (f && plain(f.a) && f.gap < 170) coax(S, f.a, S.ego.v + clamp((S.ego.v * 1.9 + 4 - f.gap) * 0.12, -5, 0)); };
+const steady = (S) => { const f = leader(S); if (f && plain(f.a) && f.gap < 170) coax(S, f.a, S.ego.v + clamp((S.ego.v * 1.9 + 4 - f.gap) * 0.12, -4, 0)); };
 // Nobody ahead in this lane for `clear` metres: the car in front pulls over if it can, else the danger waits.
 function openLane(S, x, clear) {
   const f = leader(S); if (f && f.gap < clear) { if (!plain(f.a) || f.gap < 12) return false; const y = freeSide(S, f.a, 10, 6); if (y === undefined) return false; const n = ahead(S, f.a, f.a.s, f.a.x, 1, true); if (n && n.a && n.a.s - S.ego.s < clear) return false; f.a.plan = undefined; f.a.ind = Math.sign(y - f.a.x); shift(f.a, y, 2.5); }
@@ -71,7 +71,11 @@ const FX = {
     if (on) { a.in = 1; const k = clamp((e.v - 13) / 12, 0, 1); S.mu = LOOKS[S.look].mu * (1 - 0.8 * k); e.v = Math.max(0, e.v - (1.2 + 3.5 * k) * dt * Math.min(1, e.v / 10)); e.r += clamp(a.x - e.x, -0.5, 0.5) * 0.5 * k * dt; S.spray = S.t; }
     else if (a.in) { a.in = 0; S.mu = LOOKS[S.look].mu; }
   },
-  cones(S, a, dt, e) { a.list.forEach((c, i) => { if (!a.down[i] && Math.abs(a.s + c[1] - e.s) < EGO.l / 2 + 0.2 && Math.abs(a.x + c[0] - e.x) < EGO.w / 2 + 0.2) { a.down[i] = [Math.sign(c[0] + a.x - e.x) || 1, e.v]; jolt(S, 0.25); S.scrape = 1; } }); },
+  cones(S, a, dt, e) {
+    const l = ENVS[S.env].lanes, stop = a.s + 26; // the closed lane comes to an end about here
+    if (!(S.t < a.nx)) { a.nx = S.t + 0.5; for (const b of S.actors) { if (!plain(b) || b.plan !== undefined || Math.abs(b.x - a.x) > 1.5 || b.s > stop || stop - b.s > 210 || b.u < 4) continue; const i = l.indexOf(a.x), to = [l[i - 1], l[i + 1]].filter((q) => q !== undefined).find((q) => laneFree(S, b, q, 8, 5)); if (to !== undefined && rnd(S) < 0.35) { b.plan = to; b.planT = S.t + range(S, 0.8, 1.8); b.ind = Math.sign(to - b.x); } } } // everyone ahead merges
+    a.list.forEach((c, i) => { if (!a.down[i] && Math.abs(a.s + c[1] - e.s) < EGO.l / 2 + 0.2 && Math.abs(a.x + c[0] - e.x) < EGO.w / 2 + 0.2) { a.down[i] = [Math.sign(c[0] + a.x - e.x) || 1, e.v]; jolt(S, 0.25); S.scrape = 1; } });
+  },
   signal(S, a) { // amber, then red: whoever can still stop does
     const k = S.t - a.t0; a.st = k < 0 ? 0 : k < 3 ? 1 : k < a.dur ? 2 : 0; if (a.st) for (const L of a.lines) {
       if (L.on) continue; const [x, d] = L.at, s = a.s - d * 14.1, c = S.actors.filter((b) => b.role === 'traffic' && Math.abs(b.x - x) < 1.6 && dirOf(b) === d && (s - b.s) * d > -b.l / 2 && (s - b.s) * d < 90).map((b) => ({ d: (s - b.s) * d - b.l / 2, u: b.u }));
@@ -120,7 +124,9 @@ export const MORE = [
     },
   },
   {
-    id: 'blind_spot', sit: 1, env: ['hwy', 'city'], follow: 1, stage: wantLeader, name: '前车变慢，旁边盲区里正好有车',
+    id: 'blind_spot', sit: 1, env: ['hwy', 'city'], follow: 1, stage(S) { // whoever is beside or a little ahead in the next lane moves on, so that there is room for somebody to come up
+      wantLeader(S); const e = S.ego; if (e.v > 8) for (const a of S.actors) if (plain(a) && !a.big && Math.abs(a.x - e.x) > 2.4 && Math.abs(a.x - e.x) < 4.6 && a.s > e.s - 4 && a.s < e.s + 75) coax(S, a, e.v + 7, 0.8);
+    }, name: '前车变慢，旁边盲区里正好有车',
     tip: '刚才还在后视镜里的车突然不见了，它多半就在你旁边。前车变慢时先松油门，变道前一定要转头看一眼侧后方。',
     arm(S, E) {
       const e = S.ego, f = follow(S, 4.2, 1.1); if (!f || e.v < 8) return false; const ls = ENVS[S.env].lanes, i = ls.indexOf(laneOf(S, e.x)), far = S.env === 'hwy' ? 170 : 110; if (Math.abs(e.x - ls[i]) > 0.7) return false;
@@ -132,7 +138,7 @@ export const MORE = [
       return false;
     },
     tick(S, E, tt) {
-      const c = byID(S, E.b), e = S.ego; if (!c) return cancel(S); const back = e.s - c.s, end = () => { c.pace = 0; c.v0 = c.v1; }; if (c.pace) c.v0 = e.v + clamp(back * 0.13, 2.5, 9);
+      const c = byID(S, E.b), e = S.ego; if (!c) return cancel(S); const back = e.s - c.s, end = () => { c.pace = 0; c.v0 = c.v1; }; if (c.pace) c.v0 = Math.max(5, e.v + (back > 10 ? clamp(back * 0.13, 2.5, 9) : clamp((back - 3.5) * 0.4, -1.5, 2.5)) + 0.7); // comes up quickly, then stays there
       if (E.onset === null) {
         if (Math.abs(c.x - e.x) > 4.9 || Math.abs(c.x - e.x) < 2.2) { end(); return cancel(S); } steady(S); if (back > 1.2 && back < 7.5 && Math.abs(c.u - e.v) < 2) E.t1 ??= tt; if (E.t1 === undefined && tt > 14) { end(); c.script = 0; return cancel(S); } if (E.t1 === undefined || tt - E.t1 < E.wait) return;
         if (E.fake || tt - E.t1 > 14) { end(); return cancel(S); } const f = follow(S, 2.9, 1.1); if (!f) return; E.a = scripted(f.a).id; f.a.force = -S.mu * G * E.hard; E.t2 = tt; live(S, E, f.a, c);
@@ -202,7 +208,6 @@ export const MORE = [
     },
     tick(S, E, tt) {
       const b = byID(S, E.b), e = S.ego; if (!b) return cancel(S); const g = gapTo(S, b);
-      if (!(tt < (E.nx || 0))) { E.nx = tt + 0.5; for (const a of S.actors) { if (!plain(a) || a.plan !== undefined || Math.abs(a.x - E.x) > 1.5 || a.s > b.s || a.s < e.s - 40 || b.s - a.s > 210) continue; const l = ENVS.hwy.lanes, i = l.indexOf(E.x), to = [l[i - 1], l[i + 1]].filter((q) => q !== undefined).find((q) => laneFree(S, a, q, 8, 5)); if (to !== undefined && rnd(S) < 0.35) { a.plan = to; a.planT = S.t + range(S, 0.8, 1.8); a.ind = Math.sign(to - a.x); } } } // everyone ahead merges
       if (E.onset === null && g < Math.min(room(S, E, 1.5), S.look === 'fog' ? 80 : 230)) { if (mine(S, b)) live(S, E, b, byID(S, E.a)); else cancel(S); }
     },
   },

@@ -8,6 +8,7 @@ const what = process.argv[2] || 'all', N = +(process.argv[3] || 8), SP = { hwy: 
 // The right answer where braking or changing lane, which the shared driver knows, is not all there is to it.
 const answer = (r) => (S, M) => {
   const E = S.ev, on = E && E.onset !== null && S.t - E.onset >= r; if (!on) { if (laneOf(S, S.ego.x) < -1 && S.env !== 'rural' && S.t > (M.back ??= S.t + 12) && laneFree(S, me(S), 0, 12, 9)) { M.lane = 0; M.moveT = S.t + 6; M.back = undefined; } // keeps right again after overtaking
+    if (S.env === 'rural' && S.ego.x > 1.5 && M.lane === 0 && !laneFree(S, me(S), 0, 8, 12)) M.lane = 3.1; // looks behind before pulling back onto the road
     if (E === null && S.only === 'merge_both' && S.t > (M.next ??= 5) && Math.abs(M.lane - S.ego.x) < 0.4) { // this one only happens to people who change lane: do so every eight seconds or so
       const l = ENVS[S.env].lanes, i = l.indexOf(laneOf(S, S.ego.x)), x = [l[i - 1], l[i + 1]].sort(() => ((S.t | 0) % 2 ? 1 : -1)).find((q) => q !== undefined && laneFree(S, me(S), q, 12, 9)); if (x !== undefined) { M.lane = x; M.moveT = S.t + 4; M.next = S.t + 8; } }
     if (M.mine) { M.mine = 0; M.lane = laneOf(S, S.ego.x); } return; }
