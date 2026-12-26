@@ -24,6 +24,7 @@ export function drive(o) {
       const stop = shoulder && a.role === 'debris' ? 7 : 2.5, cl = e.v - a.u * Math.cos(a.h) * (a.a < -2 ? 0 : 1); if (cl > 0) need = Math.max(need, a.a < -2 ? (e.v ** 2) / (2 * Math.max(d - 2.5 + (a.u ** 2) / (2 * -a.a), 0.5)) : cl ** 2 / (2 * Math.max(d - stop, 0.5)));
     }
     if (f && f.a.role !== 'traffic' && f.gap < 60) still ??= f.a;
+    if (o.looks && ls.includes(M.lane) && M.lane !== laneOf(S, e.x) && Math.abs(e.x - laneOf(S, e.x)) < 0.9 && !clear(M.lane, 4, 3)) { M.lane = laneOf(S, e.x); M.moveT = S.t + 1; } // keeps looking until the car is really on its way over
     if (o.looks && settled && S.t > M.moveT && (!on || seen)) {
       if (seen && E.rear) { const a = S.actors.find((q) => q.id === E.a); if (a && Math.abs(a.x - e.x) < 1.9 && gapBehind(S, a) > 0) turn(side(4, 4)); } // let the fast one through
       else if (seen && E.id === 'overtaker') turn(2);
