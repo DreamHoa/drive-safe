@@ -335,8 +335,9 @@ export const MORE = [
     id: 'curve_line', env: ['rural'], name: '弯道上对向车压线过来',
     tip: '进弯之前就把速度降下来，靠自己这边走，不要贴着中线。对方压过来时先减速，再往右让半个车身，方向要稳。',
     arm(S, E) {
-      const e = S.ego; if (e.v < 8) return false; const u = range(S, 17, 21), D = 390, sm = e.s + (D * e.v) / (e.v + u); if (Math.abs(curve(sm)) < 0.45 || S.actors.some((a) => a.x < -2 && a.role !== 'works' && a.s > e.s + D - 40 && a.s < e.s + D + 60)) return false;
-      S.hold = { x: -3.5 }; E.a = add(S, { kind: pick(S, ['sedan', 'suv', 'hatch', 'mpv']), x: -3.5, lane: -3.5, s: e.s + D, u, h: Math.PI, role: 'crosser' }).id; E.fake = rnd(S) < 0.22; E.to = range(S, -1.55, -1.05); E.back = rnd(S) < 0.4; E.T = range(S, 4.4, 5.5); E.wake = range(S, 4.4, 5.4); // when the other driver notices: too late for someone who just drives on, in time for someone who brakes
+      const e = S.ego; if (e.v < 8) return false; const fog = S.look === 'fog', u = range(S, 17, 21) * (fog ? 0.65 : 1), D = 390, sm = e.s + (D * e.v) / (e.v + u); if (Math.abs(curve(sm)) < 0.45 || S.actors.some((a) => a.x < -2 && a.role !== 'works' && a.s > e.s + D - 40 && a.s < e.s + D + 60)) return false;
+      S.hold = { x: -3.5 }; E.a = add(S, { kind: pick(S, ['sedan', 'suv', 'hatch', 'mpv']), x: -3.5, lane: -3.5, s: e.s + D, u, h: Math.PI, role: 'crosser' }).id; E.fake = rnd(S) < 0.22; E.to = range(S, -1.55, -1.05); E.back = rnd(S) < 0.4; E.T = range(S, 4.4, 5.5) * (fog ? 0.85 : 1); // in fog all of it happens nearer, where its lamps show
+      E.wake = range(S, 4.4, 5.4); // when the other driver notices: too late for someone who just drives on, in time for someone who brakes
     },
     tick(S, E) {
       const c = byID(S, E.a), e = S.ego; if (!c) return cancel(S); const g = gapTo(S, c), T = g / (e.v + c.u); if (E.onset === null && T < E.T + 2 && !E.w) { E.w = 1; c.wob = 0.28; } if (E.onset === null) { if (T > E.T) return; c.wob = 0; if (E.fake) { Object.assign(c, { role: 'traffic', v0: c.u, T: 1.4 }); return cancel(S); } shift(c, E.to, 1.8); live(S, E, c); return; }
