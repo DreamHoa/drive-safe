@@ -217,7 +217,8 @@ export const MORE = [
     tip: '出口附近，忽快忽慢、反复点刹车的车可能在找路。不要跟太近，也不要停在它右边，给它留出一条车道的余地。',
     arm(S, E) {
       const e = S.ego, y = laneOf(S, e.x); if (e.v < 16) return false; const c = S.actors.filter((a) => plain(a) && !a.big && a.u > 17 && (a.x - y < 1 && a.x - y > -4.5) && gapTo(S, a) > berth(S, a) + 6 && gapTo(S, a) < 48 + Math.max(0, e.v - a.u) * 6 && (Math.abs(a.x - y) > 1 || slack(S, a) > 1.2)).sort((p, q) => p.s - q.s)[0]; if (!c || S.actors.some((a) => a.kind === 'slip' && a.s > e.s - 200)) return false;
-      scripted(c); E.c = c.id; E.fake = rnd(S) < 0.2; c.force = 0; const s = Math.max(c.s + c.u * 6.5, e.s + 215); E.p = put(S, 'slip', 7.35, s + SIZE.slip[0] / 2, { out: 1 }).id; put(S, 'sign', 9.7, s + 55, { sign: 'exit' }); put(S, 'sign', 9.7, s - 45, { sign: 'exit1' }); later(S, c, [45, free]);
+      const s = Math.max(c.s + c.u * 6.5, e.s + 215), P = s + 60 - c.u * 1.3, tq = (P - c.s) / c.u; if (S.actors.some((a) => a !== c && a.role === 'traffic' && a.x > c.x + 1 && a.x < 6 && Math.abs(a.s + a.u * tq - P) < 24)) return false; // someone would be in its way when it gets there
+      drop(S, 3.75, 200); if (y < 3) S.hold = { x: 3.75 }; scripted(c); E.c = c.id; E.fake = rnd(S) < 0.2; c.force = 0; E.p = put(S, 'slip', 7.35, s + SIZE.slip[0] / 2, { out: 1 }).id; put(S, 'sign', 9.7, s + 55, { sign: 'exit' }); put(S, 'sign', 9.7, s - 45, { sign: 'exit1' }); later(S, c, [45, free]);
     },
     tick(S, E, tt) {
       const c = byID(S, E.c), p = byID(S, E.p), e = S.ego; if (!c || !p) return cancel(S); if (E.onset !== null) return; const d = p.s - SIZE.slip[0] / 2 + 60 - c.s; // to the last point where it can still turn off
