@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>Drive-Safe 突发路况反应训练</title>
+<meta name="claude:search" content="第一人称自由驾驶模拟游戏，用来练习开车时的反应力。在高速、城市和乡村道路上以 0 到 180 km/h 自由行驶，周围是真实速度的车流，会遇到前车急刹、突然变道、加塞、鬼探头、掉落物、逆行等突发情况，测出反应时间并讲解正确应对。First-person driving hazard and reaction time simulator with live traffic.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--ink:#f4f6f6;--dim:#c3cacd;--panel:rgba(22,27,30,.9);--line:rgba(255,255,255,.16);--red:#e5383b;--green:#35b06f;--sign:#0b6b46;--amber:#f2b632;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:#8fa9bd;color:var(--ink);font:16px/1.55 "PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+[hidden]{display:none!important}h1,h2,h3,p,dl,dd,ol,ul{margin:0;padding:0}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0}#black{pointer-events:none}#black{position:fixed;inset:0;background:#000;opacity:0}
+button{font:inherit;color:inherit;background:rgba(255,255,255,.1);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:8px 18px;cursor:pointer}button:hover{background:rgba(255,255,255,.18)}button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button.main{background:var(--sign);border-color:#fff;font-weight:600;font-size:18px;padding:11px 28px}button.main:hover{background:#0f8457}button[aria-pressed=true]{background:#f4f6f6;color:#15191b}
+.panel{position:fixed;z-index:5;overflow:auto;overscroll-behavior:contain}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body data-mode="load">
+<canvas id="c" tabindex="0" aria-label="驾驶视角画面"></canvas><div id="black"></div>
+
+<style>
+#load{inset:0;display:grid;place-content:center;gap:14px;text-align:center;background:#24303a}#load h1{font-size:32px}#l-track{width:min(320px,70vw);height:6px;border-radius:3px;background:rgba(255,255,255,.18);margin:auto;overflow:hidden}#l-bar{height:100%;width:8%;background:#fff;transition:width .3s}#l-msg{max-width:32em;padding:0 20px;color:var(--dim)}
+</style>
+<div id="load" class="panel"><h1>Drive-Safe</h1><p id="l-msg">正在准备道路和车辆…</p><div id="l-track"><div id="l-bar"></div></div></div>
+
+<style>
+#menu{left:0;top:0;bottom:0;width:min(500px,100%);padding:clamp(22px,5vh,54px) clamp(18px,3vw,42px);background:linear-gradient(90deg,rgba(13,17,20,.9) 72%,rgba(13,17,20,0));display:flex;flex-direction:column;gap:20px}
+#menu h1{font-size:clamp(34px,5vw,48px);line-height:1.08;font-weight:700}#menu>p{max-width:25em;color:#e2e7e8}.row{display:flex;flex-wrap:wrap;gap:8px}.lab{font-size:14px;color:var(--dim);margin-bottom:6px}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;align-items:center}.keys dt{display:flex;gap:4px}kbd{font:600 14px/1 system-ui,sans-serif;background:#f4f6f6;color:#15191b;border-radius:4px;padding:6px 8px;min-width:28px;text-align:center}.fine{font-size:13px;color:var(--dim)}#menu .fine .link{all:unset;cursor:pointer;text-decoration:underline;margin-left:6px;padding:6px 0}#menu .fine .link:focus-visible{outline:2px solid #fff}#past:empty{display:none}
+@media(max-height:900px){#menu{gap:11px;padding-block:16px}#menu .row button:not(.main){min-height:38px;padding:4px 14px}.lab{margin-bottom:3px}#menu h1{font-size:32px}#menu h1 br{display:none}.keys{gap:4px 14px}}
+@media(max-width:560px){#menu{background:rgba(13,17,20,.84)}}
+</style>
+<main id="menu" class="panel" hidden>
+<h1>突发路况<br>反应训练</h1>
+<p>无尽驾驶，0 到 180 km/h 自由开。它会看你正在跟车、超车还是独行，挑合适的时机出状况，每一种都会遇到。</p>
+<div class="row"><button id="go" class="main">开始开车</button><button id="pickone">只练一种情况</button></div>
+<p id="past"></p>
+<div><p class="lab">道路</p><div class="row"><button data-set="env:any">随机</button><button data-set="env:hwy">高速</button><button data-set="env:city">城市</button><button data-set="env:rural">乡村</button></div></div>
+<div><p class="lab">天气</p><div class="row"><button data-set="look:any">随机</button><button data-set="look:day">晴</button><button data-set="look:rain">雨</button><button data-set="look:dusk">黄昏</button><button data-set="look:night">夜</button><button data-set="look:fog">雾</button></div></div>
+<div><p class="lab">难度（地狱：反应时间更短，危险一个接一个）</p><div class="row"><button data-set="level:max">极限</button><button data-set="level:hell">地狱</button></div></div>
+<dl class="keys"><dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd>油门、刹车（空格也是刹车）</dd><dt><kbd>←</kbd><kbd>→</kbd></dt><dd>打方向，松手自动回正</dd><dt><kbd>C</kbd><kbd>Esc</kbd></dt><dd>定速巡航、暂停</dd></dl>
+<div><p class="lab">设置</p><div class="row"><button data-opt="gap">车距显示</button><button data-opt="mirror">后视镜</button><button data-opt="sound">声音</button><button data-opt="lite">流畅优先</button><button class="full">全屏</button></div></div>
+<p class="fine">键盘和屏幕有延迟，按键也不同于脚踩刹车。成绩适合和自己比较，不能代表真实驾驶能力。<button id="cr" class="link">素材来源</button></p>
+</main>
+
+<style>
+#hud{position:fixed;inset:0;z-index:3;pointer-events:none;text-shadow:0 1px 3px rgba(0,0,0,.75)}body:not([data-mode=run]) #hud{display:none}
+#spd{position:absolute;left:50%;bottom:max(18px,3.2vh);transform:translateX(-50%);display:flex;align-items:center;gap:14px}#v{font-size:clamp(38px,6.4vh,60px);line-height:1;font-weight:600;font-variant-numeric:tabular-nums;min-width:2.1ch;text-align:right}#limit{width:46px;height:46px;border-radius:50%;border:5px solid #c4161c;background:#fff;color:#111;display:grid;place-content:center;font-weight:700;font-size:16px;text-shadow:none}
+#info{position:absolute;left:18px;top:12px;font-size:15px;line-height:1.5}#gap{position:absolute;left:50%;bottom:calc(max(18px,3.2vh) + 84px);transform:translateX(-50%);display:flex;gap:16px;font-size:17px;white-space:nowrap;font-variant-numeric:tabular-nums}#gap[data-near="1"] #g-s{color:#ff8a86;font-weight:700}#toast{position:absolute;left:50%;top:16px;transform:translateX(-50%);background:rgba(15,19,22,.78);border-radius:10px;padding:10px 18px;text-align:center;text-shadow:none;max-width:min(92vw,420px)}#toast div{display:flex;gap:18px;justify-content:center;font-size:18px;font-weight:600}#t-g{color:#7fe0ab}#t-n{font-size:15px;color:var(--dim)}#b-cruise{position:absolute;left:92px;top:66px;pointer-events:auto;min-height:40px;padding:4px 14px;background:rgba(15,19,22,.45)}#b-cruise[aria-pressed=true]{background:#f4f6f6;text-shadow:none}#hint{position:absolute;left:50%;bottom:36%;transform:translateX(-50%);font-size:19px;white-space:nowrap}#b-pause{position:absolute;left:18px;top:66px;pointer-events:auto;min-height:40px;padding:4px 14px;background:rgba(15,19,22,.45)}
+#pads{display:none}@media(pointer:coarse){#pads{display:block}#pads button{position:absolute;pointer-events:auto;touch-action:none;background:rgba(15,19,22,.42);font-size:17px;padding:0}#pads .on{background:rgba(255,255,255,.55);color:#111}#t-l,#t-r{bottom:26px;width:76px;height:84px}#t-l{left:14px}#t-r{left:98px}#t-gas{right:14px;bottom:26px;width:76px;height:118px}#t-brk{right:100px;bottom:26px;width:104px;height:84px;border-color:var(--red)}#spd{bottom:126px}#gap{bottom:200px}#hint{bottom:44%}#toast{top:96px}.keys{display:none!important}}
+</style>
+<div id="hud"><div id="info"><div id="place"></div><div><span id="seen"></span>　<span id="clean"></span></div></div><button id="b-pause">暂停</button><button id="b-cruise" aria-pressed="false">定速</button><div id="toast" role="status" hidden><p id="t-n"></p><div><span id="t-r"></span><span id="t-g"></span></div></div><div id="gap" hidden><span id="g-m"></span><span id="g-s"></span><span id="g-r"></span></div><p id="hint"></p><div id="spd"><span id="v">0</span><span>km/h</span><span id="limit" title="限速">120</span></div>
+<div id="pads"><button id="t-l" aria-label="向左">左</button><button id="t-r" aria-label="向右">右</button><button id="t-brk">刹车</button><button id="t-gas">油门</button></div></div>
+
+<style>
+#debrief{right:clamp(0px,2.4vw,32px);top:50%;transform:translateY(-50%);width:min(440px,100%);max-height:96vh;background:var(--panel);border-radius:12px;padding:24px 26px;display:grid;gap:14px}
+#debrief h2{font-size:32px;line-height:1.1}#debrief[data-state=bad] h2{color:#ff8a86}#debrief[data-state=good] h2{color:#7fe0ab}#debrief[data-state=warn] h2{color:#ffd37a}#d-sub:empty{display:none}
+.big{display:flex;align-items:baseline;gap:8px}#d-react{font-size:60px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums}#d-note{font-size:14px;color:var(--dim)}
+#d-list{display:grid;grid-template-columns:1fr 1fr;gap:8px 22px}#d-list div{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding-top:6px;font-size:15px}#d-list dt{color:var(--dim)}#d-list dd{font-variant-numeric:tabular-nums}
+#d-limit{font-size:15px}#d-tip{background:var(--sign);border-radius:8px;padding:12px 14px}
+@media(max-width:600px){#debrief{top:auto;bottom:0;transform:none;border-radius:12px 12px 0 0;padding:18px}#d-react{font-size:44px}#d-list{grid-template-columns:1fr}}
+</style>
+<section id="debrief" class="panel" data-state="bad" hidden aria-live="polite"><div><h2 id="d-h"></h2><p id="d-sub"></p></div><p id="d-name" style="font-weight:600"></p>
+<div id="d-re"><div class="big"><span id="d-react"></span><span id="d-unit"></span></div><p id="d-note"></p></div><dl id="d-list"></dl>
+<p id="d-limit"></p><p id="d-tip"></p><div class="row"><button id="next" class="main">继续开</button><button id="d-end">结束，看成绩</button></div></section>
+
+<style>
+.sheet{inset:0;background:rgba(18,23,26,.95);padding:clamp(18px,4vh,44px) max(16px,calc((100vw - 980px)/2))}.sheet h2{font-size:34px;line-height:1.1;margin-bottom:18px}
+#s-fig{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:16px}#s-fig dd{font-size:clamp(28px,4.4vw,46px);font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}#s-fig dt{font-size:14px;color:var(--dim)}
+#s-rows{list-style:none;margin:20px 0 24px}#s-rows li{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,2fr) 5em 3em;gap:14px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}#s-rows small{color:var(--dim);margin-left:10px;white-space:nowrap}#s-rows .t{height:10px}#s-rows i{display:block;height:100%;background:#dfe5e6;border-radius:2px}#s-rows b{font-weight:500;text-align:right;font-variant-numeric:tabular-nums}#s-rows em{font-style:normal;font-weight:600}.good em{color:#7fe0ab}.bad em{color:#ff8a86}.warn em{color:#ffd37a}
+#l-body section{margin-bottom:24px}#l-body h3{font-size:19px;margin-bottom:10px}#l-body section div{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:8px}#l-body button{text-align:left;display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:52px}#l-body small{color:var(--dim);font-size:13px;white-space:nowrap}
+.cr{max-width:44em;margin-bottom:20px}.cr p{margin-bottom:12px}.cr a{color:#a9d8ff}
+#pause{inset:0;display:grid;place-content:center;gap:12px;background:rgba(12,16,18,.62);text-align:center}
+@media(max-width:600px){#s-fig{grid-template-columns:1fr 1fr}#s-rows li{grid-template-columns:minmax(0,1fr) auto auto}#s-rows .t{display:none}}
+</style>
+<section id="summary" class="panel sheet" hidden><h2>本次成绩</h2><dl id="s-fig"><div><dd id="s-med"></dd><dt>反应时间中位数（秒）</dt></div><div><dd id="s-safe"></dd><dt>成功避开危险</dt></div><div><dd id="s-crash"></dd><dt>碰撞次数</dt></div><div><dd id="s-top"></dd><dt>最长无事故（公里）</dt></div></dl><p id="s-line"></p><ol id="s-rows"></ol><div class="row"><button id="again" class="main">再开一次</button><button id="home">回到首页</button></div></section>
+<section id="list" class="panel sheet" hidden><h2>只练一种情况</h2><div id="l-body"></div><button id="l-back">返回</button></section>
+<section id="credits" class="panel sheet" hidden><h2>素材来源</h2><div class="cr">
+<p>轿车：“Generic Sedan Car”，作者 Márcio Meireles（MMC Works），<a href="https://sketchfab.com/3d-models/generic-sedan-car-58c33766470d46e7b2aed542650494e5">Sketchfab</a>。</p>
+<p>其他乘用车和货车：<a href="https://sketchfab.com/3d-models/kiri-10-low-poly-model-7fd6e15785fa4aa9bfd6e31eb7c97ba6">Kiri '10</a>、<a href="https://sketchfab.com/3d-models/766fd3dd48a949a4817a918bed05604d">Tozzo '98 Tuned</a>、<a href="https://sketchfab.com/3d-models/2866efdfa943484391ef8313768e074d">Urban '10</a>、<a href="https://sketchfab.com/3d-models/055ff8a21b8d4d279debca089e2fafcd">Ace '11</a>、<a href="https://sketchfab.com/3d-models/sigil-07-low-poly-model-22abe5284d4c4b55920b8462eb24a8c1">Sigil '07</a>、<a href="https://sketchfab.com/3d-models/lct-3000-07-low-poly-model-3be03b6a43aa41898c9ca806b8787052">LCT 3000 '07</a>，作者 Daniel Zhabotinsky，<a href="https://sketchfab.com/DanielZhabotinsky">Sketchfab</a>。</p>
+<p>以上车辆按 <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> 使用。改动：去掉标志和原车牌，调整尺寸和朝向，简化网格，压缩贴图，更换颜色，加长货车车厢。</p>
+<p>行人、牛、狗和动作：<a href="https://github.com/microsoft/Microsoft-Rocketbox">Microsoft Rocketbox</a>，MIT 许可。改动：简化网格，压缩贴图。</p>
+<p>树木：<a href="https://github.com/dgreenheck/ez-tree">EZ-Tree</a>（Daniel Greenheck），MIT 许可。路面、草地、泥土、铺装和墙面照片：<a href="https://polyhaven.com">Poly Haven</a>，CC0。</p>
+<p>三维引擎：three.js 和 meshoptimizer，MIT 许可。<a href="licenses.txt">许可全文</a></p></div><button id="cr-back">返回</button></section>
+<section id="pause" class="panel" hidden><h2 style="font-size:34px">已暂停</h2><button id="resume" class="main">继续</button><div class="row" style="justify-content:center"><button data-opt="mirror">后视镜</button><button data-opt="sound">声音</button><button class="full">全屏</button><button id="quit">结束，看成绩</button></div></section>
+<script type="module" src="js/game.js"></script>
+</body></html>

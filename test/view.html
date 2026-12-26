@@ -1,0 +1,7 @@
+<!DOCTYPE html><meta charset=utf8><style>body{margin:0}canvas{display:block;width:100vw;height:100vh}</style><canvas id=c></canvas><script type=module>
+import {World} from '../site/js/world.js';import {createDrive,step,leader} from '../site/js/sim.js';
+const w=new World(document.getElementById('c'));window.W=w;await w.load(()=>{});
+window.shot=(env,look,only,seed,after,v)=>{const S=createDrive({env,look,level:'max',only:only||null,seed});if(!only)S.next=1e9;w.resize(innerWidth,innerHeight);w.setScene(env,look);
+ while(S.t<90){const f=leader(S),e=S.ego;let i={thr:e.v<v/3.6?1:0,brk:0,steer:0};if(f){const s=f.gap-Math.max(0,f.rel)**2/10;if(s<e.v*.8+1.5)i={thr:0,brk:s<e.v*.5?.3:0,steer:0}}const E=S.ev;if(E&&E.onset!==null)i={thr:0,brk:0,steer:0};step(S,i,1/60);if(only?(E&&E.onset!==null&&S.t-E.onset>=after):S.t>=after)break;if(S.state=='done')break}
+ w.pitch=w.roll=0;for(let k=0;k<3;k++)w.sync(S,.6,S.t);w.frame=0;w.render();window.S=S;return {t:S.t,v:S.ego.v*3.6,n:S.actors.length,calls:w.r.info.render.calls,tri:w.r.info.render.triangles}};window.ready=1;
+</script>

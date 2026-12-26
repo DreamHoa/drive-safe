@@ -1,0 +1,3 @@
+{ "name": "drive-safe", "private": true, "type": "module",
+  "scripts": { "serve": "./serve.sh", "test": "node test/sim.test.mjs", "cover": "node test/cover.mjs" },
+  "devDependencies": { "three": "0.188.0", "meshoptimizer": "*", "esbuild": "*", "sharp": "*", "@gltf-transform/core": "*", "@gltf-transform/functions": "*", "@gltf-transform/extensions": "*", "@dgreenheck/ez-tree": "1.1.0" } }
