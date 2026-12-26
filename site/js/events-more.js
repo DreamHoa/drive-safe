@@ -154,8 +154,11 @@ export const MORE = [
   {
     id: 'pothole_hwy', clear: 1, env: ['hwy'], name: '高速路面大坑',
     tip: '前车突然扭一下、颠一下，路上多半有坑。看到深色缺口先减速，旁边没车再小幅绕开；绕不开就把速度降下来，松开刹车直着压过去。',
-    arm(S, E) { return holes(S, E, S.ego.s + 255, [[pick(S, [-0.62, 0.62]), 0, range(S, 1.0, 1.25), range(S, 1.5, 2.3)], [range(S, -1.2, 1.2), range(S, 5, 8), 0.45, 0.6]], 17); },
-    tick(S, E) { const a = byID(S, E.a); if (!a) return cancel(S); if (E.onset === null && gapTo(S, a) < Math.min(room(S, E), 125 * near[S.look])) { if (mine(S, a, 2.3)) live(S, E, a); else cancel(S); } },
+    arm(S, E) {
+      const s = S.ego.s + 255, x = laneOf(S, S.ego.x); if (holes(S, E, s, [[pick(S, [-0.62, 0.62]), 0, range(S, 1.0, 1.25), range(S, 1.5, 2.3)], [range(S, -1.2, 1.2), range(S, 5, 8), 0.45, 0.6]], 17) === false) return false;
+      put(S, 'patch', x, s + 3, { l: 20 }); if (rnd(S) < 0.6) put(S, 'sign', 9.6, s - 110, { sign: 'bump' }); // the broken surface round it shows from further away than the hole
+    },
+    tick(S, E) { const a = byID(S, E.a); if (!a) return cancel(S); if (E.onset === null && gapTo(S, a) < Math.min(room(S, E), 95 * near[S.look])) { if (mine(S, a, 2.3)) live(S, E, a); else cancel(S); } },
   },
   {
     id: 'blowout', sit: 1, env: ['hwy'], name: '前面或旁边的车爆胎',
@@ -216,14 +219,14 @@ export const MORE = [
     id: 'missed_exit', sit: 1, env: ['hwy'], stage: wantLeader, name: '前车错过出口，急刹横切',
     tip: '出口附近，忽快忽慢、反复点刹车的车可能在找路。不要跟太近，也不要停在它右边，给它留出一条车道的余地。',
     arm(S, E) {
-      const e = S.ego, y = laneOf(S, e.x); if (e.v < 16) return false; const c = S.actors.filter((a) => plain(a) && !a.big && a.u > 17 && (a.x - y < 1 && a.x - y > -4.5) && gapTo(S, a) > berth(S, a) + 6 && gapTo(S, a) < 48 + Math.max(0, e.v - a.u) * 6 && (Math.abs(a.x - y) > 1 || slack(S, a) > 1.2)).sort((p, q) => p.s - q.s)[0]; if (!c || S.actors.some((a) => a.kind === 'slip' && a.s > e.s - 200)) return false;
-      const s = Math.max(c.s + c.u * 6.5, e.s + 215), P = s + 60 - c.u * 1.3, tq = (P - c.s) / c.u; if (S.actors.some((a) => a !== c && a.role === 'traffic' && a.x > c.x + 1 && a.x < 6 && Math.abs(a.s + a.u * tq - P) < 24)) return false; // someone would be in its way when it gets there
+      const e = S.ego, y = laneOf(S, e.x); if (e.v < 16) return false; const c = S.actors.filter((a) => plain(a) && !a.big && a.u > 17 && (a.x - y < 1 && a.x - y > -4.5) && gapTo(S, a) > berth(S, a) + 6 && gapTo(S, a) < 75 + Math.max(0, e.v - a.u) * 6 && (Math.abs(a.x - y) > 1 || slack(S, a) > 1.2)).sort((p, q) => p.s - q.s)[0]; if (!c || S.actors.some((a) => a.kind === 'slip' && a.s > e.s - 200)) return false;
+      const s = Math.max(c.s + c.u * 6.5, e.s + 215), P = s + 60 - c.u * 1.3, tq = (P - c.s) / c.u; if (S.actors.some((a) => a !== c && a.role === 'traffic' && a.x > c.x + 1 && a.x < 6 && Math.abs(a.s + a.u * tq - P) < 18)) return false; // someone would be in its way when it gets there
       drop(S, 3.75, 200); if (y < 3) S.hold = { x: 3.75 }; scripted(c); E.c = c.id; E.fake = rnd(S) < 0.2; c.force = 0; E.p = put(S, 'slip', 7.35, s + SIZE.slip[0] / 2, { out: 1 }).id; put(S, 'sign', 9.7, s + 55, { sign: 'exit' }); put(S, 'sign', 9.7, s - 45, { sign: 'exit1' }); later(S, c, [45, free]);
     },
     tick(S, E, tt) {
       const c = byID(S, E.c), p = byID(S, E.p), e = S.ego; if (!c || !p) return cancel(S); if (E.onset !== null) return; const d = p.s - SIZE.slip[0] / 2 + 60 - c.s; // to the last point where it can still turn off
-      if (d > c.u * 3.6) { c.force = d < c.u * 6 ? (tt % 1.7 < 0.6 ? -1.8 : 0.9) : 0; c.ind = d < c.u * 5 && tt % 3 > 1.4 ? 1 : 0; return; }
-      if (d > c.u * 1.7) { c.ind = 0; c.force = 0.3; return; } // seems to have made up its mind to go on
+      if (d > c.u * 3.6) { const keep = clamp((e.v - c.u) * 0.5 + (e.v * 1.7 + berth(S, c) - gapTo(S, c)) * 0.05, -1.4, 1.2); c.force = keep + (d < c.u * 6 ? (tt % 1.7 < 0.6 ? -1.5 : 0.8) : 0); c.ind = d < c.u * 5 && tt % 3 > 1.4 ? 1 : 0; return; } // dawdles, so the player comes up behind
+      if (d > c.u * 1.7) { c.ind = 0; c.force = 0.2; return; } // seems to have made up its mind to go on
       const y = laneOf(S, e.x), g = gapTo(S, c); if (g > e.v * 2.6) E.fake = true; const cross = Math.abs(c.x - y) < 1.5 || c.x < y; if ((E.fake || !cross || !clearRight() || g < berth(S, c, 1.7) + 3) && d > c.u * 0.9 && !E.fake) return; if (E.fake || !cross || g < berth(S, c, 1.7) + 3 || !clearRight()) { later(S, c, [0, free]); return cancel(S); }
       c.ind = 1; c.force = -5.2 * Math.min(1, S.mu + 0.15); shift(c, 7.35, 1.1 + (7.35 - c.x) * 0.24); later(S, c, [1.5, { force: -2 }], [2.6, { role: 'shoulder', force: undefined, a: 0, ind: 1 }], [5, { ind: 0 }], [16, { hidden: true, solid: false }]); live(S, E, c);
       function clearRight() { return !S.actors.some((a) => a !== c && a.role === 'traffic' && a.x > c.x + 1 && a.x < 6 && a.s > c.s - 9 - Math.max(0, a.u - c.u + 4) * 1.6 && a.s < c.s + 18); }
@@ -339,7 +342,7 @@ export const MORE = [
     id: 'pothole_rural', clear: 1, env: ['rural'], name: '乡村路上的坑洼和塌陷',
     tip: '路面颜色突然变深、变花，或者别人都在绕着走，就先减速。看清对面没车再借道绕过去，对面有车就慢慢从坑边压过去。',
     arm(S, E) { const s = S.ego.s + 215, k = pick(S, [1, -1]); if (holes(S, E, s, [[0.5 * k, 0, 1.25, 1.9], [-0.55 * k, 5.5, 0.95, 1.3], [0.75 * k, 10.5, 1.15, 1.6], [-0.9 * k, 14, 0.6, 0.8]], 12.5, 60) === false) return false; put(S, 'patch', 0.1, s + 7, { l: 22 }); if (rnd(S) < 0.5) put(S, 'sign', 4.7, s - 55, { sign: 'bump' }); },
-    tick(S, E) { const a = byID(S, E.a); if (!a) return cancel(S); if (E.onset === null && gapTo(S, a) < Math.min(room(S, E, 1.05), 100 * near[S.look])) { if (mine(S, a, 2.3)) live(S, E, a, ...S.actors.filter((b) => b.kind === 'pothole' && b.s > a.s && b.s < a.s + 16 && b.w > 0.7)); else cancel(S); } },
+    tick(S, E) { const a = byID(S, E.a); if (!a) return cancel(S); if (E.onset === null && gapTo(S, a) < Math.min(room(S, E, 1.05), 72 * near[S.look])) { if (mine(S, a, 2.3)) live(S, E, a, ...S.actors.filter((b) => b.kind === 'pothole' && b.s > a.s && b.s < a.s + 16 && b.w > 0.7)); else cancel(S); } },
   },
   {
     id: 'narrow', clear: 1, env: ['rural'], name: '路变窄，对面正好来车',

@@ -14,10 +14,10 @@ def blade(M_, p, d, L, w, col, bend=0, n=4, z=0, tip=None): # tapered strip in t
 def leaves():
     reset(); S = bpy.context.scene; S.render.film_transparent = True; m = leafmat('l', 0, 0)
     # atlas 1024 x 1024 px = 8 x 8 units. rows: 0-1.6 coconut frond, 1.6-3.2 banana leaf, 3.2-5.2 bamboo spray + rice, 5.2-8 broad leaf clump, dry frond
-    q = Mesh(); g = (.075, .135, .032); y = .85 # coconut frond lying along x, 0..8
-    for i in range(118):
-        t = i / 117; x = .5 + t * 7.2; L = 1.05 * math.sin(math.pi * min(1, .16 + t * .86)) ** .6 * (1 - .55 * t ** 3) * .74 + .05
-        for s in (1, -1): a = .55 + .75 * t + R.uniform(-.07, .07); c = jit(g if t < .93 or R.random() < .5 else (.2, .18, .05)); blade(q, (x, 0, y), (math.cos(.95 - .35 * t), 0, s * math.sin(.95 - .35 * t)), L * 1.1, .075, c, R.uniform(-.06, .1), 4, R.uniform(-.03, .03), (c[0] * 1.5, c[1] * 1.25, c[2]))
+    q = Mesh(); g = (.058, .118, .026); y = .85 # coconut frond lying along x, 0..8: narrow leaflets with air between them
+    for i in range(74):
+        t = i / 73; x = .55 + t * 7.0; L = (.80 * math.sin(math.pi * min(1, .20 + t * .80)) ** .55 * (1 - .45 * t ** 3) + .10) * R.uniform(.9, 1.08)
+        for s in (1, -1): a = 1.0 - .42 * t + R.uniform(-.13, .13); c = jit(g if t < .95 or R.random() < .5 else (.2, .18, .05), .2); L2 = min(L, .80 / math.sin(a)); blade(q, (x + R.uniform(-.03, .03), 0, y), (math.cos(a), 0, s * math.sin(a)), L2, .058, c, R.uniform(-.1, .1), 4, R.uniform(-.03, .03), (c[0] * 1.6, c[1] * 1.3, c[2]))
     blade(q, (0, 0, y), (1, 0, 0), 7.7, .10, (.16, .17, .05), 0, 6, -.06)
     y = 2.45 # banana leaf with wind tears
     for s in (1, -1):

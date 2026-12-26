@@ -4,13 +4,15 @@
 import { World } from '../site/js/world.js';
 const old = location.search.includes('old'), PH = old ? null : await import('../site/js/ph.js');
 const w = (window.W = new World(document.getElementById('c'))); await w.load(() => {});
-if (PH) { await PH.loadPH(); PH.install(w); }
+if (PH && !w.loadCountry) { // stand-in for the country switch of world.js
+  await PH.load(); const C = Object.getPrototypeOf(w); w.buildEnv = (e) => PH.build(e, w); w.growNear = (e, P, z) => C.growNear.call(w, e + '@ph', P * 2, z); w.sync = (S, d, t) => { C.sync.call(w, S, d, t); const u = w.root.userData; u.place(S.ego.s); u.sync(w, S, -S.ego.s); }; w.draw = (c, r, k) => { c.updateMatrixWorld(); w.root.userData.draw(w, c, k); C.draw.call(w, c, r, k); };
+} else if (PH) await w.loadCountry('ph', () => {});
 const L = { sedan: 4.7, suv: 4.75, hatch: 4.2, mpv: 4.5, taxi: 4.55, truck: 9.6, flatbed: 9.6, bus: 11.5 }, COL = [0xe9eaeb, 0x7a1518, 0x1f3a63, 0x1a1c20, 0x8d9297]; let id = 0;
 // o: { env, look, s, x, cars: [[kind, x, metres ahead, extra]], head, frames, free: [x, y, metres ahead, yaw, pitch, fov] }
 window.shot = (o) => {
   const env = o.env || 'rural', look = o.look || 'day', s0 = o.s ?? (env === 'city' ? -4960 : 2130), ego = { s: s0, x: o.x || 0, v: o.v ?? 16, psi: 0, st: 0, p: 0, a: 0, ay: 0, skid: 0 };
   const actors = (o.cars || []).map(([kind, x, ds, more], i) => ({ id: ++id, kind, x, y: 0, s: s0 + ds, u: 14, h: 0, sway: 0, l: L[kind] || 1, w: 1.85, color: COL[i % COL.length], brake: false, ind: 0, hazard: false, role: 'traffic', ...more }));
-  const S = { env, look, side: 'R', ego, actors, t: 20, hit: null }; w.mirrorOn = o.mirror !== false; w.calm = true; w.resize(innerWidth, innerHeight); w.setScene(env, look, 'R'); w.headTarget = o.head || 0;
+  const S = { env, look, side: 'R', ego, actors, t: 20, hit: null }; w.mirrorOn = o.mirror !== false; w.calm = true; w.resize(innerWidth, innerHeight); w.setScene(env, look, 'R', PH ? 'ph' : undefined); w.headTarget = o.head || 0;
   for (let k = 0; k < 40; k++) w.sync(S, 1 / 60, 20 + k / 60);
   const calls = [], tris = [];
   if (o.free) { const [x, y, a, yaw = 0, pitch = 0, fov = 50] = o.free, C = w.cam; w.sync(S, 1 / 60, 21); w.mirrorOn = false; C.position.set(x, y, -s0 - a); C.rotation.set(pitch, yaw, 0); C.fov = fov; C.updateProjectionMatrix(); const v = w.carG.visible; w.hood && (w.carG.scale.setScalar(0.0001)); w.fx.uReflOn.value = 0; w.draw(C, w.rt, 0); w.r.setRenderTarget(null); w.r.render(w.pscene, w.pcam); w.carG.scale.setScalar(1); }

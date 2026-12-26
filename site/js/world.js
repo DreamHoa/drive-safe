@@ -2,6 +2,7 @@
 import * as THREE from '../lib/three.module.js';
 import * as T from './tex.js';
 import { M, build, egoHood, loadModels, FILES, BASE, rb, mesh as part } from './models.js';
+import { buildCabin, mergeG, bar } from './cabin.js';
 
 // ---- Road alignment -------------------------------------------------------
 // The simulation runs along a straight axis; the vertex shader bends the open road
@@ -68,12 +69,6 @@ const NUM = ['sunI', 'amb', 'fog', 'exp', 'cloud', 'wet', 'lamps', 'night', 'rai
 const params = (l) => { const o = { sun: V3(...l.sun).normalize() }; for (const k of NUM) o[k] = l[k] || 0; for (const k of COL) o[k] = col(l[k]); return o; };
 
 const strip = (x0, x1, len, y = 0, uv = 4, seg = 10) => { const n = Math.max(1, Math.round(len / seg)), g = new THREE.PlaneGeometry(x1 - x0, len, 1, n).rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, y, 0); const p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) / uv, -p.getZ(i) / uv); return g; };
-function mergeG(list) { const P = [], N = [], U = []; for (let g of list) { if (g.index) g = g.toNonIndexed(); P.push(g.attributes.position.array); N.push(g.attributes.normal.array); U.push(g.attributes.uv.array); } const cat = (l) => { const o = new Float32Array(l.reduce((a, b) => a + b.length, 0)); let i = 0; for (const x of l) { o.set(x, i); i += x.length; } return o; }; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(cat(P), 3)); g.setAttribute('normal', new THREE.BufferAttribute(cat(N), 3)); g.setAttribute('uv', new THREE.BufferAttribute(cat(U), 2)); return g; }
-// a smooth sheet from f(u, v) -> [x, y, z], u and v running 0..1
-const sheet = (nu, nv, f) => { const P = [], U = [], I = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const q = f(i / nu, j / nv); P.push(...q); U.push(q[0] * 3 + q[1] * 2, q[2] * 3); } for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + nu + 1; I.push(a, b, a + 1, a + 1, b, b + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); return g; };
-// upholstery: a box with all edges softly rounded, smooth to look at
-const pad = (w, h, d, n = 4) => { const e = (v) => Math.sign(v) * Math.abs(v) ** (2 / n); return sheet(28, 18, (i, j) => { const a = i * 6.2832, b = (j - 0.5) * 3.1416; return [e(Math.cos(b)) * e(Math.cos(a)) * w / 2, e(Math.sin(b)) * h / 2, e(Math.cos(b)) * e(Math.sin(a)) * d / 2]; }); };
-const bar = (a, b, w, d, top = 1) => { const v = b.clone().sub(a), g = new THREE.CylinderGeometry(0.5 * top, 0.5, v.length(), 18, 1).scale(w, 1, d); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V3(0, 1, 0), v.normalize())); return g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); }; // oval post between two points
 const box = (w, h, d, x, y, z, ry = 0) => new THREE.BoxGeometry(w, h, d).rotateY(ry).translate(x, y, z);
 
 // ---- Driver and mirrors, in metres from the middle of the car on the ground (x right, z back), left-hand drive.
@@ -96,7 +91,7 @@ export class World {
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(58, 1, 0.1, 6000); this.cam.rotation.order = 'YXZ'; this.scene.add(this.cam); this.rcam = new THREE.PerspectiveCamera(); this.rcam.rotation.order = 'YXZ';
     this.cam.layers.enable(SMALL); this.cam.layers.enable(GROUND);
     this.mir = MIRRORS.map((m) => { const cam = new THREE.PerspectiveCamera(2 * Math.atan(Math.tan(m.fov * Math.PI / 360) * m.h / m.w) * 180 / Math.PI, m.w / m.h, 0.1, 1500); cam.rotation.order = 'YXZ'; cam.layers.enable(GROUND); return { ...m, cam, rt: new THREE.WebGLRenderTarget(256, 128, { samples: 4, type: THREE.HalfFloatType }) }; }); this.mirN = 0;
-    this.side = 'R'; this.sd = 1; this.headTarget = 0; this.head = { x: 0, v: 0 }; this.sway = { pitch: { x: 0, v: 0 }, roll: { x: 0, v: 0 } }; this.things = [];
+    this.side = 'R'; this.sd = 1; this.headTarget = 0; this.carInv = new THREE.Matrix4(); this.head = { x: 0, v: 0 }; this.sway = { pitch: { x: 0, v: 0 }, roll: { x: 0, v: 0 } }; this.things = [];
     this.rrt = new THREE.WebGLRenderTarget(512, 288, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     this.models = new Map(); this.envs = {}; this.envMaps = {}; this.opp = []; this.quality = 1; this.mirrorOn = true; this.frame = 0; this.time = 0; this.pitch = this.roll = 0;
     this.fx = { uWet: { value: 0 }, uRefl: { value: this.rrt.texture }, uRMat: { value: new THREE.Matrix4() }, uTime: { value: 0 }, uReflOn: { value: 0 } };
@@ -219,7 +214,7 @@ export class World {
   }
   // Left-hand traffic: the place is reflected as a whole, then whatever carries writing is reflected once more so it reads normally.
   setSide(side) {
-    this.side = side; const sd = (this.sd = side === 'L' ? -1 : 1); this.carG.scale.x = this.headG.scale.x = this.postU.sd.value = sd; for (const m of this.mir) m.mat.uniforms.sd.value = sd; for (const k in this.trees) for (const q of this.trees[k].inst) q.scale.x = sd;
+    this.side = side; const sd = (this.sd = side === 'L' ? -1 : 1); this.carG.scale.x = this.headG.scale.x = this.postU.sd.value = this.cabin.U.sd.value = sd; for (const m of this.mir) m.mat.uniforms.sd.value = sd; for (const k in this.trees) for (const q of this.trees[k].inst) q.scale.x = sd;
     for (const k in this.envs) { const u = this.envs[k].userData; if (u.side === sd) continue; u.side = this.envs[k].scale.x = sd; for (const q of u.text) q.scale.x = sd; for (const g of u.shops) { const a = g.attributes.uv; for (let i = 0; i < a.count; i++) a.setX(i, -a.getX(i)); a.needsUpdate = true; } }
   }
   gantries(root) {
@@ -249,26 +244,8 @@ export class World {
   // ---- the car around the driver
   buildCar() {
     const c = (this.carG = new THREE.Group()); this.scene.add(c); this.hood = egoHood(0x20262b); this.hood.position.y = -0.085; c.add(this.hood);
-    // Cabin materials write alpha 0, which tells the final image pass that no rain-covered glass lies in front of them.
-    const inside = (m) => { m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a = 0.;'); }; m.customProgramCacheKey = () => 'inside'; return m; };
-    const nt = T.canvasTex(256, 256, (q) => { q.fillStyle = '#8080ff'; q.fillRect(0, 0, 256, 256); for (let i = 0; i < 5200; i++) { q.fillStyle = `rgba(${T.rr(90, 166)},${T.rr(90, 166)},255,.5)`; q.fillRect(T.rand() * 256, T.rand() * 256, 3, 3); } }, { srgb: false, repeat: true }), std = (o, k = 0.35) => inside(new THREE.MeshStandardMaterial({ normalMap: nt, normalScale: new THREE.Vector2(k, k), envMapIntensity: 0.6, side: THREE.DoubleSide, ...o }));
-    const soft = std({ color: 0x1a1b1d, roughness: 0.88 }), cloth = std({ color: 0x26282b, roughness: 0.97 }, 0.9), liner = std({ color: 0x77746d, roughness: 0.95, envMapIntensity: 1.3 }, 0.2), add = (geo, mat, x = 0, y = 0, z = 0) => { const o = part(geo, mat, x, y, z, false); c.add(o); return o; };
-    // dashboard with the instrument hood in front of the driver, rolled over at the near edge and dropping to the floor
-    const dash = sheet(36, 15, (i, j) => { const u = i * 2 - 1, x = u * 0.93, t = Math.min(1, j * 1.25), low = Math.max(0, j - 0.8) * 5, dome = 0.045 * Math.exp(-(((x + 0.36) / 0.21) ** 2)) * Math.min(1, Math.max(0, (t - 0.42) * 5)); return [x, 0.822 - 0.012 * u * u - 0.05 * t * t + dome * (1 - low) - 0.5 * low, -0.5 + 0.12 * u * u + t * 0.98 + Math.sin(Math.min(1, low * 4) * 1.57) * 0.03 - low * 0.1]; });
-    // doors: window ledge, trim, armrest. The ledge is the line you look over at the lane next to you.
-    const prof = [[0.03, -0.12], [0.012, -0.02], [0, 0], [-0.03, 0.008], [-0.07, 0.002], [-0.09, -0.025], [-0.1, -0.09], [-0.1, -0.2], [-0.125, -0.225], [-0.16, -0.23], [-0.165, -0.26], [-0.12, -0.29], [-0.11, -0.45], [-0.12, -0.7]], zs = [-0.36, 0.05, 0.4, 0.9, 1.28, 1.8, 2.25], wy = [0.77, 0.892, 0.92, 0.935, 0.942, 0.952, 0.965];
-    const door = (s) => sheet(prof.length - 1, zs.length - 1, (i, j) => { const [dx, dy] = prof[Math.round(i * (prof.length - 1))], k = Math.round(j * (zs.length - 1)); return [s * (0.885 + dx), wy[k] + dy, zs[k]]; });
-    const A = (s) => [V3(s * 0.97, 0.7, -0.083), V3(s * 0.68, 1.5, 0.66)], B = (s) => [V3(s * 0.86, 0.9, 1.26), V3(s * 0.695, 1.52, 1.28)], C = (s) => [V3(s * 0.85, 0.94, 2.25), V3(s * 0.66, 1.5, 1.95)];
-    add(mergeG([dash, door(-1), door(1), sheet(2, 2, (i, j) => [i * 1.9 - 0.95, 0.34, 0.35 + j * 2]), ...[-1, 1].flatMap((s) => [bar(...B(s), 0.055, 0.1), bar(...C(s), 0.06, 0.2)])]), soft);
-    this.posts = [-1, 1].map((s) => add(bar(...A(s), 0.034, 0.055), soft)); // front pillars, apart so a narrow screen can pull them in
-    // a skirt under the rear edge of the bonnet (same curve as egoHood) so the road does not show through the slot
-    add(sheet(32, 1, (i, j) => { const u = i * 2 - 1; return [u * 0.9, j ? 0.5 : 0.808 - 0.055 * Math.abs(u) ** 5 + 0.022 * Math.exp(-(((Math.abs(u) - 0.6) / 0.09) ** 2)), -0.56]; }), soft);
-    // roof lining and its edge above the side windows
-    add(mergeG([sheet(8, 6, (i, j) => { const u = i * 2 - 1; return [u * 0.72, 1.525 - 0.02 * u ** 4 + 0.02 * (1 - u * u), 0.62 + j * 1.7]; }), bar(V3(-0.7, 1.51, 0.64), V3(0.7, 1.51, 0.64), 0.06, 0.09), ...[-1, 1].map((s) => bar(V3(s * 0.695, 1.5, 0.62), V3(s * 0.67, 1.5, 2.1), 0.05, 0.05))]), liner);
-    // passenger seat, and the driver's own behind the shoulder
-    const seat = (x) => [pad(0.5, 0.64, 0.17).rotateX(-0.3).translate(x, 0.81, 1.36), pad(0.25, 0.17, 0.11, 3).rotateX(-0.2).translate(x, 1.195, 1.48), pad(0.5, 0.17, 0.54).translate(x, 0.5, 0.98), new THREE.CylinderGeometry(0.007, 0.007, 0.16, 8).translate(x - 0.06, 1.1, 1.46), new THREE.CylinderGeometry(0.007, 0.007, 0.16, 8).translate(x + 0.06, 1.1, 1.46)]; this.cabin = [soft, cloth, liner]; for (const q of this.cabin) q.emissive.set(0x2a3038), (q.emissiveIntensity = 0); add(mergeG([...seat(0.37), ...seat(-0.37), rb(0.2, 0.3, 0.9, 0.05).translate(0, 0.5, 0.9), pad(1.3, 0.55, 0.18).rotateX(-0.35).translate(0, 0.82, 2.2)]), cloth);
-    const chrome = inside(M.chrome.clone()), w = (this.wheel = new THREE.Group()), lea = std({ color: 0x141416, roughness: 0.62, side: THREE.FrontSide }, 0.25); w.add(part(new THREE.TorusGeometry(0.186, 0.0165, 16, 72), lea, 0, 0, 0, false)); w.add(part(rb(0.17, 0.12, 0.05, 0.04), lea, 0, -0.02, -0.02, false)); for (const s of [-1, 1]) w.add(part(rb(0.12, 0.035, 0.02, 0.012), chrome, s * 0.12, -0.005, -0.01, false)); const tilt = new THREE.Group(); tilt.position.set(-0.36, 0.815, 0.56); tilt.rotation.x = -0.42; tilt.add(w); c.add(tilt);
-    this.buildMirrors(c, soft);
+    const k = (this.cabin = buildCabin(c)); this.wheel = k.wheel; this.posts = k.posts; for (const q of k.lit) q.emissive.set(0x2a3038);
+    this.buildMirrors(c, k.soft);
     this.body = build({ id: 0, kind: 'sedan', color: 0x20262b }); this.body.visible = false; this.scene.add(this.body); // the player's own car as the door mirrors see it
   }
   buildMirrors(c, soft) {
@@ -290,6 +267,13 @@ export class World {
         const z = m.side < 0 ? 1 : 1.3; g.add(part(hull(m.w + rim * 2.6, m.h + rim * 2.6, 0.085 * z, 0.026), this.hood.material, 0, 0, -0.018, false)); g.add(m.side < 0 ? part(bar(V3(m.w * 0.3, -m.h * 0.36, -0.045), V3(0.15, -0.12, -0.03), 0.075, 0.035), soft, 0, 0, 0, false) : part(bar(V3(-0.13, -0.36, -0.05), V3(-m.w * 0.2, -m.h * 0.3, -0.08), 0.19, 0.06, 0.42), this.hood.material, 0, 0, 0, false)); }
       g.rotation.order = 'YXZ'; const dx = EYE[0] - m.at[0], dz = EYE[2] - m.at[2]; g.rotation.set(inn ? 0.1 : -0.06, Math.atan2(dx, dz) / 2, inn ? -0.055 : m.side < 0 ? -0.03 : 0.015); c.add(g); // half-way between the driver's eye and straight back
     });
+  }
+  // instruments: needles follow with a little inertia, the figures change five times a second as in a real car
+  dash(S, dt) {
+    const e = S.ego, u = this.cabin.U, k = this.fresh ? 1 : Math.min(1, dt * 14), n = Math.abs(e.v); u.v.value += (n - u.v.value) * k; u.rpm.value += ((e.rpm ?? 800 + n * 55) - u.rpm.value) * k; u.s.value = (e.s * 0.6) % 9200;
+    if (this.fresh || this.time - (this.dashT ?? -1) > 0.2 || this.time < this.dashT) { this.dashT = this.time; const v = Math.round(n * 3.6); u.dg.value.set(v > 99 ? Math.floor(v / 100) : -1, v > 9 ? Math.floor(v / 10) % 10 : -1, v % 10); }
+    const on = (this.time * 1.45) % 1 < 0.52, i = (e.ind || 0) * this.sd; u.ind.value.set(on && (i < 0 || e.hazard) ? 1 : 0, on && (i > 0 || e.hazard) ? 1 : 0); u.abs.value = e.abs && (this.time * 3) % 1 < 0.6 ? 1 : 0; // the arrows and the lamp blink like the real ones
+    u.sun.value.copy(this.P.sun).transformDirection(this.carInv.copy(this.carG.matrixWorld).invert()); this.cabin.veil.visible = !this.lite;
   }
   // ---- rain: world-fixed falling drops drawn as motion streaks, plus splashes on the road
   buildRain() {
@@ -324,7 +308,7 @@ export class World {
   drift(look, secs) { if (look === this.look) return; this.from = params(LOOK[this.look]); for (const k of NUM) this.from[k] = this.P[k]; for (const k of COL) this.from[k].copy(this.P[k]); this.from.sun.copy(this.P.sun); this.to = params(LOOK[look]); this.next = look; this.k = 0; this.secs = secs; this.envFor(look); }
   applyLook(swap) {
     const p = this.P, m = this.m; this.skyParams(p); this.scene.fog.color.copy(p.hor); this.scene.fog.density = p.fog * (this.env === 'city' && this.look !== 'fog' ? 1.5 : 1); this.r.toneMappingExposure = p.exp; this.sun.color.copy(p.sunC); this.sun.intensity = p.sunI; if (swap) this.scene.environment = this.envFor(this.look); this.scene.environmentIntensity = p.amb; this.fx.uWet.value = p.wet; this.town.intensity = this.env === 'city' ? p.night * 0.55 : 0;
-    m.lamp.emissiveIntensity = p.night * 9 + (p.lamps - p.night) * 3; m.pool.opacity = p.night * 0.26 + Math.max(0, p.lamps - p.night) * 0.05; this.fac.forEach((f, i) => (f.emissiveIntensity = p.night * 0.75 + Math.max(0, p.lamps - p.night) * 0.3)); this.cabin.forEach((q) => (q.emissiveIntensity = p.night * 0.2)); this.shop.forEach((s) => (s.emissiveIntensity = p.night * 0.95 + Math.max(0, p.lamps - p.night) * 0.6)); m.white.roughness = m.yellow.roughness = 0.55 - p.wet * 0.3; this.hillM && this.hillM.color.copy(p.hor).lerp(col(0x5b7280).lerp(col(0x05080c), p.night), Math.max(0, 0.38 - p.fog * 60) + p.night * 0.3); for (const s of this.heads) s.intensity = p.night * 78 + Math.max(0, p.lamps - p.night) * 14; this.rainU.k.value = p.rain; this.rain.visible = this.splash.visible = p.rain > 0.02; this.rainU.c.value.copy(p.hor).lerp(col(0xffffff), 0.35); this.postU.rain.value = p.rain; this.postU.bloom.value = 0.05 + p.lamps * 0.1;
+    m.lamp.emissiveIntensity = p.night * 9 + (p.lamps - p.night) * 3; m.pool.opacity = p.night * 0.26 + Math.max(0, p.lamps - p.night) * 0.05; this.fac.forEach((f, i) => (f.emissiveIntensity = p.night * 0.75 + Math.max(0, p.lamps - p.night) * 0.3)); this.cabin.lit.forEach((q) => (q.emissiveIntensity = p.night * 0.2)); { const u = this.cabin.U; u.lum.value = (0.78 - 0.5 * p.lamps) / p.exp; u.night.value = p.night; u.veil.value.copy(p.hor).lerp(p.zen, 0.5).multiplyScalar(0.05 * p.amb * (1 - p.night * 0.6)); u.veilSun.value.copy(p.sunC).multiplyScalar(p.sunI * 0.018); this.cabin.wiper.visible = p.rain < 0.02; } this.shop.forEach((s) => (s.emissiveIntensity = p.night * 0.95 + Math.max(0, p.lamps - p.night) * 0.6)); m.white.roughness = m.yellow.roughness = 0.55 - p.wet * 0.3; this.hillM && this.hillM.color.copy(p.hor).lerp(col(0x5b7280).lerp(col(0x05080c), p.night), Math.max(0, 0.38 - p.fog * 60) + p.night * 0.3); for (const s of this.heads) s.intensity = p.night * 78 + Math.max(0, p.lamps - p.night) * 14; this.rainU.k.value = p.rain; this.rain.visible = this.splash.visible = p.rain > 0.02; this.rainU.c.value.copy(p.hor).lerp(col(0xffffff), 0.35); this.postU.rain.value = p.rain; this.postU.bloom.value = 0.05 + p.lamps * 0.1;
   }
   setOpposite() { for (const o of this.opp) this.scene.remove(o.g); this.opp = []; if (this.env !== 'hwy') return; for (let i = 0; i < 9; i++) { const kind = ['sedan', 'truck', 'suv', 'hatch', 'sedan', 'truck', 'mpv', 'suv', 'sedan'][i], g = build({ id: i, kind, color: T.choose([0xe9eaeb, 0x1a1c20, 0x8d9297, 0x7a1518, 0x1f3a63]) }); g.rotation.y = Math.PI; const x = kind === 'truck' ? -21.2 : T.choose([-13.7, -17.5]); this.scene.add(g); this.opp.push({ g, x, z: i * 95 - 190 + T.rr(0, 50), v: kind === 'truck' ? 24 : x > -15 ? 33 : 29 }); } }
   resize(w, h) {
@@ -348,11 +332,11 @@ export class World {
     const soft = this.calm ? 0.35 : 1, rough = this.env === 'rural' ? 1.5 : 1, hy = this.calm ? 0 : (b(7.3, 0) + b(11.9, 1) * 0.5) * Math.min(1, e.v / 30) * 0.0009 * rough, pitch = (this.pitch = this.spring(this.sway.pitch, e.a * (e.a < 0 ? 0.0046 : 0.0044) * soft, 1.5, 0.62, dt)), roll = (this.roll = this.spring(this.sway.roll, e.ay * 0.0062 * soft, 1.7, 0.7, dt));
     const buzz = this.calm ? 0 : Math.min(1, e.abs || 0) * Math.min(1, e.v / 3) * Math.sin(time * 94); // ABS: 15 pulses a second through floor and wheel, only while it works
     let sx = 0, sy = 0; if (S.hit && !this.calm) { const k = Math.exp(-(S.t - S.hit.t) * 5) * Math.min(1, S.hit.speed / 14); sx = (Math.random() - 0.5) * 0.06 * k; sy = (Math.random() - 0.5) * 0.06 * k; }
-    this.carG.position.set(ex, hy * 0.7 + buzz * 0.0012, z); this.carG.rotation.set(pitch + buzz * 0.0007, -yaw, roll * sd, 'YXZ'); this.carG.updateMatrixWorld(); this.headG.position.copy(this.carG.position); this.headG.rotation.copy(this.carG.rotation); this.wheel.rotation.z = -e.st * (0.35 + 1.1 / (1 + e.v * 0.16));
+    this.carG.position.set(ex, hy * 0.7 + buzz * 0.0012, z); this.carG.rotation.set(pitch + buzz * 0.0007, -yaw, roll * sd, 'YXZ'); this.carG.updateMatrixWorld(); this.headG.position.copy(this.carG.position); this.headG.rotation.copy(this.carG.rotation); this.wheel.rotation.z = this.cabin.U.spin.value = -e.st * (0.35 + 1.1 / (1 + e.v * 0.16)); this.dash(S, dt);
     // Head: a critically damped glance, about 0.2 s each way. The eyes sit in front of the neck, so they travel a little too, and the view widens as peripheral vision takes over.
     { const H = this.head, to = Math.max(-1.9, Math.min(1.9, this.headTarget || 0)), w = Math.abs(to) < Math.abs(H.x) ? 31 : 27, d = H.x - to, q = (H.v + w * d) * dt, k = Math.exp(-w * dt); H.x = to + (d + q) * k; H.v = (H.v - w * q) * k; }
     const hd = this.head.x, turn = Math.min(1, Math.abs(hd) / 1.1), ts = turn * turn * (3 - 2 * turn), c = Math.cos(hd), n = Math.sin(hd), fov = this.fov + (C.aspect > 1 ? 8 * ts : 0); this.postU.turn.value = turn; if (Math.abs(C.fov - fov) > 0.01) { C.fov = fov; C.updateProjectionMatrix(); }
-    C.position.set(EYE[0] + n * 0.1 - (roll / 0.0062) * 0.003, EYE[1], EYE[2] + 0.1 - c * 0.1 - ts * 0.05 + (pitch / 0.0045) * 0.0025).applyMatrix4(this.carG.matrixWorld);
+    C.position.set(EYE[0] + n * 0.1 - (roll / 0.0062) * 0.003, EYE[1], EYE[2] + 0.1 - c * 0.1 - ts * 0.05 + (pitch / 0.0045) * 0.0025); this.cabin.U.eye.value.copy(C.position); C.position.applyMatrix4(this.carG.matrixWorld);
     // the neck levels out part of the car's movement; what is left is split over the way the head is facing
     const p = pitch * 0.6 + buzz * 0.0011, r = roll * 0.5; C.rotation.set(0.036 - 0.075 * ts + p * c + r * n + sy, -yaw - (hd + e.st * 0.014) * sd + sx, (r * c - p * n) * sd);
     const f = this.root.userData, first = Math.round(e.s / f.P); f.tiles.forEach((t, i) => (t.position.z = -(first + i - f.back) * f.P)); if (f.hills) f.hills.position.set(0, 0, z); for (const k of f.marks) k.g.position.z = -((Math.floor((e.s - k.off - 280) / k.every) + 1) * k.every + k.off); this.growNear(this.env, f.P, z); // a sign moves on once it is 280 m behind, out of the mirrors

@@ -85,7 +85,7 @@ board(0, 0x0d6f86, 0x3cc2b4, 'SARAP!', 'Bagong timpla, panalo sa lasa', 'pay', 0
 board(1, 0xf0b51c, 0xf7dd62, 'AD SPACE', 'AVAILABLE · 12 m x 18 m', 'anton', 0x9c1616)
 board(2, 0x2a2350, 0x8a3f86, 'BAHAY MO, TUNAY NA IYO', 'House & lot near Metro Manila', 'osw', 0xfff0d2, 0xd8b04a)
 board(3, 0xe9ece8, 0x9fc6de, 'Biyaheng Ligtas', 'Seatbelt muna bago alis', 'lob', 0x1f4f98)
-for i, (bg, fg, t, s) in enumerate(((0x2a62a8, 0xf1efe6, 'LAPID PAINTS', 'Matibay · Mura'), (0xb5402c, 0xf4e6c6, 'KAPE BARAKO', 'Ang almusal ng bayan'))): im = Image.new('RGB', (506, 260), C(bg)); d = ImageDraw.Draw(im); d.rectangle((14, 14, 492, 246), outline=C(fg), width=6); text(d, t, (36, 40, 470, 150), 'slab', C(fg)); text(d, s, (60, 172, 446, 218), 'pac', C(fg)); A.add('mural%d' % i, wear(im, 1.1, 0, .35))
+for i, (bg, fg, t, s) in enumerate(((0x2a62a8, 0xf1efe6, 'TIBAY PAINTS', 'Makulay · Mura'), (0xb5402c, 0xf4e6c6, 'KAPE BARAKO', 'Ang almusal ng bayan'))): im = Image.new('RGB', (506, 260), C(bg)); d = ImageDraw.Draw(im); d.rectangle((14, 14, 492, 246), outline=C(fg), width=6); text(d, t, (36, 40, 470, 150), 'slab', C(fg)); text(d, s, (60, 172, 446, 218), 'pac', C(fg)); A.add('mural%d' % i, wear(im, 1.1, 0, .35))
 for i, (bg, fg, t) in enumerate(((0xf5f3ec, 0xb51f1f, 'MALIGAYANG PAGDATING'), (0x1f5fae, 0xffffff, 'BARANGAY SAN ROQUE'), (0xf2f2ea, 0x1f4f98, 'WAITING SHED'), (0xf0efe6, 0x8c2a1c, 'BAWAL TUMAWID DITO'))): im = Image.new('RGB', (506, 72), C(bg)); d = ImageDraw.Draw(im); text(d, t, (16, 12, 490, 60), 'arch', C(fg)); A.add('name%d' % i, wear(im, .6, .15))
 A.finish(); A.im.save(OUT + 'shop.webp', quality=82, method=6)
 # ---- road signs

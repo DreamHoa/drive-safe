@@ -153,7 +153,8 @@ class Asset:
         for pts, uv, isl, m, sm in low: F.append(range(len(V), len(V) + len(pts))); V += [(p[0] - off, p[1], p[2]) for p in pts]; UV += [s.uv(isl, *q) for q in uv]; SM.append(sm)
         lm.from_pydata(V, [], F); u = lm.uv_layers.new(name='UVMap'); u.data.foreach_set('uv', np.array(UV, np.float32).ravel()); lm.polygons.foreach_set('use_smooth', SM); lo = bpy.data.objects.new(name, lm); bpy.context.scene.collection.objects.link(lo)
         bm = bmesh.new(); bm.from_mesh(lm); bmesh.ops.remove_doubles(bm, verts=[v for v in bm.verts if any(f.smooth for f in v.link_faces)], dist=1e-5); bm.to_mesh(lm); bm.free(); return lo # smooth cylinders need shared corners
-    def split(s): return [s.lowmesh(n, s.low[a:b], off) for n, a, b, off in s.groups]
+    def split(s): # (separate objects, for export)
+        return [s.lowmesh(n, s.low[a:b], off) for n, a, b, off in s.groups]
     def meshes(s):
         s.close(); lo = s.lowmesh(s.name, s.low)
         hm = bpy.data.meshes.new(s.name + '_h'); V = []; F = []; MI = []; ms = []; idx = lambda m: ms.index(m) if m in ms else (ms.append(m), len(ms) - 1)[1]

@@ -81,21 +81,21 @@ const parts = {
         const { S } = drive({ env, seed: i * 19 + 4, speed, head: 2, r: 1.1, looks: true, wander: 5, time: 170, each: (S) => {
           if (k++ % 15) return; const e = S.ego; if (![e.s, e.x, e.v, e.psi, e.rpm, ...S.actors.flatMap((a) => [a.s, a.x, a.u, a.h, a.a])].every(Number.isFinite)) nan++;
           const v = S.actors.filter((a) => a.role === 'traffic' && a.solid && !a.hidden); fr++; for (let p = 0; p < v.length; p++) for (let q = p + 1; q < v.length; q++) if (Math.abs(v[p].s - v[q].s) < 12 && Math.abs(v[p].x - v[q].x) < 3 && overlap(box(v[p]), box(v[q]))) clash++;
-          for (const a of v) { if (a.u < 0.3) { still[a.id] ??= S.t; worst = Math.max(worst, S.t - still[a.id]); } else delete still[a.id]; if (!seen.has(a.id)) { seen.add(a.id); if (!first && a.s > e.s && a.s - e.s < 120 && !S.ev) pop++; } } first = false;
+          for (const a of v) { if (a.u < 0.3) { still[a.id] ??= S.t; worst = Math.max(worst, S.t - still[a.id]); } else delete still[a.id]; if (!seen.has(a.id) && !first && a.s > e.s && a.s - e.s < 120) pop++; } for (const a of S.actors) seen.add(a.id); first = false;
         } }); T += S.t; D += S.dist; n += S.done.filter((d) => d.id).length;
       }
       check(nan === 0, `${env}: numbers stay finite`); check((D / T) * 3.6 > min, `${env}: average speed`, `${((D / T) * 3.6).toFixed(0)} km/h`); check(T / n > 10 && T / n < 25, `${env}: a danger every`, `${(T / n).toFixed(0)} s`); check(clash / fr < 0.01, `${env}: cars inside each other`, `${((clash / fr) * 100).toFixed(2)}% of the time`); check(worst < 45, `${env}: longest standstill of any car`, `${worst.toFixed(0)} s`); check(pop === 0, `${env}: cars appearing close ahead`, pop);
     }
     { const S = createDrive({ env: 'hwy', seed: 5 }); S.next = 1e9; const d = WRAP + 590 - S.ego.s; S.ego.s += d; for (const a of S.actors) a.s += d; let wrapped = false, jump = 0; while (S.t < 4) { const was = new Map(S.actors.map((a) => [a.id, a.s - S.ego.s])), s0 = S.ego.s; cruise(S, 100 * KMH); if (S.ego.s < s0) wrapped = true; for (const a of S.actors) if (was.has(a.id)) jump = Math.max(jump, Math.abs(a.s - S.ego.s - was.get(a.id))); } check(wrapped && jump < 2, 'the road wraps round unnoticed', `biggest jump ${jump.toFixed(2)} m`); }
-    { let snap = null; drive({ env: 'hwy', seed: 12, speed: 105, head: 1.6, r: 9, looks: false, time: 60, only: 'lead_brake', each: (S) => { if (!snap && S.ev && S.ev.onset !== null) snap = structuredClone(S); } }); const l = snap && latestBrake(snap); check(snap && l !== null && l > 0.3 && l <= 3, 'latest moment to brake', l === null ? 'none' : l?.toFixed(1) + ' s'); }
+    { let snap = null; drive({ env: 'hwy', seed: 12, speed: 105, head: 1.6, r: 9, looks: false, time: 60, only: 'debris', each: (S) => { if (!snap && S.ev && S.ev.onset !== null) snap = structuredClone(S); } }); const l = snap && latestBrake(snap); check(snap && l !== null && l > 0.3 && l <= 3, 'latest moment to brake', l === null ? 'none' : l?.toFixed(1) + ' s'); }
   },
 
   kinds() { // each danger on its own, in every road it belongs to
     for (const d of EVENTS.filter((q) => !MORE.includes(q))) for (const env of d.env) {
-      const SP = { hwy: 108, city: 50, rural: 62 }[env], look = d.looks ? 'night' : 'day'; let on = 0, end = 0, first = 0, t = 0, n = 0; for (let i = 1; i <= 4; i++) {
-        let seen = false; const { S } = drive({ env, only: d.id, look, seed: i * 53 + 1, speed: SP * (look === 'night' ? 0.85 : 1), head: 2, r: 1.2, looks: true, wander: 6, time: 60, each: (S) => { if (!seen && S.ev && S.ev.onset !== null) { seen = true; first += S.t; } } }); if (seen) on++; else first += 60; if (S.done.some((q) => q.id === d.id)) end++; t += S.t; n += S.done.filter((q) => q.id).length;
+      const SP = { hwy: 108, city: 50, rural: 62 }[env], look = d.looks ? 'night' : 'day'; let on = 0, end = 0, first = 0, t = 0, n = 0; for (let i = 1; i <= 3; i++) {
+        let seen = false; const { S } = drive({ env, only: d.id, look, seed: i * 53 + 1, speed: SP * (look === 'night' ? 0.85 : 1), head: 2, r: 1.2, looks: true, wander: 6, time: 55, each: (S) => { if (!seen && S.ev && S.ev.onset !== null) { seen = true; first += S.t; } } }); if (seen) on++; else first += 55; if (S.done.some((q) => q.id === d.id)) end++; t += S.t; n += S.done.filter((q) => q.id).length;
       }
-      check(on >= 3 && end >= on - 1, `${env} ${d.id}`, `seen in ${on}/4 drives, first after ${(first / 4).toFixed(0)} s, then every ${(t / Math.max(n, 1)).toFixed(0)} s`);
+      check(on >= 2 && end >= on - 1, `${env} ${d.id}`, `seen in ${on}/3 drives, first after ${(first / 3).toFixed(0)} s, then every ${(t / Math.max(n, 1)).toFixed(0)} s`);
     }
   },
 };

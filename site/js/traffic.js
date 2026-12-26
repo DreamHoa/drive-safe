@@ -24,13 +24,24 @@ export const LEVELS = {
 };
 
 export const SIZE = {
-  sedan: [4.7, 1.82], suv: [4.75, 1.9], hatch: [4.2, 1.78], mpv: [4.5, 1.83], taxi: [4.55, 1.8],
+  sedan: [4.7, 1.82], suv: [4.75, 1.9], hatch: [4.2, 1.78], mpv: [4.5, 1.83], taxi: [4.55, 1.8], ev: [4.86, 1.89], old90: [4.4, 1.74],
   truck: [9.6, 2.6], flatbed: [9.6, 2.6], bus: [11.5, 2.5], tricycle: [2.9, 1.2],
   scooter: [1.8, 0.7], person: [0.45, 0.5], child: [0.4, 0.42], dog: [0.95, 0.35], cow: [2.2, 0.75],
   ball: [0.24, 0.24], box: [0.8, 0.8], tyre: [0.75, 0.9], plank: [0.5, 1.7], door: [0.14, 1.05],
 };
 const COLORS = [0xe9eaeb, 0xe9eaeb, 0x1a1c20, 0x1a1c20, 0x8d9297, 0x5b6168, 0x7a1518, 0x1f3a63, 0xb9b3a5, 0x274038];
-export const CARS = ['sedan', 'suv', 'hatch', 'sedan', 'mpv'];
+// Which cars people drive in 2026, as weights per road. A new model needs a line in SIZE and a weight here
+// (and in FAST if someone in a hurry may drive it); lorries and buses are added by the lanes themselves.
+export const MIX = {
+  hwy: { sedan: 30, suv: 25, hatch: 7, mpv: 12, ev: 25, old90: 1 },
+  city: { sedan: 22, suv: 18, hatch: 9, mpv: 8, ev: 25, taxi: 17, old90: 1 },
+  rural: { sedan: 27, suv: 25, hatch: 12, mpv: 12, ev: 20, old90: 4 },
+};
+const FAST = { sedan: 40, suv: 30, ev: 30 }; // what comes up from behind at 150-180 km/h
+export const CARS = ['sedan', 'sedan', 'suv', 'suv', 'hatch', 'mpv', 'ev', 'ev']; // plain list for a quick pick
+export function weighted(S, table) { let r = rnd(S) * Object.values(table).reduce((a, b) => a + b, 0); for (const k in table) if ((r -= table[k]) < 0) return k; return Object.keys(table)[0]; }
+export const carKind = (S) => weighted(S, MIX[S.env]);
+export const fastKind = (S) => weighted(S, FAST);
 
 export function rnd(S) {
   let t = (S.seed = (S.seed + 0x6d2b79f5) | 0);
@@ -43,9 +54,11 @@ export const pick = (S, list) => list[Math.floor(rnd(S) * list.length)];
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export function add(S, o) {
-  const [l, w] = SIZE[o.kind];
+  const [l, w] = SIZE[o.kind], paint = () => pick(S, COLORS); let color = paint();
+  // no two identical cars close to each other
+  if (MIX[S.env][o.kind] && o.kind !== 'taxi') for (let i = 0; i < 6 && S.actors.some((b) => b.kind === o.kind && b.color === color && Math.abs(b.s - o.s) < 120); i++) color = paint();
   // rt: this driver's reaction time to what the player does
-  const a = { id: S.nextId++, s: 0, x: 0, y: 0, u: 0, h: 0, a: 0, yaw: 0, l, w, vy: 0, brake: false, ind: 0, hazard: false, flash: false, role: 'prop', solid: true, color: pick(S, COLORS), lat: null, sway: 0, off: 0, wob: 0, rt: range(S, 0.6, 1.1), ...o };
+  const a = { id: S.nextId++, s: 0, x: 0, y: 0, u: 0, h: 0, a: 0, yaw: 0, l, w, vy: 0, brake: false, ind: 0, hazard: false, flash: false, role: 'prop', solid: true, color, lat: null, sway: 0, off: 0, wob: 0, rt: range(S, 0.6, 1.1), ...o };
   S.actors.push(a); return a;
 }
 export const byID = (S, id) => S.actors.find((a) => a.id === id);
@@ -113,17 +126,17 @@ const PASS = { hwy: { every: [3.5, 9], dv: [2, 12], cap: 185, fast: 0.35 }, city
 
 function spawnIn(S, L, s, o = {}) {
   const dense = S.look === 'fog' || S.look === 'rain' ? 0.82 : 1, tr = rnd(S) < L.trucks;
-  let kind = tr ? (rnd(S) < (S.env === 'rural' ? 0.7 : 0.45) ? 'flatbed' : 'truck') : pick(S, CARS); if (S.env === 'city') { const r = rnd(S); if (r < 0.2) kind = 'taxi'; else if (r > 0.93 && L.x !== -3.3) kind = 'bus'; }
-  const big = tr || kind === 'bus', v0 = (big ? range(S, Math.min(L.v[0], 74), Math.min(L.v[1], 88)) : range(S, L.v[0], L.v[1])) * KMH * dense * (S.look === 'fog' ? 0.8 : 1);
+  let kind = tr ? (rnd(S) < (S.env === 'rural' ? 0.7 : 0.45) ? 'flatbed' : 'truck') : carKind(S); if (kind === 'old90' && S.env === 'hwy' && L.x < -3) kind = 'sedan'; if (S.env === 'city' && L.x !== -3.3 && rnd(S) < 0.07) kind = 'bus';
+  const big = tr || kind === 'bus', v0 = (big ? range(S, Math.min(L.v[0], 74), Math.min(L.v[1], 88)) : range(S, L.v[0], L.v[1]) * (kind === 'old90' ? 0.94 : 1)) * KMH * dense * (S.look === 'fog' ? 0.8 : 1);
   const near = ahead(S, null, s, L.x, L.opp ? -1 : 1);
   return add(S, { kind, x: L.x, lane: L.x, s, u: near ? Math.min(v0, Math.max(near.v, v0 * 0.6)) : v0, v0, h: L.opp ? Math.PI : 0, T: range(S, 0.85, 1.7) + (S.mu < 0.7 ? 0.3 : 0), big, close: !big && rnd(S) < 0.22, rt: big ? range(S, 0.8, 1.3) : range(S, 0.6, 1.1), role: 'traffic', think: range(S, 0, 2), ...o });
 }
 function overtakers(S) {
   const e = S.ego, P = PASS[S.env]; S.passAt ??= S.t + range(S, 2, 6); if (S.t < S.passAt || (S.hold && S.hold.all)) return; S.passAt = S.t + range(S, ...P.every); if (e.v < 7) return;
-  const lanes = ENVS[S.env].lanes, x = S.env === 'hwy' ? (rnd(S) < 0.52 ? lanes[0] : rnd(S) < 0.7 ? lanes[1] : lanes[2]) : pick(S, lanes), s = e.s - BACK[S.env], wet = S.look === 'fog' ? 0.75 : S.look === 'rain' ? 0.88 : 1;
-  if (S.actors.some((a) => Math.abs(a.x - x) < 2 && a.s < s + 45 && a.role === 'traffic')) return; const quick = rnd(S) < (P.fast || 0), v = Math.min(P.cap * KMH * wet, quick ? Math.max(range(S, 148, 182) * KMH * wet, e.v + 4) : e.v + range(S, ...P.dv)); if (v < e.v + 1) return;
+  const lanes = ENVS[S.env].lanes, x = S.env === 'hwy' ? (rnd(S) < 0.52 ? lanes[0] : rnd(S) < 0.7 ? lanes[1] : lanes[2]) : pick(S, lanes), quick = rnd(S) < (P.fast || 0), s = e.s - (quick ? 230 : BACK[S.env]), wet = S.look === 'fog' ? 0.75 : S.look === 'rain' ? 0.88 : 1;
+  if (S.actors.some((a) => Math.abs(a.x - x) < 2 && a.s < s + 45 && a.s > s - (quick ? 25 : 200) && a.role === 'traffic')) return; const v = Math.min(P.cap * KMH * wet, quick ? Math.max(range(S, 148, 182) * KMH * wet, e.v + 4) : e.v + range(S, ...P.dv)); if (v < e.v + 1) return;
   // some of them settle in alongside for a while, right where the mirrors do not reach
-  add(S, { kind: pick(S, CARS), x, lane: x, s, u: v, v0: v, T: range(S, 0.7, 1.3), close: rnd(S) < 0.35, pace: !quick && rnd(S) < 0.5 ? range(S, 3, 8) : 0, role: 'traffic', think: range(S, 0, 2) });
+  add(S, { kind: quick ? fastKind(S) : carKind(S), x, lane: x, s, u: v, v0: v, T: range(S, 0.7, 1.3), close: rnd(S) < 0.35, pace: quick ? 0 : rnd(S) < 0.6 ? range(S, 4, 9) : undefined, role: 'traffic', think: range(S, 0, 2) });
 }
 export function populate(S, first) {
   const e = S.ego, F = FAR[S.env], B = BACK[S.env];
@@ -141,7 +154,7 @@ export function populate(S, first) {
     while (S.pk < end) {
       const c = Math.abs(S.pk - Math.round(S.pk / CROSS) * CROSS), r = rnd(S);
       if (c > 40 && r < 0.13) { add(S, { kind: 'bus', x: 2.98, s: S.pk + 5, role: 'parked', ind: 1 }); S.pk += 15; }
-      else if (c > 26 && r < 0.6) add(S, { kind: pick(S, CARS), x: 2.95, s: S.pk, role: 'parked' });
+      else if (c > 26 && r < 0.6) add(S, { kind: carKind(S), x: 2.95, s: S.pk, role: 'parked' });
       S.pk += range(S, 6.2, 11);
     }
     if (S.actors.filter((a) => a.role === 'walker').length < 9) add(S, { kind: 'person', x: range(S, 5.4, 7.6), s: first ? e.s + range(S, 0, F) : end, u: 1.3, h: rnd(S) < 0.5 ? 0 : Math.PI, role: 'walker', solid: false });
@@ -162,8 +175,9 @@ function think(S, a) { // lane choice of an ordinary driver
   // something slow ahead: look for a way past, the earlier the slower it is; whoever is stuck takes a smaller gap
   const still = f && f.v < 3, stuck = a.u < 4; if (f && f.g - a.l / 2 < 16 + a.u * (still ? 4 : 1.6) && f.v < a.v0 - 2 && (!a.big || f.v < 5)) to = [lanes[i - 1], lanes[i + 1]].find((x) => x !== undefined && laneFree(S, a, x, stuck ? 6 : 14, stuck ? 4 : 9));
   a.beg = undefined; if (still && stuck) { if (to !== undefined) return shift(a, to, 2.4); a.beg = lanes[i - 1] ?? lanes[i + 1]; if (rnd(S) < 0.5 && lanes[i + 1] !== undefined) a.beg = lanes[i + 1]; a.ind = Math.sign(a.beg - a.x); a.think = 0.5; return; }
+  else if (S.env === 'hwy' && S.actors.some((b) => b.role === 'traffic' && Math.abs(b.x - a.x) < 1.5 && b.u > a.u + 5 && a.s - b.s > 0 && a.s - b.s < (b.u - a.u) * 7 + 15)) to = [lanes[i + 1], lanes[i - 1]].find((x) => x !== undefined && laneFree(S, a, x, 10, 6)); // lets someone much faster by
   else if (S.env === 'hwy' && i === 0) { const d = a.s - S.ego.s; if (d > 0 && Math.abs(S.ego.x - a.x) < 1.5 && d / Math.max(S.ego.v, 1) < 1.8 && S.ego.v > a.u - 1 && rnd(S) < 0.3 && laneFree(S, a, lanes[1], 14, 9)) to = lanes[1]; }
-  if (to !== undefined) { a.plan = to; a.planT = S.t + range(S, 0.7, 2); a.ind = to > a.x ? 1 : -1; }
+  if (to !== undefined) { a.plan = to; a.planT = S.t + range(S, 0.7, 1.6); a.ind = to > a.x ? 1 : -1; }
 }
 function drive(S, a, dt) { // intelligent-driver model: real closing speeds, real braking
   if (a.force === 0 && a.u > 3) { const q = ahead(S, a, a.s, a.x, dirOf(a), true); if (q && q.g - a.l / 2 < 3 + Math.max(0, a.u - q.v) * 1.2) { a.a = -6; a.brake = true; return; } }
@@ -171,10 +185,14 @@ function drive(S, a, dt) { // intelligent-driver model: real closing speeds, rea
   const d = dirOf(a), f = ahead(S, a, a.s, a.x, d); let g = f ? f.g - a.l / 2 : 400, v = f ? f.v : 99;
   if (a.lat) { const q = ahead(S, a, a.s, a.lat.x1, d); if (q && q.g - a.l / 2 < g) { g = q.g - a.l / 2; v = q.v; } }
   const mine = f && !f.a, wary = a.wary > S.t, T = wary ? Math.max(a.T, 1.4) : a.close && mine ? 0.42 : a.T; let v0 = a.v0; // some people sit on your bumper
-  if (a.pace > 0) { const back = S.ego.s - a.s, side = Math.abs(a.x - S.ego.x); if (side > 2.4 && side < 4.6 && back > 1 && back < 8) { a.pace -= dt; v0 = Math.max(4, S.ego.v); if (a.u > v0) { a.a = clamp((v0 - a.u) * 1.5, -3, 0); a.brake = false; return; } } }
+  // people alongside often keep level with the player for a while, right where the mirrors do not reach
+  if (S.env === 'hwy' && a.pace === undefined && !a.big) { const d = a.s - S.ego.s, side = Math.abs(a.x - S.ego.x); if (side > 2.4 && side < 4.6 && d > -8 && d < 4 && Math.abs(a.u - S.ego.v) < 6 && S.ego.v > 14) a.pace = rnd(S) < 0.75 && !S.actors.some((b) => b.pace > 0 && Math.abs(b.s - S.ego.s) < 12) ? range(S, 5, 10) : 0; }
+  else if (a.pace === 0 && Math.abs(a.s - S.ego.s) > 40) a.pace = undefined;
+  if (a.pace > 0) { const back = S.ego.s - a.s, side = Math.abs(a.x - S.ego.x); if (side > 2.4 && side < 4.6 && back > -5 && back < 9) { a.pace = Math.max(0, a.pace - dt); v0 = Math.max(4, S.ego.v + clamp((back - 2.5) * 0.4, -1.5, 1.5)); if (a.u > v0) { a.a = clamp((v0 - a.u) * 1.5, -3, 0); a.brake = false; return; } } }
   const want = 2.2 + a.u * T + Math.max(0, (a.u * (a.u - v)) / (2 * Math.sqrt((a.big ? 0.8 : 1.6) * 3))), A = (a.big ? 0.9 : 1.8) * (a.u < v0 * 0.65 ? 1.65 : 1); // people pull away briskly after a hold-up
   let acc = A * Math.min(1 - (a.u / v0) ** 4, g < 250 ? 1 - (want / Math.max(g, 0.4)) ** 2 : 1); // whichever holds them back more: the speed they like or the car in front
   if (f && g > 4 && !(f.a ? f.a.a < -2.5 : f.dec)) acc = Math.max(acc, -(1 + (Math.max(0, a.u - v) ** 2 / (2 * Math.max(g - 3, 1))) * 1.7 + Math.max(0, 0.5 - g / Math.max(a.u, 1)) * 5)); // someone merged in close but is not slowing: just ease off until the gap is back
+  if (f && g < 120 && (f.a ? f.a.a < -2.5 : f.dec)) { const b = S.mu * G * 0.9, need = (a.u * a.u) / (2 * Math.max(g - 2 + (v * v) / (2 * b), 1)); if (need > 2.2) acc = Math.min(acc, -need * 1.15); } // brake lights and a dipping nose: brakes just as hard
   if (v < a.u && g < 140) { const need = (a.u - v) ** 2 / (2 * Math.max(g - 1.5, 0.3)); if (need > 2.6) acc = Math.min(acc, -need * 1.15); }
   const w = a.yield && byID(S, a.yield); if (w && w.s > a.s + 8) acc = Math.min(acc, clamp((16 - a.u * a.u) / (2 * Math.max(w.s - a.s - 12, 2)), -2.5, 0.5));
   a.a = clamp(acc, -S.mu * G * 0.94, A); a.brake = a.a < -0.9 || a.u < 0.3;
