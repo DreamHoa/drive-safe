@@ -124,12 +124,13 @@ export const seen = (S) => ({ hwy: 185, city: 125, rural: 165 })[S.env] * (S.loo
 // Drivers who catch up from behind: how often, how much faster than the player (m/s), and their top speed (km/h).
 const PASS = { hwy: { every: [2.5, 5.5], dv: [6, 12], cap: 185, fast: 0.45, most: 38 }, city: { every: [6, 14], dv: [2, 7], cap: 88, most: 60 }, rural: { every: [14, 30], dv: [3, 8], cap: 110, most: 30 } };
 
+// Speed at which someone can turn up here without running into whoever is ahead.
+const calm = (S, x, s, dir, v) => { const f = ahead(S, null, s, x, dir); return f ? Math.min(v, Math.sqrt(f.v * Math.abs(f.v) + 7 * Math.max(0, f.g - 14) + 1) || 1) : v; };
 function spawnIn(S, L, s, o = {}) {
   const dense = S.look === 'fog' || S.look === 'rain' ? 0.82 : 1, tr = rnd(S) < L.trucks;
   let kind = tr ? (rnd(S) < (S.env === 'rural' ? 0.7 : 0.45) ? 'flatbed' : 'truck') : carKind(S); if (kind === 'old90' && S.env === 'hwy' && L.x < -3) kind = 'sedan'; if (S.env === 'city' && L.x !== -3.3 && rnd(S) < 0.07) kind = 'bus';
   const big = tr || kind === 'bus', v0 = (big ? range(S, Math.min(L.v[0], 74), Math.min(L.v[1], 88)) : range(S, L.v[0], L.v[1]) * (kind === 'old90' ? 0.94 : 1)) * KMH * dense * (S.look === 'fog' ? 0.8 : 1);
-  const near = ahead(S, null, s, L.x, L.opp ? -1 : 1);
-  return add(S, { kind, x: L.x, lane: L.x, s, u: near ? Math.min(v0, Math.max(near.v, v0 * 0.6)) : v0, v0, h: L.opp ? Math.PI : 0, T: range(S, 0.85, 1.7) + (S.mu < 0.7 ? 0.3 : 0), big, close: !big && rnd(S) < 0.22, rt: big ? range(S, 0.8, 1.3) : range(S, 0.6, 1.1), role: 'traffic', think: range(S, 0, 2), ...o });
+  return add(S, { kind, x: L.x, lane: L.x, s, u: calm(S, L.x, s, L.opp ? -1 : 1, v0), v0, h: L.opp ? Math.PI : 0, T: range(S, 0.85, 1.7) + (S.mu < 0.7 ? 0.3 : 0), big, close: !big && rnd(S) < 0.22, rt: big ? range(S, 0.8, 1.3) : range(S, 0.6, 1.1), role: 'traffic', think: range(S, 0, 2), ...o });
 }
 function overtakers(S) {
   const e = S.ego, P = PASS[S.env]; S.passAt ??= S.t + range(S, 2, 6); if (S.t < S.passAt || (S.hold && S.hold.all)) return; S.passAt = S.t + range(S, ...P.every); if (e.v < (S.env === 'hwy' ? 17 : 7) || S.actors.filter((a) => a.role === 'traffic').length > PASS[S.env].most) return; // nobody piles into a hold-up
@@ -139,7 +140,7 @@ function overtakers(S) {
   const fit = (q) => !S.actors.some((a) => (Math.abs(a.x - x) < 2 || (a.lat && Math.abs(a.lat.x1 - x) < 2)) && a.s < q + (quick ? 45 : 30) && a.s > q - 25 && a.role === 'traffic'), far = S.env === 'hwy' ? [0, 15, 30, 45, 60, 75].map((d) => s - d).find(fit) : fit(s) ? s : undefined;
   if (far === undefined) { S.passAt = S.t + 0.7; return; } S.passQ = null; const v = Math.min(P.cap * KMH * wet, quick ? Math.max(range(S, 148, 182) * KMH * wet, e.v + 4) : e.v + range(S, ...P.dv)); if (v < e.v + 1) return;
   // some of them settle in alongside for a while, right where the mirrors do not reach
-  add(S, { kind: quick ? fastKind(S) : carKind(S), x, lane: x, s: far, u: v, v0: v, T: quick ? 0.6 : range(S, 0.7, 1.3), quick, close: rnd(S) < 0.35, pace: quick ? 0 : rnd(S) < 0.9 ? range(S, 6, 14) : undefined, role: 'traffic', think: range(S, 0, 2) });
+  add(S, { kind: quick ? fastKind(S) : carKind(S), x, lane: x, s: far, u: calm(S, x, far, 1, v), v0: v, T: quick ? 0.6 : range(S, 0.7, 1.3), quick, close: rnd(S) < 0.35, pace: quick ? 0 : rnd(S) < 0.9 ? range(S, 6, 14) : undefined, role: 'traffic', think: range(S, 0, 2) });
 }
 export function populate(S, first) {
   const e = S.ego, F = FAR[S.env], B = BACK[S.env];
@@ -222,7 +223,7 @@ export function stepActors(S, dt) {
     if (a.go && S.t > a.go && !(S.ego.v > 3 && a.s > S.ego.s && a.s - S.ego.s < 8 + S.ego.v * 4.5)) { a.go = 0; a.scared = false; a.yaw = 0; if (a.kind === 'door') { a.solid = false; a.closing = 1; } else if (a.h !== Math.PI) { a.a = 0; a.u = { cow: 1.6, person: 2, child: 3, tricycle: 3, scooter: 3.5, dog: 6 }[a.kind] || 5; } }
     if (a.leave && S.t > a.leave) { a.leave = 0; if (a.role === 'static') Object.assign(a, { role: 'traffic', v0: 27, T: 1.3, think: 2, hazard: false, h: 0, lane: laneOf(S, a.x) }); else { a.hidden = true; a.solid = false; } }
     if (a.role === 'traffic' && a.u < 0.3) { a.idle = (a.idle || 0) + dt; // standing about: nobody is left over from a danger that has ended, or stuck halfway into another lane
-      if (a.script && !S.ev && a.idle > 6 && !a.release) { a.script = 0; a.force = undefined; a.blind = undefined; a.hazard = false; } if (a.lat && a.idle > 2 && a.lat.t < a.lat.d * 0.35) { a.lat = null; a.lane = laneOf(S, a.x); a.idle = 0; } } else a.idle = 0;
+      if (a.script && !S.ev && a.idle > 6 && !a.release) { a.script = 0; a.force = undefined; a.blind = undefined; a.hazard = false; } if (a.lat && (a.lat.j = (a.lat.j || 0) + dt) > 2.5 && a.lat.t < a.lat.d * 0.35) { a.lat = null; a.lane = laneOf(S, a.x); a.idle = 0; } } else a.idle = 0;
     if (a.closing) a.open = Math.max(0, a.open - dt * 2);
     if (a.role === 'traffic') { if (th) think(S, a); drive(S, a, dt); }
     else if (a.ghost) { if (a.u < 9 && !a.lat && !a.off1 && a.x > -2 && !S.actors.some((b) => b !== a && b.role === 'traffic' && Math.abs(b.s - a.s) < 14 && b.x > a.x + 1) && !(Math.abs(S.ego.s - a.s) < 25 && S.ego.x > a.x + 1)) { a.off1 = 1; shift(a, 7.6, a.x > 2 ? 2.5 : 4); } const f = ahead(S, a, a.s, a.x, -1); a.a = f && f.g - a.l / 2 < 5 + (a.u * a.u) / 9 ? -7 : a.u > 8 ? -3.5 : a.u < 7 ? 1.5 : 0; a.hazard = true; } // going the wrong way and has noticed: creeps on, stops for what is in front, gets onto the shoulder when it can
