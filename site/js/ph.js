@@ -325,7 +325,7 @@ export function build(env, w) {
   for (let i = 0; i < N; i++) { const c = i < 2 ? pair[i] : pair[i % 2].clone(); c.userData = { cast: c.children.filter((q) => q.castShadow), detail: c.children.filter((q) => q.userData.detail) }; root.add(c); u.tiles.push(c); }
   if (env !== 'city') { const pos = [], idx = [], nn = 200; for (let i = 0; i <= nn; i++) { const a = (i / nn) * TAU, R = 2300, one = 330 * Math.exp(-(((a - 3.62) / 0.17) ** 2)), h = hwy ? 30 + 18 * Math.sin(a * 7) + 8 * Math.sin(a * 23) : 34 + 26 * Math.sin(a * 5 + 1) + 20 * Math.sin(a * 11) + 9 * Math.sin(a * 23 + 2) + 5 * Math.sin(a * 47) + one; pos.push(Math.sin(a) * R, -30, Math.cos(a) * R, Math.sin(a) * R * 1.12, Math.max(14, h), Math.cos(a) * R * 1.12); } for (let i = 0; i < nn; i++) idx.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); w.hillM ??= new THREE.MeshBasicMaterial({ color: 0x88a0ac, side: THREE.DoubleSide, fog: false }); const h = new THREE.Mesh(g, w.hillM); h.frustumCulled = false; h.renderOrder = -5; root.add(h); u.hills = h; } // far hills, and one lone volcano over the plain
   u.marks = env === 'rural' ? ruralMarks(w) : hwy ? hwyMarks(w) : []; for (const q of u.marks) root.add(q.g);
-  u.env = env; u.place = (s) => { const b = Math.round(s / P) - back, odd = ((b % 2) + 2) % 2; u.tiles.forEach((t, i) => (t.position.z = -(b + ((i + odd) % N)) * P)); }; // tile A goes to even places, B to odd ones
+  u.twin = 2; u.env = env; u.place = (s) => { const b = Math.round(s / P) - back, odd = ((b % 2) + 2) % 2; u.tiles.forEach((t, i) => (t.position.z = -(b + ((i + odd) % N)) * P)); }; // tile A goes to even places, B to odd ones
   return root;
 }
 // every frame: lamps and shop windows follow the time of day; detailed palms, bananas and bamboo stand around the car
@@ -336,6 +336,10 @@ function plantsNear(w, S, z) {
 }
 function details(w, cam, kind) { // before every picture: small things only for the driver's eye and only close by
   const Z = cam.matrixWorld.elements[14], u = w.root.userData; for (const t of u.tiles) { const a = Z - t.position.z - u.P / 2, d = Math.max(a, -a - u.P, 0); for (const q of t.userData.detail) q.visible = kind === 0 ? d < (q.userData.reach || DETAIL) : kind === 2 && !!q.userData.reach && d < 150; } for (const m of u.marks) m.g.children[0].visible = Math.abs(m.g.position.z - Z) < (kind ? 120 : 420); for (const n in PLANT) for (const q of PLANT[n].inst || []) q.visible = kind === 0 && q.count > 0;
+}
+// Near plants are instanced directly in the scene, outside the road tiles.
+export function hidePlants() {
+  for (const t of Object.values(PLANT)) for (const q of t.inst || []) q.visible = false;
 }
 // give everything back. build() may be called again after another load().
 export function free(w) {

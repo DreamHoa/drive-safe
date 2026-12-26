@@ -1,5 +1,6 @@
 // Opens the real page and plays it: keys, touch, gamepad, pause, forced crashes and their explanations, results, layout.
-//   node test/play.cjs [folder for screenshots] [parts, comma separated: keys,crash,event,trip,end,phone,left]
+//   node test/play.cjs [folder for screenshots] [parts, comma separated: keys,crash,event,trip,end,phone,left,practice,country]
+// Set CHROMIUM_PATH for system Chromium. UI_ONLY=1 skips GPU draws for control and flow tests.
 // Needs only node with playwright; starts its own server on port 8133 (or the next free one). The simulation is stepped by hand, so a slow computer is fine.
 const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
 const out = process.argv[2] || path.join(os.tmpdir(), 'drive-safe-play'), only = process.argv[3]?.split(','), root = path.resolve(process.env.SITE || path.join(__dirname, '../site')), PORT0 = +(process.env.PORT || 8133); let PORT = PORT0;
@@ -39,11 +40,53 @@ const CROSSING = `(() => { const ids = ['t-ll', 't-lr', 't-steer', 't-brk', 't-g
 
 (async () => {
   fs.mkdirSync(out, { recursive: true }); await new Promise((r) => { server.on('error', (e) => { if (e.code !== 'EADDRINUSE' || PORT > PORT0 + 20) throw e; server.listen(++PORT); }); server.on('listening', r); server.listen(PORT); }); // somebody else may be using the port
-  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] }), errs = [];
-  const open = async (o) => { const c = await b.newContext(o), p = await c.newPage(); p.setDefaultTimeout(90000); p.on('console', (m) => m.type() === 'error' && errs.push(m.text().slice(0, 300))); p.on('pageerror', (e) => errs.push(e.stack?.slice(0, 500) || String(e))); if (o.old) await p.addInitScript((v) => { if (!localStorage.getItem('drive-safe-v3')) localStorage.setItem('drive-safe-v3', JSON.stringify(v)); }, o.old); await p.goto(`http://localhost:${PORT}/index.html`); await p.waitForSelector('#menu:not([hidden])'); await p.evaluate(HELP); return p; };
+  const b = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] }), errs = [];
+  const open = async (o) => { const c = await b.newContext(o), p = await c.newPage(); p.setDefaultTimeout(90000); p.on('console', (m) => m.type() === 'error' && errs.push(m.text().slice(0, 300))); p.on('pageerror', (e) => errs.push(e.stack?.slice(0, 500) || String(e))); if (process.env.UI_ONLY) {
+    await p.route('**/js/world.js', async route => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: await response.text() + '\nWorld.prototype.render = () => {};\n' });
+    });
+  }
+  if (o.old) await p.addInitScript((v) => { if (!localStorage.getItem('drive-safe-v3')) localStorage.setItem('drive-safe-v3', JSON.stringify(v)); }, o.old); await p.goto(`http://localhost:${PORT}/index.html`); await p.waitForSelector('#menu:not([hidden])'); await p.evaluate(HELP); return p; };
   const told = async (p) => { for (let i = 0; i < 75 && (await p.evaluate('d.mode')) !== 'debrief'; i++) await p.waitForTimeout(200); };
-  const shot = async (p, n) => { await p.evaluate(`draw(true)`); await p.waitForTimeout(1300); await p.screenshot({ path: path.join(out, n + '.png') }); await p.evaluate(`draw(false)`); }, spill = async (p, n) => { const l = await p.evaluate(SPILL); ok('text fits: ' + n, !l.length, l.length ? l.slice(0, 5) : ''); };
+  const shot = async (p, n) => { await p.evaluate(`draw(true)`); await p.waitForTimeout(process.env.UI_ONLY ? 30 : 1300); await p.screenshot({ path: path.join(out, n + '.png') }); await p.evaluate(`draw(false)`); }, spill = async (p, n) => { const l = await p.evaluate(SPILL); ok('text fits: ' + n, !l.length, l.length ? l.slice(0, 5) : ''); };
   try {
+    if (wants('country') || wants('practice')) {
+      const p = await open({ viewport: {width: 960, height: 600}, old: {opt: {lite: true, look: 'day'}} });
+      const ev = s => p.evaluate(s);
+      if (wants('country')) {
+        await p.click('[data-set="side:L"]');
+        await p.click('[data-set="country:ph"]');
+        await p.waitForSelector('#menu:not([hidden])');
+        for (const road of ['hwy', 'rural', 'city']) {
+          await p.click('[data-set="env:' + road + '"]');
+          ok('Philippines: ' + road, await ev(`d.world.grove === '${road}@ph' && d.S.side === 'R'`));
+          await shot(p, 'ph-' + road);
+        }
+        await p.click('[data-set="country:cn"]');
+        ok('China: left-hand preference restored', await ev("d.world.grove === 'city' && d.S.side === 'L'"));
+        await p.click('[data-set="side:R"]');
+      }
+      if (wants('practice')) {
+        await ev("draw(false); d.setOpt('env','hwy'); danger('lead_brake', () => ({thr: .6}), {head: 1.1})");
+        await told(p);
+        await p.click('#replay summary');
+        await p.click('#onset');
+        ok('review: seek to hazard', (await p.textContent('#readout')).includes('碰撞前'));
+        await p.screenshot({path:path.join(out, 'review.png')});
+        const dist = await ev('d.trip.dist');
+        await p.click('#retry');
+        ok('retry: frozen at onset', await ev("d.mode==='retry-ready' && d.S.t === d.S.ev.onset && !d.S.hit"));
+        await p.click('#takeover');
+        ok('retry: same trip, no duplicate distance', await ev(`d.mode==='run' && d.trip.dist===${dist} && d.S.counted>0 && d.trip.crashes===1`));
+        await p.keyboard.press('Escape'); await p.click('#quit'); await p.click('#home');
+        await p.reload(); await p.click('#pickone'); await p.click('[data-filter="retry"]');
+        ok('practice survives reload', await p.isVisible('[data-run="lead_brake"][data-missed]'));
+        await p.click('[data-filter="new"]');
+        ok('unseen hazards', !(await p.isVisible('[data-run="lead_brake"]')) && await p.isVisible('[data-run="jam"]'));
+      }
+      await p.context().close();
+    }
     if (['keys', 'crash', 'event', 'trip', 'end', 'left'].some(wants)) {
       const p = await open({ viewport: { width: 1280, height: 720 }, old: { opt: { level: 'nightmare', look: 'rain', gap: false }, trips: [] } }), ev = (s) => p.evaluate(s);
       if (wants('keys')) {

@@ -3,7 +3,8 @@
 // rush (fast cars from behind), traffic (long drives stay sane), kinds (every danger arms, shows and ends).
 import { fork } from 'node:child_process';
 import { EVENTS, createDrive, step, leader, laneFree, laneOf, freeSide, me, latestBrake, overlap, gapBehind, KMH, EGO, WRAP } from '../site/js/sim.js';
-import { add, rnd } from '../site/js/traffic.js';
+import { sample } from '../site/js/review.js';
+import { add, rnd, shift, populate, FAR, stepActors } from '../site/js/traffic.js';
 import { MORE } from '../site/js/events-more.js';
 import { drive } from './driver.mjs';
 const dt = 1 / 60; let bad = 0;
@@ -15,6 +16,25 @@ const cruise = (S, v, on = {}) => step(S, { thr: S.ego.v < v ? Math.min(1, (v - 
 const steer = (S, x) => Math.max(-1, Math.min(1, ((x - S.ego.x) * 0.9 - S.ego.v * Math.sin(S.ego.psi) * 1.5) * 0.22));
 
 const parts = {
+  regression() {
+    const S = blank('day', 100);
+    const car = (s, x) => add(S, { s, x, lane: x, kind: 'sedan', u: 0, v0: 27, role: 'traffic', T: 1.3, think: 10 });
+    const changing = car(S.ego.s + FAR.hwy, 0);
+    shift(changing, -3.75, 2.4);
+    populate(S, false);
+    const next = S.actors.find(a => a !== changing && a.x === 0);
+    check(next && next.s - changing.s > 10, 'a new car clears a vehicle still leaving its lane');
+
+    S.actors = [];
+    const stopped = car(S.ego.s + 35, 0);
+    add(S, { s: stopped.s + stopped.l / 2 + 2.7, x: 0, kind: 'block', role: 'works' });
+    shift(stopped, 3.75, 2.4);
+    const before = sample(S);
+    for (let i = 0; i < 300; i++) stepActors(S, dt);
+    check(stopped.x > 3.6 && stopped.u > 1, 'a stopped car can merge around roadworks');
+    check(before.actors[0].x === 0 && before.actors[0].ds === 35, 'review samples stay independent of live actors');
+  },
+
   car() {
     const S = blank('day', 0); let t = 0, t100, t180; while (t < 60 && !t180) { step(S, { thr: 1, brk: 0, steer: 0 }, dt); t += dt; if (!t100 && S.ego.v >= 100 * KMH) t100 = t; if (S.ego.v >= 179 * KMH) t180 = t; }
     check(t100 > 6.8 && t100 < 8.3, '0-100 km/h', t100?.toFixed(1) + ' s'); check(t180 < 35, '0-180 km/h', t180?.toFixed(1) + ' s'); check(S.ego.gear >= 4 && S.ego.rpm > 1500, 'gears change', `gear ${S.ego.gear}, ${S.ego.rpm.toFixed(0)} rpm`);
