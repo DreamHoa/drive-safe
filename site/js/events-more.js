@@ -32,7 +32,7 @@ const stopper = (S, x, s, o) => put(S, 'block', x, s, { solid: true, y: 2, ...o 
 // Things a vehicle does later on, danger over or not: [seconds from now, values to set, [x, seconds] to move sideways]
 const later = (S, a, ...l) => { a.todo = l.map(([t, set, to]) => ({ t: S.t + t, set, to })); };
 // Setting the scene between dangers (stage in sim.js): a car drives a little faster or slower for a moment.
-const coax = (S, a, v, T, min = 6) => { if (a.ease || (a.todo && a.vk === undefined)) return; a.vk ??= a.v0; a.Tk ??= a.T; a.v0 = Math.max(min, v); if (T) a.T = Math.min(a.Tk, T); later(S, a, [1.5, { v0: a.vk, vk: undefined, T: a.Tk, Tk: undefined }]); };
+const coax = (S, a, v, T) => { if (a.ease || (a.todo && a.vk === undefined)) return; a.vk ??= a.v0; a.Tk ??= a.T; a.v0 = Math.max(6, v); if (T) a.T = Math.min(a.Tk, T); later(S, a, [1.5, { v0: a.vk, vk: undefined, T: a.Tk, Tk: undefined }]); };
 const press = (S) => { const c = chaser(S); if (c && c.gap < 150 && plain(c.a) && !c.a.big) coax(S, c.a, S.ego.v + (c.gap > 14 ? 7 : 1.5), 0.75); }; // the car behind comes up close
 const wantLeader = (S) => { EVENTS.find((d) => d.id === 'lead_brake').stage?.(S); const f = leader(S); if (f && f.head > 2.4 && plain(f.a) && S.ego.v > 8) coax(S, f.a, Math.max(S.ego.v * 0.72, 8)); };
 // While a scene is being set the car in front keeps the player's pace, two seconds ahead at most; whoever tailgates stays that close.
@@ -74,17 +74,6 @@ const FX = {
   cones(S, a, dt, e) {
     const l = ENVS[S.env].lanes, stop = a.s + 26; // the closed lane comes to an end about here
     if (!(S.t < a.nx)) { a.nx = S.t + 0.5; for (const b of S.actors) { if (!plain(b) || b.plan !== undefined || Math.abs(b.x - a.x) > 1.5 || b.s > stop || stop - b.s > 210 || b.u < 4) continue; const i = l.indexOf(a.x), to = [l[i - 1], l[i + 1]].filter((q) => q !== undefined).find((q) => laneFree(S, b, q, 8, 5)); if (to !== undefined && rnd(S) < 0.35) { b.plan = to; b.planT = S.t + range(S, 0.8, 1.8); b.ind = Math.sign(to - b.x); } } } // everyone ahead merges
-    // whoever is stuck in front of it: like a zip, somebody in the next lane stops short of them and lets them in, then it is the next one's turn
-    const w = [{ id: -1, s: e.s, x: e.x, u: e.v, l: EGO.l }, ...S.actors.filter((b) => b.role === 'traffic' && dirOf(b) > 0)].filter((b) => Math.abs(b.x - a.x) < 1 && b.u < 6 && b.s > a.s - 60 && b.s < a.s + 75).sort((p, q) => q.s - p.s)[0];
-    if (!w || w.id !== a.who) { a.who = w && w.id; a.held = 0; a.give = {}; return this.knock(S, a, e); } a.held += dt; if (a.held > 14) a.held = -6;
-    if (a.held > 2) for (const x of l) {
-      if (Math.abs(x - a.x) < 2 || Math.abs(x - a.x) > 4.5) continue; const g = (b) => w.s - b.s - (w.l + b.l) / 2, ok = (b) => b && plain(b) && Math.abs(b.x - x) < 1.5 && g(b) > 10; let b = byID(S, a.give[x]);
-      if (!ok(b)) { b = S.actors.filter((q) => ok(q) && g(q) > 15 && (q.u * q.u) / (2 * (g(q) - 13)) < 2.8).sort((p, q) => q.s - p.s)[0]; a.give[x] = b && b.id; } if (!b) continue;
-      const n = (b.u * b.u) / (2 * Math.max(g(b) - 13, 0.5)), f = ahead(S, b, b.s, x, 1); if ((n > 0.7 || g(b) < 20) && !(f && f.g - b.l / 2 < 9)) { b.force = -clamp(n, 0.7, 4); later(S, b, [0.3, { force: undefined }]); }
-    }
-    this.knock(S, a, e);
-  },
-  knock(S, a, e) {
     a.list.forEach((c, i) => { if (!a.down[i] && Math.abs(a.s + c[1] - e.s) < EGO.l / 2 + 0.2 && Math.abs(a.x + c[0] - e.x) < EGO.w / 2 + 0.2) { a.down[i] = [Math.sign(c[0] + a.x - e.x) || 1, e.v]; jolt(S, 0.25); S.scrape = 1; } });
   },
   signal(S, a) { // amber, then red: whoever can still stop does
@@ -149,7 +138,7 @@ export const MORE = [
       return false;
     },
     tick(S, E, tt) {
-      const c = byID(S, E.b), e = S.ego; if (!c) return cancel(S); const back = e.s - c.s, end = () => { c.pace = 0; c.v0 = c.v1; }; if (c.pace) c.v0 = e.v + clamp(back * 0.13, 2.5, 9);
+      const c = byID(S, E.b), e = S.ego; if (!c) return cancel(S); const back = e.s - c.s, end = () => { c.pace = 0; c.v0 = c.v1; }; if (c.pace) c.v0 = Math.max(5, e.v + (back > 10 ? clamp(back * 0.13, 2.5, 9) : clamp((back - 3.5) * 0.4, -1.5, 2.5)) + 0.7); // comes up quickly, then stays there
       if (E.onset === null) {
         if (Math.abs(c.x - e.x) > 4.9 || Math.abs(c.x - e.x) < 2.2) { end(); return cancel(S); } steady(S); if (back > 1.2 && back < 7.5 && Math.abs(c.u - e.v) < 2) E.t1 ??= tt; if (E.t1 === undefined && tt > 14) { end(); c.script = 0; return cancel(S); } if (E.t1 === undefined || tt - E.t1 < E.wait) return;
         if (E.fake || tt - E.t1 > 14) { end(); return cancel(S); } const f = follow(S, 2.9, 1.1); if (!f) return; E.a = scripted(f.a).id; f.a.force = -S.mu * G * E.hard; E.t2 = tt; live(S, E, f.a, c);
