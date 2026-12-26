@@ -63,7 +63,7 @@
 - 不要借用 traffic.js 的 `pace`（在旁边并排走）：sim 改了它之后，城市 blind_spot 从 37 次掉到 5 次。现在盲区车自己控制速度。
 
 ## 5. 和别人有关的
-- 请 sim 看：① driver.mjs 对 160 米内任何实心东西都减速，不管天黑和情况有没有触发，所以 fair、cover 里夜里、雾里的数字偏好看（原有的 debris、stopped、dog 等也一样）；② 司机从路肩回车道只看前面、不看后面，会被后车撞；③ `resolve` 里 static 的车 5 秒后起步并把方向改成朝前，不看玩家在不在旁边（窄路的大车已在这边绕过，抛锚车等还是这样）。
+- sim 已在 driver.mjs 里改好“没触发前看不见”（19:27 前后）。还请 sim 看：① 司机从路肩回车道只看车尾后 6 米，会被后车撞；② traffic.js 里 static 的车到时间就起步并把方向改成朝前（h: 0），不看玩家在不在旁边（窄路的大车已在这边绕过，抛锚车等还是这样）。
 - **要看图核对**（这台机器没有浏览器）：夜里高速 60-165 米处双闪车和三角牌看不看得清；夜里 43 米处的乡村坑、64 米处的石头、55 米处没开灯的人；雾里 49 米处的坑、60 米处的石头。
 - 已由别人接好：sim.js 调用 always 和 stage；traffic.js 摆动修正；models.js 调用 buildProp；game.js 的物件中文名、颠簸声；sound.js 的警笛。
 - 还需要改 world.js 一处（靠左行驶时物件镜像）：`if (a.kind === 'door') g.scale.x = sd;` 改成 `if (a.kind === 'door' || g.userData.flip) g.scale.x = sd;`
