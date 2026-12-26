@@ -1,0 +1,21 @@
+<!DOCTYPE html><meta charset=utf8><title>Philippine roads check</title><style>body{margin:0}canvas{display:block;width:100vw;height:100vh}</style><canvas id=c></canvas><script type=module>
+// Draws the three Philippine roads through the game's own World, so sky, light, rain, car and mirrors are the real ones.
+// Add ?old to see the original roads for comparison. Driven by ph.cjs.
+import { World } from '../site/js/world.js';
+const old = location.search.includes('old'), PH = old ? null : await import('../site/js/ph.js');
+const w = (window.W = new World(document.getElementById('c'))); await w.load(() => {});
+if (PH) { await PH.loadPH(); PH.install(w); }
+const L = { sedan: 4.7, suv: 4.75, hatch: 4.2, mpv: 4.5, taxi: 4.55, truck: 9.6, flatbed: 9.6, bus: 11.5 }, COL = [0xe9eaeb, 0x7a1518, 0x1f3a63, 0x1a1c20, 0x8d9297]; let id = 0;
+// o: { env, look, s, x, cars: [[kind, x, metres ahead, extra]], head, frames, free: [x, y, metres ahead, yaw, pitch, fov] }
+window.shot = (o) => {
+  const env = o.env || 'rural', look = o.look || 'day', s0 = o.s ?? (env === 'city' ? -4960 : 2130), ego = { s: s0, x: o.x || 0, v: o.v ?? 16, psi: 0, st: 0, p: 0, a: 0, ay: 0, skid: 0 };
+  const actors = (o.cars || []).map(([kind, x, ds, more], i) => ({ id: ++id, kind, x, y: 0, s: s0 + ds, u: 14, h: 0, sway: 0, l: L[kind] || 1, w: 1.85, color: COL[i % COL.length], brake: false, ind: 0, hazard: false, role: 'traffic', ...more }));
+  const S = { env, look, side: 'R', ego, actors, t: 20, hit: null }; w.mirrorOn = o.mirror !== false; w.calm = true; w.resize(innerWidth, innerHeight); w.setScene(env, look, 'R'); w.headTarget = o.head || 0;
+  for (let k = 0; k < 40; k++) w.sync(S, 1 / 60, 20 + k / 60);
+  const calls = [], tris = [];
+  if (o.free) { const [x, y, a, yaw = 0, pitch = 0, fov = 50] = o.free, C = w.cam; w.sync(S, 1 / 60, 21); w.mirrorOn = false; C.position.set(x, y, -s0 - a); C.rotation.set(pitch, yaw, 0); C.fov = fov; C.updateProjectionMatrix(); const v = w.carG.visible; w.hood && (w.carG.scale.setScalar(0.0001)); w.fx.uReflOn.value = 0; w.draw(C, w.rt, 0); w.r.setRenderTarget(null); w.r.render(w.pscene, w.pcam); w.carG.scale.setScalar(1); }
+  else for (let k = 0; k < (o.frames || 3); k++) { w.render(); calls.push(w.r.info.render.calls); tris.push(w.r.info.render.triangles); }
+  return { calls, tris };
+};
+window.ready = 1;
+</script>

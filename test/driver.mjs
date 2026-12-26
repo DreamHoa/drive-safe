@@ -1,26 +1,46 @@
 // A scripted driver used by the tests. o: speed (km/h), head (s behind the car in front),
-// r (reaction time, s), looks (checks mirrors and side lanes), wander (changes lane every so many seconds).
+// r (reaction time, s), looks (checks mirrors and side lanes), wander (changes lane every so many seconds),
+// straight (only ever brakes for a danger, never steers round it).
 import { createDrive, step, leader, chaser, laneFree, laneOf, freeSide, me, byId, ENVS, KMH, G, gapTo, gapBehind } from '../site/js/sim.js';
 export function drive(o) {
   const S = createDrive({ env: o.env, look: o.look || 'day', level: o.level || 'max', seed: o.seed, only: o.only || null, used: o.used || {}, side: 'R' }), dt = 1 / 60, M = { lane: laneOf(S, 0), moveT: 0, clash: 0, n: 0 };
-  S.ego.v = Math.min(S.ego.v, o.speed * KMH);
+  const V = o.speed * KMH, ls = ENVS[o.env].lanes, shoulder = o.env === 'rural' ? 3.1 : undefined; S.ego.v = Math.min(S.ego.v, V);
+  // looks over the shoulder: room in that lane now, and nobody arriving there within five seconds
+  const clear = (x, front, back) => laneFree(S, me(S), x, front, back) && !S.actors.some((a) => { if (!a.solid || a.role === 'walker' || a.role === 'parked' || Math.abs(a.x - x) > 1.9) return false; const u = a.u * Math.cos(a.h), b = a.s < S.ego.s, c = b ? u - S.ego.v : S.ego.v - u; return c > 0.5 && (b ? gapBehind(S, a) : gapTo(S, a)) / c < 5; });
+  const side = (front, back) => { const i = ls.indexOf(laneOf(S, S.ego.x)); return [ls[i - 1], ls[i + 1]].find((x) => x !== undefined && clear(x, front, back)); };
+  const turn = (x) => { if (x !== undefined && x !== M.lane) { M.lane = x; M.n++; M.moveT = S.t + 3; } };
   while (S.t < o.time && S.state !== 'done') {
-    const e = S.ego, E = S.ev, f = leader(S), g = S.mu * G, V = o.speed * KMH; let need = 0, thr = e.v < V - 0.3 ? Math.min(1, (V - e.v) * 0.5) : 0, soft = 0;
+    const e = S.ego, E = S.ev, f = leader(S), g = S.mu * G, on = E && E.onset !== null, seen = on && S.t - E.onset >= o.r, settled = Math.abs(M.lane - e.x) < 0.5; let need = 0, thr = e.v < V - 0.3 ? Math.min(1, (V - e.v) * 0.5) : 0, soft = 0;
     if (f && f.gap < 160) { // ordinary following
-      const want = e.v * o.head + 3, close = Math.max(0, f.rel); if (f.gap < want + close * 2) thr = 0; if (f.gap < want * 0.8) soft = 0.8 + (want * 0.8 - f.gap) * 0.12;
+      const want = e.v * o.head + 3, close = Math.max(0, f.rel); if (f.gap < want + close * 2) thr = 0; if (f.gap < want * 0.8 && f.rel > -1.5) soft = 0.6 + (want * 0.8 - f.gap) * 0.1;
       const n = close ** 2 / (2 * Math.max(f.gap - 3, 0.4)); if (n > 1.2 || f.gap < 5) soft = Math.max(soft, n * 1.2, f.gap < 4 && e.v > 0.5 ? 3 : 0);
     }
-    const seen = E && E.onset !== null && S.t - E.onset >= o.r, blind = E && E.onset !== null && !seen; if (blind) { soft = Math.min(soft, 0.5); thr = 0; }
+    if (on && !seen) { soft = Math.min(soft, 0.5); thr = 0; } // has not taken it in yet
+    let still = null;
     if (seen) for (const id of E.haz) {
       const a = S.actors.find((q) => q.id === id); if (!a || a.hidden || E.rear) continue; const d = gapTo(S, a); if (d < -1) continue;
-      const dx = a.x - e.x, vx = a.u * Math.sin(a.h), away = Math.abs(dx) > 2.1 && !(a.lat && Math.abs(a.lat.x1 - e.x) < 2) && (vx === 0 || Math.sign(vx) === Math.sign(dx)) && !a.scared; if (away) continue;
-      const cl = e.v - a.u * Math.cos(a.h) * (a.a < -2 ? 0 : 1); if (cl > 0) need = Math.max(need, a.a < -2 ? (e.v ** 2) / (2 * Math.max(d - 2.5 + (a.u ** 2) / (2 * -a.a), 0.5)) : cl ** 2 / (2 * Math.max(d - 2.5, 0.5)));
+      const dx = a.x - e.x, vx = a.u * Math.sin(a.h), away = Math.abs(dx) > (a.w + 1.84) / 2 + 0.35 && !(a.lat && Math.abs(a.lat.x1 - e.x) < 2) && (vx === 0 || Math.sign(vx) === Math.sign(dx)) && !a.scared; if (away) continue;
+      if (!still && a.u < 1 && ['static', 'debris', 'traffic'].includes(a.role)) still = a;
+      const stop = shoulder && a.role === 'debris' ? 7 : 2.5, cl = e.v - a.u * Math.cos(a.h) * (a.a < -2 ? 0 : 1); if (cl > 0) need = Math.max(need, a.a < -2 ? (e.v ** 2) / (2 * Math.max(d - 2.5 + (a.u ** 2) / (2 * -a.a), 0.5)) : cl ** 2 / (2 * Math.max(d - stop, 0.5)));
     }
-    if (seen && E.rear && o.looks && Math.abs(M.lane - e.x) < 0.5) { const a = S.actors.find((q) => q.id === E.a); if (a && Math.abs(a.x - e.x) < 1.9 && gapBehind(S, a) > 0) { const x = freeSide(S, me(S), 4, 4); if (x !== undefined) M.lane = x; } }
-    const early = E && ['wrong_way', 'overtaker'].includes(E.id); if (seen && o.looks && (need > g * 0.8 || early) && Math.abs(M.lane - e.x) < 0.4) { if (E.id === 'overtaker') M.lane = 2; else { const x = freeSide(S, me(S), 6, 4); if (x !== undefined && S.t > M.moveT) { M.lane = x; M.moveT = S.t + 3; } } }
-    if ((!E || E.onset === null) && S.t > M.moveT) { const ls = ENVS[o.env].lanes, i = ls.indexOf(laneOf(S, e.x)), slow = f && f.gap < e.v * o.head * 1.6 && f.a.u < V - 2; if (M.lane === 2) M.lane = 0; if (ls.length > 1 && o.wander && slow) { const x = o.looks ? [ls[i - 1], ls[i + 1]].find((q) => q !== undefined && laneFree(S, me(S), q, 12, 9)) : ls[i - 1] ?? ls[i + 1]; if (x !== undefined) { M.lane = x; M.n++; } M.moveT = S.t + o.wander; } }
-    const brk = Math.min(1, Math.max(need > 1 ? need * 1.15 : 0, soft) / g), err = M.lane - e.x, urgent = E && E.onset !== null && seen, want = Math.max(-1, Math.min(1, (err * (urgent ? 1.6 : 0.9) - e.v * Math.sin(e.psi) * 1.5) * 0.22));
-    step(S, { thr: brk ? 0 : thr, brk: brk > 0.02 ? brk : 0, steer: Math.abs(want) < 0.06 ? 0 : want, analog: true }, dt); if (o.each) o.each(S);
+    if (f && f.a.role !== 'traffic' && f.gap < 60) still ??= f.a;
+    if (o.looks && settled && S.t > M.moveT && (!on || seen)) {
+      if (seen && E.rear) { const a = S.actors.find((q) => q.id === E.a); if (a && Math.abs(a.x - e.x) < 1.9 && gapBehind(S, a) > 0) turn(side(4, 4)); } // let the fast one through
+      else if (seen && E.id === 'overtaker') turn(2);
+      else if (seen && E.id === 'wrong_way') turn(side(6, 4));
+      else if (still && !o.straight && (need > g * 0.25 || e.v < 6)) { // something that will not move: round it, over the shoulder on a country road
+        if (shoulder) { if (e.v < 2 && gapTo(S, still) > 5) turn(shoulder); } else if (gapTo(S, still) > 2.5) turn(side(12, 5));
+      } else if (seen && !o.straight && need > g * 0.8) turn(side(6, 4));
+    }
+    if (!on && S.t > M.moveT) { // ordinary driving: past slow cars when there is room, back off the shoulder afterwards
+      const i = ls.indexOf(laneOf(S, e.x)), slow = f && f.gap < e.v * o.head * 1.6 && f.a.u < V - 2;
+      if (!ls.includes(M.lane) && !S.actors.some((a) => a.solid && a.role !== 'walker' && a.s > e.s - 6 && a.s < e.s + 25 && Math.abs(a.x - ls[0]) < 1.9)) M.lane = laneOf(S, e.x);
+      else if (ls.length > 1 && o.wander && slow) { const x = o.looks ? side(12, 9) : ls[i - 1] ?? ls[i + 1]; if (x !== undefined) { M.lane = x; M.n++; } M.moveT = S.t + o.wander; }
+    }
+    if (seen && !settled && Math.abs(M.lane - e.x) > 1 && E.id === 'wrong_way') need = Math.min(need, g * 0.4); // moving out of its way matters more than stopping
+    if (!ls.includes(M.lane) && f && Math.abs(f.a.x - M.lane) > (f.a.w + 1.84) / 2 + 0.1) { soft = Math.min(soft, 0); thr = e.v < (settled ? 6 : 2.5) ? 0.4 : 0; if (seen && f.a.u < 1) need = 0; } // creeping past it
+    const brk = Math.min(1, Math.max(need > 1 ? need * 1.15 : 0, soft) / g), err = M.lane - e.x, urgent = on && seen, want = Math.max(-1, Math.min(1, (err * (urgent ? 1.6 : 0.9) - e.v * Math.sin(e.psi) * 1.5) * 0.22));
+    step(S, { thr: brk ? 0 : thr, brk: brk > 0.02 ? brk : 0, steer: Math.abs(want) < 0.06 ? 0 : want, analog: true }, dt); if (o.each) o.each(S, M);
   }
   return { S, M };
 }

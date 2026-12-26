@@ -70,10 +70,11 @@ export function stepEgo(S, inp, env, dt) {
   e.abs = e.p > 0.88 && e.v > 2 ? 1 : 0;
 
   // --- sideways: single-track model with tyres that let go, in small steps
-  const want = wanted(S, inp), v2 = Math.max(e.v * e.v, 9), full = 0.52; const goal = clamp(want * (WB / v2 + 0.0026), -full, full);
+  const want = wanted(S, inp), v2 = Math.max(e.v * e.v, 9), full = 0.52; const slide = e.v > 5 ? Math.atan(e.vy / e.v) : 0, over = Math.sign(slide) * Math.max(0, Math.abs(slide) - 0.03);
+  const goal = clamp(want * (WB / v2 + 0.0026) + over * 0.8, -full, full); // in a slide the hands turn into it by themselves
   const rate = (0.35 + 9 / Math.max(e.v, 6)) * 1.25; e.dl = (e.dl || 0) + clamp(goal - (e.dl || 0), -rate * dt, rate * dt);
   e.st += (clamp(want / 7, -1, 1) - e.st) * Math.min(1, dt * 9);
-  const rear = clamp(0.8 + (mu - 0.6) * 0.5, 0.8, 0.97); // the back lets go first on a wet road
+  const rear = clamp(0.86 + (mu - 0.6) * 0.3, 0.86, 0.97); // the back lets go first on a wet road
   const n = Math.max(1, Math.ceil(dt * 240)), h = dt / n; let ay = 0, used = 0; const v0 = e.v;
   for (let i = 0; i < n; i++) {
     e.v = clamp(e.v + a * h, 0, VMAX); const vx = Math.max(e.v, 0.01);
@@ -84,7 +85,7 @@ export function stepEgo(S, inp, env, dt) {
       const lon = Math.min(1, Math.abs(a) / mg), side = Math.sqrt(Math.max(0.3, 1 - lon * lon)); // ABS always leaves some grip for steering
       const af = e.dl - Math.atan((e.vy + LF * e.r) / vx), ar = -Math.atan((e.vy - LR * e.r) / vx);
       const ff = mu * zf * side * sat(BF / mu * 0.95, af), fr = mu * rear * zr * side * sat((BR * rear) / mu * 0.95, ar);
-      const ref = clamp((e.dl * vx) / (WB + 0.0026 * vx * vx), -mg / vx, mg / vx), esc = clamp((ref - e.r) * 16000, -3000 * mu, 3000 * mu); // stability control
+      const ref = clamp((e.dl * vx) / (WB + 0.0026 * vx * vx), -mg / vx, mg / vx), esc = clamp((ref - e.r) * 16000, -4200 * mu, 4200 * mu); // stability control
       e.vy += ((ff + fr) / MASS - e.r * vx) * h; e.r += ((LF * ff - LR * fr + esc) / IZ) * h; ay = (ff + fr) / MASS; used = Math.max(used, Math.abs(af), Math.abs(ar));
     }
     e.psi = clamp(e.psi + e.r * h, -1.2, 1.2);

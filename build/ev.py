@@ -10,9 +10,9 @@ k = 4.86 / 8.29; T = Matrix.Translation((0, -.655 * k, 0)) @ Matrix.Scale(.965, 
 P = flatten_import(T)  # {source material name: object}, +y forward, +x right, metres
 drop(P, 'Material.001', 'Material.002', 'Material.005', 'Material.003', 'Material.004', 'Material.064', 'Material.066', 'Material.063', 'Material.065', 'Material.067', 'Material.068', 'Material.073', 'Material', 'Material.072', 'Material.071', 'Material.069', 'Material.070', 'Material.059', 'Material.060', 'Material.038', 'Material.062')
 mat('paint', (.35, .4, .45), .35, .3); mat('glass', (.02, .025, .03), .05, 0, .86); mat('glassd', (.01, .012, .015), .05); mat('gloss', (.012, .012, .014), .12); mat('trim', (.022, .022, .024), .62); mat('tyre', (.02, .02, .021), .88)
-mat('rim', (.62, .64, .66), .28, .95); mat('rimdark', (.03, .031, .034), .35, .5); mat('disc', (.36, .36, .37), .38, .9); mat('reflect', (.32, .012, .01), .18); mat('lampin', (.75, .77, .8), .2, .8); mat('seat', (.05, .05, .055), .8); mat('lens', (.7, .75, .8), .04, 0, .16)
+mat('rim', (.62, .64, .66), .28, .95); mat('rimdark', (.03, .031, .034), .35, .5); mat('disc', (.36, .36, .37), .38, .9); mat('taillens', (.085, .004, .005), .06); mat('reflect', (.32, .012, .01), .18); mat('lampin', (.75, .77, .8), .2, .8); mat('seat', (.05, .05, .055), .8); mat('lens', (.7, .75, .8), .04, 0, .16)
 body = P['Material.018']; setmat(body, 'paint'); weld(body)
-for a, b in (('Material.020', 'gloss'), ('Material.019', 'glass'), ('material_0', 'glassd'), ('Material.052', 'glassd'), ('Material.021', 'gloss'), ('Material.022', 'trim'), ('Material.056', 'trim'), ('Material.058', 'gloss'), ('Material.061', 'lens')): setmat(P[a], b); weld(P[a]); orient(P[a])
+for a, b in (('Material.020', 'gloss'), ('Material.019', 'glass'), ('material_0', 'taillens'), ('Material.052', 'glassd'), ('Material.021', 'gloss'), ('Material.022', 'trim'), ('Material.056', 'trim'), ('Material.058', 'gloss'), ('Material.061', 'lens')): setmat(P[a], b); weld(P[a]); orient(P[a])
 bpy.data.objects.remove(P.pop('Material.057'))
 
 # --- remove badges, fill the front plate recess and the grille
@@ -55,16 +55,16 @@ new = []
 def add(ob): new.append(ob); return ob
 
 # --- closed nose panel with a thin lower intake
-top = lambda x: float(np.interp(abs(x), [0, .5, .70], [.455, .46, .40])); bot = lambda x: float(np.interp(abs(x), [0, .5, .70], [.215, .225, .38]))
+half = lambda z: float(np.interp(z, [.26, .32, .40, .49], [.455, .53, .588, .53]))
 nose = surf(body, [(-.72, .72), (2.1, 2.5), (.2, .58)], 1, deg=(4, 4), out=.012)
-g = grid(lambda u, v: (lambda x: (lambda z: (x, float(nose((x, 0, z))[0]) - .004, z))(bot(x) + (top(x) - bot(x)) * v))((1 - u * 2) * .70), 48, 14); add(obj('nosep', *g, 'paint'))
+add(obj('nosep', *grid(lambda u, v: (lambda z: (lambda x: (x, float(nose((x, 0, z))[0]) - .004, z))((1 - u * 2) * half(z)))(.258 + .232 * v), 48, 14), 'paint'))
 def rr(u, v, w, h, r):  # square to rounded rectangle
     x, y = (u * 2 - 1), (v * 2 - 1); X, Y = x * w / 2, y * h / 2; ex = abs(X) - (w / 2 - r)
     if ex > 0: lim = h / 2 - r + math.sqrt(max(0, r * r - ex * ex)); Y = y * min(h / 2, lim)
     return X, Y
 def noseq(u, v, w, h, z0, off, r=.03): x, z = rr(1 - u, v, w, h, r); z += z0 + .02 * abs(x) ** 2; return (x, float(nose((x, 0, z))[0]) + off, z)
-add(obj('slot', *grid(lambda u, v: noseq(u, v, 1.02, .085, .272, .006, .035), 40, 6), 'gloss'))
-for i in range(3): add(obj('slat', *grid(lambda u, v: (lambda p: (p[0], p[1] + .006 * math.sin(math.pi * v), p[2]))(noseq(u, v, .96, .009, .25 + i * .022, .007, .004)), 40, 4), 'trim'))
+add(obj('slot', *grid(lambda u, v: noseq(u, v, 1.0, .072, .302, .004, .03), 40, 6), 'gloss'))
+for i in range(3): add(obj('slat', *grid(lambda u, v: (lambda p: (p[0], p[1] + .006 * math.sin(math.pi * v), p[2]))(noseq(u, v, .92, .008, .284 + i * .018, .006, .004)), 40, 4), 'trim'))
 
 # --- continuous glass roof between the windscreen and the rear window
 def roof(u, v):
@@ -95,9 +95,9 @@ def strip(a, b, z, hh, off, n, m=4, name='tail', w=5):  # z(t), hh(t): centre he
     return obj(name, V, grid(lambda u, v: (0, 0, 0), n, m)[1], name)
 mat('tail', (.4, .01, .01), .15); mat('head', (1, 1, 1), .1)
 L = lambda t: float(np.interp(t, bins, lo)); H = lambda t: float(np.interp(t, bins, hi)); wide = lambda t: float(np.interp(abs(t), [0, .42, .62], [0, 0, 1]))
-te = tmax - .07; zc = lambda t: L(t) + (H(t) - L(t)) * (.56 + .06 * wide(t)); tap = lambda t, e, w: min(1, max(.15, (e - abs(t)) / w + .15)); tails = [strip(-te, te, zc, lambda t: (.0125 + .003 * wide(t)) * tap(t, te, .05), .005, 130)]
+te = tmax - .17; zc = lambda t: L(t) + (H(t) - L(t)) * (.56 + .06 * wide(t)); tap = lambda t, e, w: min(1, max(.15, (e - abs(t)) / w + .15)); tails = [strip(-te, te, zc, lambda t: (.0125 + .003 * wide(t)) * tap(t, te, .05), .005, 130)]
 for s in (-1, 1):  # lower signature line in each lamp
-    a, b = .52, tmax - .20; tails.append(strip(a if s > 0 else -b, b if s > 0 else -a, lambda t: L(t) + (H(t) - L(t)) * .24, lambda t: .0055 * min(1, (abs(t) - .52) / .05 + .2) * tap(t, b, .05), .005, 44, 2))
+    a, b = .52, tmax - .27; tails.append(strip(a if s > 0 else -b, b if s > 0 else -a, lambda t: L(t) + (H(t) - L(t)) * .24, lambda t: .0055 * min(1, (abs(t) - .52) / .05 + .2) * tap(t, b, .05), .005, 44, 2))
 tail = join(tails, 'tail')
 
 # --- front lamps: thin light bar over the black band plus two projector units behind each lens

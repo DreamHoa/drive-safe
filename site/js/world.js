@@ -52,7 +52,7 @@ THREE.ShaderLib.sprite.vertexShader = THREE.ShaderLib.sprite.vertexShader.replac
 THREE.ShaderLib.sprite.fragmentShader = THREE.ShaderLib.sprite.fragmentShader.replace('#include <common>', '#include <common>\n#ifdef FACING\nvarying float vFace;\n#endif').replace('vec4 diffuseColor = vec4( diffuse, opacity );', `vec4 diffuseColor = vec4( diffuse, opacity );
   #ifdef FACING
     diffuseColor.a *= vFace;
-  #endif`).replace('#include <map_fragment>', '#include <map_fragment>\n#ifdef FACING\n diffuseColor.a *= mix(.12, 1., smoothstep(0., .7, texture2D(map, vMapUv).a));\n#endif'); // tighter core, faint wide halo: these lamps are brighter than white
+  #endif`).replace('#include <map_fragment>', '#include <map_fragment>\n#ifdef FACING\n diffuseColor.a *= mix(.12, 1., smoothstep(0., .7, texture2D(map, vMapUv).a)) * smoothstep(.05, .45, vMapUv.y);\n#endif'); // tighter core, faint wide halo (these lamps are brighter than white), fading where it would meet the road
 const bendX = (camZ, z) => { const z0 = -camZ; if (z0 < 0) return 0; const d = Math.max(-1300, Math.min(1300, -z - z0)); return 60 * (Math.sin((z0 + d) / 445.634) - Math.sin(z0 / 445.634) - Math.cos(z0 / 445.634) * d / 445.634); }; // roadBend() for the CPU
 
 const col = (h) => new THREE.Color(h), V3 = (...a) => new THREE.Vector3(...a);
@@ -73,7 +73,7 @@ function mergeG(list) { const P = [], N = [], U = []; for (let g of list) { if (
 const sheet = (nu, nv, f) => { const P = [], U = [], I = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const q = f(i / nu, j / nv); P.push(...q); U.push(q[0] * 3 + q[1] * 2, q[2] * 3); } for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + nu + 1; I.push(a, b, a + 1, a + 1, b, b + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); return g; };
 // upholstery: a box with all edges softly rounded, smooth to look at
 const pad = (w, h, d, n = 4) => { const e = (v) => Math.sign(v) * Math.abs(v) ** (2 / n); return sheet(28, 18, (i, j) => { const a = i * 6.2832, b = (j - 0.5) * 3.1416; return [e(Math.cos(b)) * e(Math.cos(a)) * w / 2, e(Math.sin(b)) * h / 2, e(Math.cos(b)) * e(Math.sin(a)) * d / 2]; }); };
-const bar = (a, b, w, d) => { const v = b.clone().sub(a), g = new THREE.CylinderGeometry(0.5, 0.5, v.length(), 14, 1).scale(w, 1, d); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V3(0, 1, 0), v.normalize())); return g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); }; // oval post between two points
+const bar = (a, b, w, d, top = 1) => { const v = b.clone().sub(a), g = new THREE.CylinderGeometry(0.5 * top, 0.5, v.length(), 18, 1).scale(w, 1, d); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V3(0, 1, 0), v.normalize())); return g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); }; // oval post between two points
 const box = (w, h, d, x, y, z, ry = 0) => new THREE.BoxGeometry(w, h, d).rotateY(ry).translate(x, y, z);
 
 // ---- Driver and mirrors, in metres from the middle of the car on the ground (x right, z back), left-hand drive.
@@ -287,7 +287,7 @@ export class World {
       m.mat = new THREE.ShaderMaterial({ vertexShader: vs, fragmentShader: fs, uniforms: { map: { value: m.rt.texture }, sd: { value: 1 }, rain: { value: 0 }, inner: { value: inn ? 1 : 0 }, cabin: { value: col(0) }, half_: { value: new THREE.Vector2(m.w / 2, m.h / 2) } } });
       m.glass = part(new THREE.ShapeGeometry(outline(m.w, m.h, n, k)), m.mat, 0, 0, 0.0015, false); g.add(m.glass, part(hull(m.w + rim * 2, m.h + rim * 2, inn ? 0.03 : 0.035, inn ? 0.006 : 0.004), soft, 0, 0, 0, false));
       if (inn) g.add(part(bar(V3(0, 0, -0.02), V3(0, 0.07, -0.1), 0.022, 0.022), soft, 0, 0, 0, false)); else { // painted shell and the foot that carries it
-        const z = m.side < 0 ? 1 : 1.3; g.add(part(hull(m.w + rim * 2.6, m.h + rim * 2.6, 0.085 * z, 0.026), this.hood.material, 0, 0, -0.018, false)); g.add(m.side < 0 ? part(bar(V3(m.w * 0.3, -m.h * 0.36, -0.045), V3(0.15, -0.12, -0.03), 0.075, 0.035), soft, 0, 0, 0, false) : part(bar(V3(-m.w * 0.22, -m.h * 0.3, -0.075), V3(-0.15, -0.34, -0.03), 0.1, 0.05), this.hood.material, 0, 0, 0, false)); }
+        const z = m.side < 0 ? 1 : 1.3; g.add(part(hull(m.w + rim * 2.6, m.h + rim * 2.6, 0.085 * z, 0.026), this.hood.material, 0, 0, -0.018, false)); g.add(m.side < 0 ? part(bar(V3(m.w * 0.3, -m.h * 0.36, -0.045), V3(0.15, -0.12, -0.03), 0.075, 0.035), soft, 0, 0, 0, false) : part(bar(V3(-0.13, -0.36, -0.05), V3(-m.w * 0.2, -m.h * 0.3, -0.08), 0.19, 0.06, 0.42), this.hood.material, 0, 0, 0, false)); }
       g.rotation.order = 'YXZ'; const dx = EYE[0] - m.at[0], dz = EYE[2] - m.at[2]; g.rotation.set(inn ? 0.1 : -0.06, Math.atan2(dx, dz) / 2, inn ? -0.055 : m.side < 0 ? -0.03 : 0.015); c.add(g); // half-way between the driver's eye and straight back
     });
   }
@@ -352,7 +352,7 @@ export class World {
     // Head: a critically damped glance, about 0.2 s each way. The eyes sit in front of the neck, so they travel a little too, and the view widens as peripheral vision takes over.
     { const H = this.head, to = Math.max(-1.9, Math.min(1.9, this.headTarget || 0)), w = Math.abs(to) < Math.abs(H.x) ? 31 : 27, d = H.x - to, q = (H.v + w * d) * dt, k = Math.exp(-w * dt); H.x = to + (d + q) * k; H.v = (H.v - w * q) * k; }
     const hd = this.head.x, turn = Math.min(1, Math.abs(hd) / 1.1), ts = turn * turn * (3 - 2 * turn), c = Math.cos(hd), n = Math.sin(hd), fov = this.fov + (C.aspect > 1 ? 8 * ts : 0); this.postU.turn.value = turn; if (Math.abs(C.fov - fov) > 0.01) { C.fov = fov; C.updateProjectionMatrix(); }
-    C.position.set(EYE[0] + n * 0.1 - (roll / 0.0062) * 0.003, EYE[1], EYE[2] + 0.1 - c * 0.1 - ts * 0.05 + (pitch / 0.0045) * 0.0035).applyMatrix4(this.carG.matrixWorld);
+    C.position.set(EYE[0] + n * 0.1 - (roll / 0.0062) * 0.003, EYE[1], EYE[2] + 0.1 - c * 0.1 - ts * 0.05 + (pitch / 0.0045) * 0.0025).applyMatrix4(this.carG.matrixWorld);
     // the neck levels out part of the car's movement; what is left is split over the way the head is facing
     const p = pitch * 0.6 + buzz * 0.0011, r = roll * 0.5; C.rotation.set(0.036 - 0.075 * ts + p * c + r * n + sy, -yaw - (hd + e.st * 0.014) * sd + sx, (r * c - p * n) * sd);
     const f = this.root.userData, first = Math.round(e.s / f.P); f.tiles.forEach((t, i) => (t.position.z = -(first + i - f.back) * f.P)); if (f.hills) f.hills.position.set(0, 0, z); for (const k of f.marks) k.g.position.z = -((Math.floor((e.s - k.off - 280) / k.every) + 1) * k.every + k.off); this.growNear(this.env, f.P, z); // a sign moves on once it is 280 m behind, out of the mirrors
@@ -386,7 +386,8 @@ export class World {
     if (wet && (this.frame % 2 === 0 || this.frame === 1)) { const q = this.rcam; q.projectionMatrix.copy(C.projectionMatrix); q.projectionMatrixInverse.copy(C.projectionMatrixInverse); q.position.set(C.position.x, -C.position.y, C.position.z); q.rotation.set(-C.rotation.x, C.rotation.y, -C.rotation.z); q.updateMatrixWorld(); this.fx.uRMat.value.multiplyMatrices(q.projectionMatrix, q.matrixWorldInverse); this.draw(q, this.rrt, 1); }
     // one mirror per frame, in turn, so each is refreshed 20 times a second at 60 frames; all of them on the first frame
     const on = this.mirrorOn, list = on ? this.mir.filter((m) => this.mirrorSeen(m)) : []; for (const m of this.mir) m.g.visible = on;
-    if (list.length) { const todo = this.frame === 1 || this.fresh ? list : [list[this.mirN++ % list.length]]; this.fresh = false; for (const m of todo) { const c = m.cam, sd = m.side * this.sd, q = (this.tq ??= new THREE.Quaternion()).setFromEuler(this.carG.rotation); c.position.set(...m.from).applyMatrix4(this.carG.matrixWorld); c.rotation.set(-m.down, Math.PI + sd * m.out, 0); c.quaternion.premultiply(q); c.userData.door = m.side; m.mat.uniforms.rain.value = this.P.rain; m.mat.uniforms.cabin.value.copy(this.P.hor).multiplyScalar(0.012 * this.P.amb); this.sky.position.copy(c.position); this.draw(c, m.rt, 2); } this.sky.position.copy(C.position); }
+    if (list.length) { const todo = this.frame === 1 || this.fresh ? list : [list[this.mirN++ % list.length]]; this.fresh = false; const tip = -this.carG.rotation.x, lean = -this.carG.rotation.z; // only a hint of the car's pitch, or a hard stop would tip the car behind out of the glass just when it matters
+      for (const m of todo) { const c = m.cam, sd = m.side * this.sd; c.position.set(...m.from).applyMatrix4(this.carG.matrixWorld); c.rotation.set(-m.down + tip * 0.2, Math.PI + sd * m.out + this.carG.rotation.y, lean * 0.3); c.userData.door = m.side; m.mat.uniforms.rain.value = this.P.rain; m.mat.uniforms.cabin.value.copy(this.P.hor).multiplyScalar(0.012 * this.P.amb); this.sky.position.copy(c.position); this.draw(c, m.rt, 2); } this.sky.position.copy(C.position); }
     this.draw(C, this.rt, 0); r.setRenderTarget(null); r.render(this.pscene, this.pcam);
   }
 }

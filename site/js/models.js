@@ -5,12 +5,13 @@ import { GLTFLoader } from '../lib/GLTFLoader.js';
 import { MeshoptDecoder } from '../lib/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from '../lib/SkeletonUtils.js';
 import * as T from './tex.js';
+import { PROPS, buildProp } from './props.js';
 
 export const BASE = new URL('../', import.meta.url).href;
 const std = (o) => new THREE.MeshStandardMaterial(o);
 export const M = {}, CAR = {}, WHO = {}; let CLIPS = {};
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-const CARFILES = ['sedan', 'sedan2', 'sedan3', 'suv', 'hatch', 'wagon', 'truck', 'flatbed', 'bus'], PEOPLE = ['m1', 'm2', 'm3', 'm4', 'f1', 'f2', 'k1', 'k2', 'cow', 'cow2', 'dog'];
+const CARFILES = ['sedan', 'sedan2', 'sedan3', 'suv', 'hatch', 'wagon', 'truck', 'flatbed', 'bus', 'ev'], PEOPLE = ['m1', 'm2', 'm3', 'm4', 'f1', 'f2', 'k1', 'k2', 'cow', 'cow2', 'dog'];
 
 export async function loadModels(tick) {
   const json = (f) => fetch(f).then((r) => { if (!r.ok) throw new Error(f); return r.json(); });
@@ -138,8 +139,9 @@ function prop(k) {
   return g;
 }
 export function build(a) {
+  if (PROPS.has(a.kind)) return buildProp(a, { M, T, std, mesh, blob, rb, wheel, paint, person, vehicle, sprite });
   const k = a.kind; switch (k) {
-    case 'sedan': return vehicle(['sedan', 'sedan2', 'sedan3'][a.id % 3 | 0] || 'sedan', a.color); case 'suv': return vehicle('suv', a.color); case 'hatch': return vehicle('hatch', a.color); case 'mpv': return vehicle('wagon', a.color); case 'taxi': return taxi(); case 'truck': return vehicle('truck', T.choose([0xe2e4e4, 0xd5d8d9, 0xc9d3da, 0xe2e4e4])); case 'flatbed': return flatbed(); case 'bus': return vehicle('bus', 0xe3e6e5);
+    case 'sedan': return vehicle(['sedan', 'sedan2', 'sedan3'][a.id % 3 | 0] || 'sedan', a.color); case 'suv': return vehicle('suv', a.color); case 'hatch': return vehicle('hatch', a.color); case 'mpv': return vehicle('wagon', a.color); case 'ev': return vehicle('ev', a.color); case 'taxi': return taxi(); case 'truck': return vehicle('truck', T.choose([0xe2e4e4, 0xd5d8d9, 0xc9d3da, 0xe2e4e4])); case 'flatbed': return flatbed(); case 'bus': return vehicle('bus', 0xe3e6e5);
     case 'person': return person({ dark: a.dark }); case 'child': return person({ child: true }); case 'scooter': return scooter(); case 'tricycle': return tricycle(); case 'dog': return beast('dog', false); case 'cow': return beast(a.id % 2 ? 'cow' : 'cow2', true); default: return prop(k);
   }
 }

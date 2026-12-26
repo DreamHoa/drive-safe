@@ -3,6 +3,7 @@
 import { G, KMH, VMAX, EGO, newEgo, stepEgo, thrust, drag } from './ego.js';
 import { WRAP, CROSS, ENVS, LOOKS, LEVELS, FAR, BACK, rnd, range, byID, gapTo, gapBehind, dirOf, leader, chaser, laneFree, laneOf, freeSide, me, populate, stepActors } from './traffic.js';
 import { EVENTS, byId, cancel } from './events.js';
+import { always } from './events-more.js';
 export { G, KMH, VMAX, EGO, thrust, drag, WRAP, CROSS, ENVS, LOOKS, LEVELS, EVENTS, byId, rnd, gapTo, gapBehind, leader, chaser, laneFree, laneOf, freeSide, me };
 
 // ---- which danger comes next --------------------------------------------
@@ -17,26 +18,37 @@ function watch(S, E, dt) { // follow a danger that is under way until it is over
   }
   E.calm = risk ? 0 : E.calm + dt; if ((E.calm > 1.1 && tt > 1.6) || tt > (E.rear ? 16 : 11)) resolve(S, 'avoid');
 }
+const pool = (S) => EVENTS.filter((d) => d.env.includes(S.env) && (!d.looks || d.looks.includes(S.look)) && (!S.only || d.id === S.only));
+const seenBy = (S) => (d) => (S.used[d.id] || 0) + (S.tries[d.id] || 0) * 0.4;
+// Between dangers the traffic quietly moves towards the scenes that have come up least: a lorry turns up
+// further on, a car merges in front. All of it is ordinary driving and none of it is a danger by itself.
+function stage(S, dt) {
+  S.stT = (S.stT || 0) + dt; if (S.stT < 0.4 || S.ev || S.next > S.t + 30) return; S.stT = 0; const n = seenBy(S);
+  const L = pool(S).filter((d) => d.stage).sort((a, b) => n(a) - n(b)); for (const d of L.slice(0, 2)) if (n(d) <= n(L[0]) + 1) d.stage(S);
+}
 function director(S, dt) {
   if (S.ev) {
     const E = S.ev; byId[E.id].tick(S, E, S.t - E.t0); if (S.ev !== E) return;
     if (E.onset === null) { if (S.t - E.t0 > 50) cancel(S); } else watch(S, E, dt); return;
   }
   if (S.t < S.next) return; S.tick += dt; if (S.tick < 0.1) return; S.tick = 0;
-  const pool = EVENTS.filter((d) => d.env.includes(S.env) && (!d.looks || d.looks.includes(S.look)) && (!S.only || d.id === S.only)); if (!pool.length) return;
+  const all = pool(S); if (!all.length) return;
   // Read the situation first: dangers that need what the player is doing right now (following,
   // overtaking a lorry, reaching a junction) get a head start; whatever has come up least goes first,
   // so a long drive meets every kind.
-  if (S.waitT === null) S.waitT = S.t; const waited = S.t - S.waitT, seen = (d) => (S.used[d.id] || 0) + (S.tries[d.id] || 0) * 0.4, f = leader(S), open = !f || f.gap > 90, least = Math.min(...pool.map(seen)), W = LEVELS[S.level].wait;
-  const list = pool.filter((d) => S.only || seen(d) <= least + (waited > 20 ? 99 : waited > W ? 1.5 : 0.5) + (d.sit && waited > W * 0.5 ? 1 : 0)).map((d) => [d, seen(d) + rnd(S) * 0.6 - (d.sit ? 0.9 : 0) - (d.clear && open ? 0.7 : 0)]).sort((a, b) => a[1] - b[1]);
-  for (const [d] of list) { const E = { id: d.id, t0: S.t, onset: null, haz: [], minGap: 1e9, minTTC: 1e9, calm: 0, brake: null, steer: null, lift: null }; S.ev = E; if (d.arm(S, E) !== false) { S.tries[d.id] = (S.tries[d.id] || 0) + 1; return; } S.ev = null; }
+  if (S.waitT === null) S.waitT = S.t; const waited = S.t - S.waitT, seen = seenBy(S), f = leader(S), open = !f || f.gap > 90, least = Math.min(...all.map(seen)), W = LEVELS[S.level].wait;
+  const list = all.filter((d) => S.only || seen(d) <= least + (waited > 20 ? 99 : waited > W ? 1.5 : 0.5) + (d.sit && waited > W * 0.5 ? 1 : 0)).map((d) => [d, seen(d) + rnd(S) * 0.6 - (d.sit ? 0.9 : 0) - (d.clear && open ? 0.7 : 0)]).sort((a, b) => a[1] - b[1]);
+  for (const [d] of list) { const E = { id: d.id, t0: S.t, onset: null, haz: [], minGap: 1e9, minTTC: 1e9, calm: 0, brake: null, steer: null, lift: null }; S.ev = E; if (d.arm(S, E) !== false) {
+    // whoever follows the player usually has their eyes on the road as well and drops back a little
+    if (!d.rear) for (const a of S.actors) if (a.role === 'traffic' && Math.abs(a.x - S.ego.x) < 2 && gapBehind(S, a) > -2 && gapBehind(S, a) < 70 && rnd(S) < 0.75) a.wary = S.t + 14;
+    S.tries[d.id] = (S.tries[d.id] || 0) + 1; return; } S.ev = null; }
 }
 function resolve(S, how) {
   const E = S.ev, acts = [E.brake, E.steer].filter((v) => v !== null), first = acts.length ? Math.min(...acts) : null, early = E.preBrk || (first !== null && first < 0.12); S.tries[E.id] = 0;
   S.done.push({ id: E.id, name: byId[E.id].name, how, rear: !!E.rear, react: early ? null : first, early, brake: E.brake, steer: E.steer, lift: E.lift, v0: E.v0, gap0: E.gap0, rel0: E.rel0, minGap: E.minGap < 1e8 ? E.minGap : null, minKind: E.minKind, brakeM: E.brakeM ?? null, dist: S.dist - E.dist0, t: S.t });
-  for (const a of S.actors) if ([E.a, E.b].includes(a.id) && a.role === 'traffic') { if (a.force !== undefined && a.force < 0) a.release = S.t + 1.5; else { a.force = undefined; a.script = 0; } a.blind = undefined; a.flash = a.horn = false; a.rush = 0; }
+  for (const a of S.actors) if ([E.a, E.b].includes(a.id) && a.role === 'traffic') { if (a.force !== undefined && a.force < 0) a.release = S.t + 0.8; else { a.force = undefined; a.script = 0; } a.blind = undefined; a.flash = a.horn = false; a.rush = 0; }
   if (E.ids) for (const a of S.actors) if (E.ids.includes(a.id)) a.release = S.t + 1; // the queue starts moving again
-  for (const a of S.actors) if (a.role === 'static' || a.role === 'debris') a.leave ??= S.t + 9; // broken-down cars get going again, debris is cleared
+  for (const a of S.actors) if (a.role === 'static' || a.role === 'debris') a.leave ??= S.t + 7; // broken-down cars get going again, debris is cleared
   if (how === 'avoid') for (const a of S.actors) if (a.role === 'crosser' && (E.haz.includes(a.id) || a.id === E.p)) a.go = S.t + 0.9; // whoever froze now clears the road
   const R = LEVELS[S.level], r = R.rest; S.ev = null; S.hold = null; S.waitT = null; S.next = S.t + (rnd(S) < R.chain ? range(S, 0.4, 1) : range(S, r[0], r[1]));
 }
@@ -61,13 +73,17 @@ function collide(S) {
     const rs = e.v * Math.cos(e.psi) - a.u * Math.cos(a.h), rx = e.v * Math.sin(e.psi) + e.vy - a.u * Math.sin(a.h), side = Math.abs(a.s - e.s) < (EGO.l + a.l) / 2 - 0.8, rear = !side && a.s < e.s && dirOf(a) > 0;
     S.hit = { t: S.t, kind: a.kind, id: a.id, v: e.v, speed: Math.hypot(rs, rx * 0.6), side, rear, push: rear ? -4 : -14 };
     // changing lanes into someone, as opposed to being run into from behind
-    S.hit.lane = side && Math.abs(e.v * Math.sin(e.psi)) > 0.4 && !a.lat && a.role === 'traffic' && Math.sign(a.x - e.x) === Math.sign(e.psi); a.a = 0; a.force = rear ? -9 : 0; break;
+    S.hit.lane = side && Math.abs(e.v * Math.sin(e.psi)) > 0.4 && !a.lat && a.role === 'traffic' && Math.sign(a.x - e.x) === Math.sign(e.psi); a.a = 0; a.force = 0;
+    // both cars carry on together after the impact instead of passing through each other
+    const along = a.u * Math.cos(a.h), heavy = a.l > 2.4 && a.kind !== 'cow';
+    if (heavy && !side) { const m = a.big || a.kind === 'bus' ? 0.85 : 0.5, vc = Math.max(0, e.v + (along - e.v) * m); e.v = vc; if (Math.abs(Math.sin(a.h)) < 0.6) { a.u = along < 0 ? 0 : vc; a.force = a.u ? S.hit.push = -4 : 0; } }
+    break;
   }
 }
 export function step(S, inp, dt) {
   if (S.state === 'done') return; const e = S.ego; S.t += dt; S.inp = inp; S.mu += (LOOKS[S.look].mu - S.mu) * Math.min(1, dt / 5);
   const H = S.hist; if (!H.length || S.t - H.at(-1).t > 0.05) { H.push({ t: S.t, v: e.v, x: e.x }); if (H.length > 60) H.shift(); }
-  if (!S.hit) director(S, dt);
+  if (!S.hit) { director(S, dt); stage(S, dt); } if (!S.hit) always(S, dt);
   stepEgo(S, inp, ENVS[S.env], dt); stepActors(S, dt);
   const E = S.ev; if (E && E.onset !== null && !S.hit) { const tt = S.t - E.onset; if (E.lift === null && inp.thr <= 0) E.lift = tt; if (E.brake === null && inp.brk > 0.1 && !E.preBrk) { E.brake = tt; E.brakeM = S.dist - E.dist0; } if (E.steer === null && Math.abs(inp.steer) > 0.25 && Math.sign(inp.steer) !== E.preSt) E.steer = tt; }
   if (!S.hit) collide(S);

@@ -65,13 +65,14 @@ export function past(S, ago) {
 export function ahead(S, me, s, x, dir, skipEgo) {
   let best = null, bg = 1e9;
   for (const b of S.actors) {
-    if (b === me || !b.solid || b.role === 'walker' || b.role === 'parked' || b.hidden || (me && me.blind === b.id)) continue;
+    if (b === me || !b.solid || b.role === 'walker' || b.role === 'parked' || b.hidden || (me && me.blind !== undefined && (me.blind === b.id || me.blind === b.pal))) continue;
     const xs = b.lat ? [b.x, b.lat.x1] : [b.x]; if (!xs.some((q) => Math.abs(q - x) < (b.w + 1.7) / 2)) continue;
     const g = (b.s - s) * dir - b.l / 2; if ((b.s - s) * dir > 0 && g < bg) { bg = g; best = { a: b, g, v: b.u * Math.cos(b.h) * dir }; }
   }
   if (!skipEgo) {
-    const e = S.ego, was = me ? past(S, me.rt) : e, wx = me ? past(S, me.rt * 0.75).x : e.x, g = (e.s - s) * dir - EGO.l / 2;
-    if (Math.abs(wx - x) < 1.75 && (e.s - s) * dir > 0 && g < bg) best = { a: null, g, v: was.v * dir };
+    const e = S.ego, rt = me ? me.rt * (me.wary > S.t ? 0.7 : 1) : 0, was = me ? past(S, rt) : e, wx = me ? past(S, rt * 0.75).x : e.x, px = me ? past(S, rt * 0.75 + 0.3).x : wx, g = (e.s - s) * dir - EGO.l / 2;
+    if ((Math.abs(wx - x) < 1.75 || Math.abs(wx + (wx - px) * 2 - x) < 1.4) && // already in the lane, or clearly on the way into it
+      (e.s - s) * dir > 0 && g < bg) best = { a: null, g, v: was.v * dir };
   }
   return best;
 }
@@ -151,7 +152,7 @@ export function populate(S, first) {
 // ---- how they drive -----------------------------------------------------
 function think(S, a) { // lane choice of an ordinary driver
   if (a.lat || a.script || a.role !== 'traffic' || dirOf(a) < 0) return;
-  const mid = laneOf(S, a.x); if (a.u > 3 && !a.wob && Math.abs(a.x - mid) > 0.3) return shift(a, mid, 2.5); // ended up off centre after swerving: ease back
+  const mid = laneOf(S, a.x); if (a.u > 3 && !a.wob && !a.off && Math.abs(a.x - mid) > 0.3) return shift(a, mid, 2.5); // ended up off centre after swerving: ease back
   if (S.env === 'rural') return;
   if (a.plan !== undefined) { if (S.t > a.planT) { if (laneFree(S, a, a.plan, a.u < 4 ? 5 : 10, a.u < 4 ? 3 : 6)) shift(a, a.plan, range(S, 2.2, 3.4)); else a.ind = 0; a.plan = undefined; } return; }
   a.ind = 0; a.think -= 0.25; if (a.think > 0) return; a.think = range(S, 1.2, 3) * LEVELS[S.level].busy;
@@ -166,7 +167,7 @@ function drive(S, a, dt) { // intelligent-driver model: real closing speeds, rea
   if (a.force !== undefined) { a.a = a.force; a.brake = a.force < -0.7; if (a.u <= 0 && a.force < 0) a.a = 0; return; }
   const d = dirOf(a), f = ahead(S, a, a.s, a.x, d); let g = f ? f.g - a.l / 2 : 400, v = f ? f.v : 99;
   if (a.lat) { const q = ahead(S, a, a.s, a.lat.x1, d); if (q && q.g - a.l / 2 < g) { g = q.g - a.l / 2; v = q.v; } }
-  const mine = f && !f.a, T = a.close && mine ? 0.42 : a.T; let v0 = a.v0; // some people sit on your bumper
+  const mine = f && !f.a, wary = a.wary > S.t, T = wary ? Math.max(a.T, 1.4) : a.close && mine ? 0.42 : a.T; let v0 = a.v0; // some people sit on your bumper
   if (a.pace > 0) { const back = S.ego.s - a.s, side = Math.abs(a.x - S.ego.x); if (side > 2.4 && side < 4.6 && back > 1 && back < 8) { a.pace -= dt; v0 = Math.max(4, S.ego.v); if (a.u > v0) { a.a = clamp((v0 - a.u) * 1.5, -3, 0); a.brake = false; return; } } }
   const want = 2.2 + a.u * T + Math.max(0, (a.u * (a.u - v)) / (2 * Math.sqrt((a.big ? 0.8 : 1.6) * 3))), A = (a.big ? 0.8 : 1.6) * (a.u < v0 * 0.6 ? 1.6 : 1); // people pull away briskly after a hold-up
   let acc = A * Math.min(1 - (a.u / v0) ** 4, g < 250 ? 1 - (want / Math.max(g, 0.4)) ** 2 : 1); // whichever holds them back more: the speed they like or the car in front

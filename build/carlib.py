@@ -106,7 +106,14 @@ def aero_wheel(x, y, R, w, s):
     place(lathe([(dish(0) + .010, .0005), (dish(0) + .010, .026), (dish(0) + .006, .031), (dish(0) - .004, .034), (dish(.07) - .004, .075), (dish(.07) - .03, .078)], 30, 'hub', 'rimdark', 30), x, y, R, s); disc_brake(x, y, R, .19, s, .03)
 
 # --- finishing: UV and ambient occlusion for the paint, one mesh per material, glTF export
-def bake(ob, size, kind='AO', samples=64, margin=6, name='ao'):
+def soften(path, floor=.42, k=7):  # drop thin contact lines (they show as teeth at this resolution), keep the broad shading
+    img = D.images.load(path); w, h = img.size; a = np.empty(w * h * 4, np.float32); img.pixels.foreach_get(a); a = a.reshape(h, w, 4)[..., 0]
+    sh = lambda q, d, ax: np.roll(q, d, ax); r = k // 2; m = a
+    for ax in (0, 1): m = np.max([sh(m, d, ax) for d in range(-r, r + 1)], 0)
+    for ax in (0, 1): m = np.min([sh(m, d, ax) for d in range(-r + 1, r)], 0)
+    for ax in (0, 1): m = np.mean([sh(m, d, ax) for d in range(-2, 3)], 0)
+    m = floor + (1 - floor) * m; o = np.repeat(m[..., None], 4, 2); o[..., 3] = 1; img.pixels.foreach_set(o.astype(np.float32).ravel()); img.filepath_raw = path; img.file_format = 'PNG'; img.save()
+def bake(ob, size, kind='AO', samples=64, margin=24, name='ao'):
     img = D.images.new(name, size, size, alpha=False, float_buffer=False); img.colorspace_settings.name = 'Non-Color'; sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = samples; sc.cycles.device = 'CPU'; sc.render.bake.margin = margin
     if not sc.world: sc.world = D.worlds.new('w')
     sc.world.light_settings.distance = 1.2
@@ -135,7 +142,7 @@ def finish(out, name, body_budget=None, ao=1024):
             while o.data.uv_layers: o.data.uv_layers.remove(o.data.uv_layers[0])
     unwrap(pa); bpy.ops.mesh.primitive_plane_add(size=14, location=(0, 0, 0)); gp = bpy.context.object; mat('ground', (.2, .2, .2)); setmat(gp, 'ground'); hide = [G[n] for n in ('glass',) if n in G]
     for h in hide: h.hide_render = True
-    img = bake(pa, ao); img.filepath_raw = f'{out}/{name}_ao.png'; img.file_format = 'PNG'; img.save(); D.objects.remove(gp)
+    img = bake(pa, ao); img.filepath_raw = f'{out}/{name}_ao.png'; img.file_format = 'PNG'; img.save(); soften(img.filepath_raw); D.objects.remove(gp)
     for m in pa.data.materials: m.node_tree.nodes.remove(m.node_tree.nodes['bake'])
     export(f'{out}/{name}.glb'); bpy.ops.wm.save_as_mainfile(filepath=f'{out}/{name}.blend')
     for o in D.objects:
