@@ -1,4 +1,4 @@
-f='/home/user/drive-safe/site/js/events-more.js'; s=open(f).read()
+f='/home/claude/drive-safe/site/js/events-more.js'; s=open(f).read()
 def r(a,b,n=1):
     global s
     assert s.count(a)>=1,(a[:80]); s=s.replace(a,b) if n==0 else s.replace(a,b,n)
@@ -55,6 +55,6 @@ r("(hw && !wet) || (f && f.gap < (wet ? 60 : 125))) return false;","(f && f.gap 
 r("if (S.actors.some((a) => ['water', 'rock'].includes(a.kind) && a.s > e.s)) return false; E.wet = wet;","if (S.actors.some((a) => ['water', 'rock'].includes(a.kind) && a.s > e.s)) return false; if (!wet && !openLane(S, x, 125)) return false; E.wet = wet;")
 r("drop(S, x, 125); S.hold = { x }; const k","S.hold = { x }; const k")
 open(f,'w').write(s)
-p='/home/user/drive-safe/site/js/props.js'; s=open(p).read()
+p='/home/claude/drive-safe/site/js/props.js'; s=open(p).read()
 r("function board(a, K) { // arrow board on a towed trailer","function board(a, K) { // arrow board on a towed trailer, a.dir: -1 left, 1 right, 2 both ways\n  const dir = a.dir || 1;"); r("ledArrow(a.dir), emissiveMap: ledArrow(a.dir)","ledArrow(dir), emissiveMap: ledArrow(dir)"); r("a.list.length","(a.list ||= [[0, 0]]).length"); r("k = a.sign, P","k = a.sign || 'works', P"); r("in a.down)","in a.down || {})")
 open(p,'w').write(s)
