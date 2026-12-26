@@ -32,7 +32,7 @@ const stopper = (S, x, s, o) => put(S, 'block', x, s, { solid: true, y: 2, ...o 
 // Things a vehicle does later on, danger over or not: [seconds from now, values to set, [x, seconds] to move sideways]
 const later = (S, a, ...l) => { a.todo = l.map(([t, set, to]) => ({ t: S.t + t, set, to })); };
 // Setting the scene between dangers (stage in sim.js): a car drives a little faster or slower for a moment.
-const coax = (S, a, v, T) => { if (a.ease || (a.todo && a.vk === undefined)) return; a.vk ??= a.v0; a.Tk ??= a.T; a.v0 = Math.max(6, v); if (T) a.T = Math.min(a.Tk, T); later(S, a, [1.5, { v0: a.vk, vk: undefined, T: a.Tk, Tk: undefined }]); };
+const coax = (S, a, v, T, min = 6) => { if (a.ease || (a.todo && a.vk === undefined)) return; a.vk ??= a.v0; a.Tk ??= a.T; a.v0 = Math.max(min, v); if (T) a.T = Math.min(a.Tk, T); later(S, a, [1.5, { v0: a.vk, vk: undefined, T: a.Tk, Tk: undefined }]); };
 const press = (S) => { const c = chaser(S); if (c && c.gap < 150 && plain(c.a) && !c.a.big) coax(S, c.a, S.ego.v + (c.gap > 14 ? 7 : 1.5), 0.75); }; // the car behind comes up close
 const wantLeader = (S) => { EVENTS.find((d) => d.id === 'lead_brake').stage?.(S); const f = leader(S); if (f && f.head > 2.4 && plain(f.a) && S.ego.v > 8) coax(S, f.a, Math.max(S.ego.v * 0.72, 8)); };
 // While a scene is being set the car in front keeps the player's pace, two seconds ahead at most; whoever tailgates stays that close.
@@ -71,7 +71,11 @@ const FX = {
     if (on) { a.in = 1; const k = clamp((e.v - 13) / 12, 0, 1); S.mu = LOOKS[S.look].mu * (1 - 0.8 * k); e.v = Math.max(0, e.v - (1.2 + 3.5 * k) * dt * Math.min(1, e.v / 10)); e.r += clamp(a.x - e.x, -0.5, 0.5) * 0.5 * k * dt; S.spray = S.t; }
     else if (a.in) { a.in = 0; S.mu = LOOKS[S.look].mu; }
   },
-  cones(S, a, dt, e) { a.list.forEach((c, i) => { if (!a.down[i] && Math.abs(a.s + c[1] - e.s) < EGO.l / 2 + 0.2 && Math.abs(a.x + c[0] - e.x) < EGO.w / 2 + 0.2) { a.down[i] = [Math.sign(c[0] + a.x - e.x) || 1, e.v]; jolt(S, 0.25); S.scrape = 1; } }); },
+  cones(S, a, dt, e) {
+    const d = a.s - e.s; if (d > -75 && d < 60 && Math.abs(e.x - a.x) < 2 && e.v < 7) a.held = (a.held || 0) + dt; else a.held = 0; // stuck in front of it: like a zip, somebody in the next lane slows down and lets the player in
+    if (a.held > 2.5) for (const x of ENVS[S.env].lanes) { if (Math.abs(x - a.x) < 2 || Math.abs(x - a.x) > 4.5) continue; const b = S.actors.filter((q) => plain(q) && Math.abs(q.x - x) < 1.5 && gapBehind(S, q) > 22 && (q.u * q.u - 9) / (2 * (gapBehind(S, q) - 18)) < 2.8).sort((p, q) => q.s - p.s)[0]; if (b) coax(S, b, Math.sqrt(9 + 4.4 * Math.max(0, gapBehind(S, b) - 24)), 0, 3); }
+    a.list.forEach((c, i) => { if (!a.down[i] && Math.abs(a.s + c[1] - e.s) < EGO.l / 2 + 0.2 && Math.abs(a.x + c[0] - e.x) < EGO.w / 2 + 0.2) { a.down[i] = [Math.sign(c[0] + a.x - e.x) || 1, e.v]; jolt(S, 0.25); S.scrape = 1; } });
+  },
   signal(S, a) { // amber, then red: whoever can still stop does
     const k = S.t - a.t0; a.st = k < 0 ? 0 : k < 3 ? 1 : k < a.dur ? 2 : 0; if (a.st) for (const L of a.lines) {
       if (L.on) continue; const [x, d] = L.at, s = a.s - d * 14.1, c = S.actors.filter((b) => b.role === 'traffic' && Math.abs(b.x - x) < 1.6 && dirOf(b) === d && (s - b.s) * d > -b.l / 2 && (s - b.s) * d < 90).map((b) => ({ d: (s - b.s) * d - b.l / 2, u: b.u }));
