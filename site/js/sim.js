@@ -1,16 +1,16 @@
 // Free-drive simulation: ties together the player's car, the traffic and the dangers.
 // Pure data and maths, no graphics, so it can be tested on its own.
 import { G, KMH, VMAX, EGO, newEgo, stepEgo, thrust, drag } from './ego.js';
-import { WRAP, CROSS, ENVS, LOOKS, LEVELS, FAR, BACK, rnd, range, byID, gapTo, gapBehind, dirOf, leader, chaser, laneFree, laneOf, freeSide, me, populate, stepActors } from './traffic.js';
+import { WRAP, CROSS, ENVS, LOOKS, LEVELS, FAR, BACK, rnd, range, byID, gapTo, gapBehind, dirOf, leader, chaser, laneFree, laneOf, halfW, freeSide, me, populate, stepActors } from './traffic.js';
 import { EVENTS, byId, cancel } from './events.js';
 import { always } from './events-more.js';
-export { G, KMH, VMAX, EGO, thrust, drag, WRAP, CROSS, ENVS, LOOKS, LEVELS, EVENTS, byId, rnd, gapTo, gapBehind, leader, chaser, laneFree, laneOf, freeSide, me };
+export { G, KMH, VMAX, EGO, thrust, drag, WRAP, CROSS, ENVS, LOOKS, LEVELS, EVENTS, byId, rnd, gapTo, gapBehind, leader, chaser, laneFree, laneOf, halfW, freeSide, me };
 
 // ---- which danger comes next --------------------------------------------
 function watch(S, E, dt) { // follow a danger that is under way until it is over
   const tt = S.t - E.onset, e = S.ego; let risk = false;
   for (const id of E.haz) {
-    const a = byID(S, id); if (!a || a.hidden) continue; const dx = a.x - e.x, near = Math.abs(dx) < (a.w + EGO.w) / 2 + 0.35;
+    const a = byID(S, id); if (!a || a.hidden) continue; const dx = a.x - e.x, near = Math.abs(dx) < Math.max(a.w / 2, a.u < 1 && a.l < 6 ? halfW(a) : 0) + EGO.w / 2 + 0.35;
     if (E.rear) { const g = gapBehind(S, a), cl = a.u - e.v; if (near && g > -1 && g < E.minGap) { E.minGap = Math.max(0, g); E.minKind = a.kind; } if (g > -EGO.l - a.l && (near || g < 1) && (cl > 0.5 || g < 0)) risk = true; if (g > 0 && cl > 1 && g / cl < 5) risk = true; continue; }
     const g = gapTo(S, a), side = a.u * Math.sin(a.h); if (g < -EGO.l - a.l - 1) continue; const cl = e.v - a.u * Math.cos(a.h);
     if (near && g > -1) { if (g < E.minGap) { E.minGap = Math.max(0, g); E.minKind = a.kind; } if (cl > 0.5) E.minTTC = Math.min(E.minTTC, g / cl); }

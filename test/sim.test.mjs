@@ -1,5 +1,5 @@
 // The whole simulation without graphics, in about a minute: node test/sim.test.mjs [part]
-// Parts run side by side: car (the player's car), behind (what a brake or a lane change does to the others),
+// Parts run side by side: car (the player's car), behind (what braking does to whoever follows), blind and looked (changing lane without looking, and after),
 // rush (fast cars from behind), traffic (long drives stay sane), kinds (every danger arms, shows and ends).
 import { fork } from 'node:child_process';
 import { EVENTS, createDrive, step, leader, laneFree, laneOf, freeSide, me, latestBrake, overlap, gapBehind, KMH, EGO, WRAP } from '../site/js/sim.js';
@@ -13,6 +13,18 @@ const blank = (look, kmh, env = 'hwy', seed = 3) => { const S = createDrive({ en
 const cruise = (S, v, on = {}) => step(S, { thr: S.ego.v < v ? Math.min(1, (v - S.ego.v) * 2 + 0.15) : 0, brk: 0, steer: 0, analog: true, ...on }, dt);
 // steering of an ordinary driver towards x: about three seconds for a lane
 const steer = (S, x) => Math.max(-1, Math.min(1, ((x - S.ego.x) * 0.9 - S.ego.v * Math.sin(S.ego.psi) * 1.5) * 0.22));
+
+// changing lane in real traffic, no dangers about: without looking, and when the lane is free
+const change = (look, n) => {
+  let c = 0, k = 0, rear = 0, side = 0; for (let i = 0; k < n && i < n * 3; i++) {
+    const S = createDrive({ env: 'hwy', look: 'day', seed: i * 41 + 9 }), V = (110 + (i % 5) * 5) * KMH, wait = 12 + (i % 7) * 2; S.next = 1e9; let x1 = 0, at = null;
+    while (S.t < 45 && !S.hit) {
+      const f = leader(S), slow = f && f.gap < S.ego.v * 1.2 + Math.max(0, f.rel) * 3; if (at === null && S.t > wait) { const o = [-3.75, 3.75], q = look ? o.find((x) => laneFree(S, me(S), x)) : o[i % 2]; if (q !== undefined) { x1 = q; at = S.t; k++; } }
+      step(S, { thr: slow || S.ego.v > V ? 0 : 0.6, brk: slow ? Math.min(0.5, Math.max(0, f.rel) * 0.06 + (f.gap < S.ego.v * 0.7 ? 0.12 : 0)) : 0, steer: steer(S, x1), analog: true }, dt); if (at !== null && S.t > at + 5) break;
+    }
+    if (S.hit && at !== null) { c++; if (S.hit.rear) rear++; if (S.hit.lane) side++; }
+  } return [c, k, rear, side];
+};
 
 const parts = {
   car() {
@@ -42,19 +54,13 @@ const parts = {
     let r = many(0.4, 1); check(r[0] / r[1] > 0.6, `full brake with a car ${r[2].toFixed(1)} s behind: hit from behind`, `${pct(r[0], r[1])}, at ${(r[3] * 3.6).toFixed(0)} km/h`);
     r = many(1.7, 1); check(r[0] === 0, `full brake with a car ${r[2].toFixed(1)} s behind`, pct(r[0], r[1])); r = many(1.9, 1, { look: 'rain' }); check(r[0] / r[1] < 0.03, `the same in rain, ${r[2].toFixed(1)} s`, pct(r[0], r[1]));
     r = many(0.4, 0.35 / 0.95); check(r[0] / r[1] < 0.03, `gentle braking (0.35 g) with a car ${r[2].toFixed(1)} s behind`, pct(r[0], r[1]));
-    // changing lane in real traffic, no dangers about: without looking, and when the lane is free
-    const change = (look, n) => {
-      let c = 0, k = 0, rear = 0, side = 0; for (let i = 0; k < n && i < n * 3; i++) {
-        const S = createDrive({ env: 'hwy', look: 'day', seed: i * 41 + 9 }), V = (110 + (i % 5) * 5) * KMH, wait = 12 + (i % 7) * 2; S.next = 1e9; let x1 = 0, at = null;
-        while (S.t < 45 && !S.hit) {
-          const f = leader(S), slow = f && f.gap < S.ego.v * 1.2 + Math.max(0, f.rel) * 3; if (at === null && S.t > wait) { const o = [-3.75, 3.75], q = look ? o.find((x) => laneFree(S, me(S), x)) : o[i % 2]; if (q !== undefined) { x1 = q; at = S.t; k++; } }
-          step(S, { thr: slow || S.ego.v > V ? 0 : 0.6, brk: slow ? Math.min(0.5, Math.max(0, f.rel) * 0.06 + (f.gap < S.ego.v * 0.7 ? 0.12 : 0)) : 0, steer: steer(S, x1), analog: true }, dt); if (at !== null && S.t > at + 5) break;
-        }
-        if (S.hit && at !== null) { c++; if (S.hit.rear) rear++; if (S.hit.lane) side++; }
-      } return [c, k, rear, side];
-    };
-    r = change(false, 160); check(r[0] / r[1] > 0.3 && r[0] / r[1] < 0.6, 'blind lane change at 110-130 km/h: crash', `${pct(r[0], r[1])}, beside ${r[3]}, from behind ${r[2]}`);
-    r = change(true, 160); check(r[0] / r[1] < 0.02, 'lane change after looking: crash', pct(r[0], r[1]));
+  },
+
+  blind() {
+    const r = change(false, 160); check(r[0] / r[1] > 0.3 && r[0] / r[1] < 0.6, 'blind lane change at 110-130 km/h: crash', `${pct(r[0], r[1])}, beside ${r[3]}, from behind ${r[2]}`);
+  },
+  looked() {
+    const r = change(true, 160); check(r[0] / r[1] < 0.02, 'lane change after looking: crash', pct(r[0], r[1]));
   },
 
   rush() {
