@@ -1,0 +1,7 @@
+// crashes of one kind: node k2.mjs env id n [seconds] [look] | trace: SEED=.. node k2.mjs ...
+import '/home/claude/drive-safe/site/js/sim.js';
+import { drive } from '/home/claude/drive-safe/test/driver.mjs';
+const [env,id,n=9,time=55,look='day']=process.argv.slice(2),SP={hwy:108,city:50,rural:62},k=look==='rain'?.8:look==='night'?.85:1;let ev=0,cr=0;
+for(let i=1;i<=+n;i++){const seed=i*53+1;if(process.env.SEED&&+process.env.SEED!==seed)continue;const rows=[];let l=-1;const {S}=drive({env,only:id,look,seed,speed:SP[env]*k,head:2,r:1.2,looks:true,wander:6,time:+time,straight:i%2===0,each(S,M){if(S.t-l<.2)return;l=S.t;const e=S.ego,E=S.ev;rows.push([S.t,`${S.t.toFixed(1)} v${(e.v*3.6).toFixed(0)} x${e.x.toFixed(1)}>${M.lane.toFixed(1)} p${e.p.toFixed(2)} ${E?E.id+(E.onset!==null?'+'+(S.t-E.onset).toFixed(1):'?'):''} | `+S.actors.filter(a=>a.solid&&!a.hidden&&!['walker','parked'].includes(a.role)&&Math.abs(a.s-e.s)<80&&Math.abs(a.x-e.x)<6).sort((a,b)=>b.s-a.s).map(a=>`${a.id}${a.kind}(${(a.s-e.s).toFixed(0)},${a.x.toFixed(1)} v${(a.u*3.6).toFixed(0)}${a.lat?'>'+a.lat.x1.toFixed(1):''})`).join(' ')])}});
+ev+=S.done.filter(d=>d.id).length;if(S.hit){cr++;const d=S.done.at(-1);console.log(seed,'t'+S.t.toFixed(0),d.id??d.name,S.hit.kind,'v',(S.hit.v*3.6).toFixed(0),'rel',(S.hit.speed*3.6).toFixed(0),S.hit.rear?'REAR':S.hit.lane?'LANE':S.hit.side?'side':'front','straight',i%2===0);if(process.env.SEED)console.log(rows.filter(r=>r[0]>S.t-(process.env.SECS||6)).map(r=>r[1].slice(0,200)).join('\n'))}}
+console.log(env,id,look,cr,'/',ev);

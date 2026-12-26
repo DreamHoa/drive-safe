@@ -68,6 +68,8 @@ function wantLeader(S) {
   else for (const a of [c, f && f.a]) if (a && free(a) && gapTo(S, a) < 230) ease(S, a, Math.max(S.cruise - 6, own(a) * 0.72), 3);
   return null;
 }
+// Whoever is right beside this car drops back a little, so that it could change lanes.
+const roomBeside = (S, a) => { if (freeSide(S, a) === undefined) for (const b of S.actors) if (free(b) && Math.abs(b.x - a.x) > 2 && Math.abs(b.x - a.x) < 4.4 && b.s < a.s + 14 && b.s > a.s - 24) ease(S, b, Math.max(S.cruise - 5, own(b) * 0.7), 2); };
 // A lorry to come up to, in the next lane or in this one.
 function wantTruck(S, flat, beside) {
   const e = S.ego, x = laneOf(S, e.x), ok = (a) => a.big && a.kind !== 'bus' && free(a) && (!flat || a.kind === 'flatbed'); let t = nearest(S, (a) => ok(a) && gapTo(S, a) > 15 && gapTo(S, a) < seen(S) + 90);
@@ -78,8 +80,9 @@ function wantTruck(S, flat, beside) {
     else return;
   }
   if (Math.abs(t.x - x) > 4.4) { const y = laneOf(S, (t.x + x) / 2); if (laneFree(S, t, y, 12, 8)) merge(S, t, y); }
+  if (S.env === 'rural') { const f = leader(S); if (f && f.a !== t && f.a.s < t.s && free(f.a) && !f.a.big && f.gap > 30 && f.gap < 130 && t.s - f.a.s < 170) Object.assign(f.a, { role: 'shoulder', lane: 99, a: -1.7, brake: true, ind: 1, lat: { x0: f.a.x, x1: 4, t: 0, d: 3.5 } }); } // the car in between pulls over
   if (beside && Math.abs(t.x - x) < 2 && gapTo(S, t) > 40) { const l = ENVS[S.env].lanes, i = l.indexOf(x), y = [l[i + 1], l[i - 1]].find((q) => q !== undefined && laneFree(S, t, q, 10, 7)); if (y !== undefined) merge(S, t, y); }
-  if (gapTo(S, t) > e.v * 3) ease(S, t, Math.max(S.cruise - 10, own(t) * 0.72), 3);
+  if (gapTo(S, t) > e.v * 3) ease(S, t, Math.max(S.cruise - 12, own(t) * 0.72), 3);
 }
 // Someone running across stops dead in front of the car and stays there, staring, until it is no longer about to hit them.
 function startle(S, E, a, x, speed) {
@@ -111,7 +114,7 @@ export const EVENTS = [
     id: 'cutout_brake', sit: 1, env: ['hwy', 'city'], follow: 1, name: '前车突然变道，前前车正在急刹',
     tip: '前车突然变道，往往是它看到了你看不到的危险。看见它猛打方向，先刹车，不要等看清了再动。',
     stage(S) { const f = wantLeader(S), n = f && ahead(S, f.a, f.a.s, f.a.x, 1, true); if (n && free(n.a) && n.g > 75) ease(S, n.a, Math.max(S.cruise - 6, own(n.a) * 0.65), 3);
-      if (f && freeSide(S, f.a) === undefined) for (const b of S.actors) if (free(b) && Math.abs(b.x - f.a.x) > 2 && Math.abs(b.x - f.a.x) < 4.4 && b.s < f.a.s + 14 && b.s > f.a.s - 24) ease(S, b, Math.max(S.cruise - 5, own(b) * 0.7), 2); }, // whoever is beside the leader drops back a little
+      if (f) roomBeside(S, f.a); },
     arm(S, E) {
       const f = follow(S, 3); if (!f) return false; const n = ahead(S, f.a, f.a.s, f.a.x, 1, true); if (!n || n.a.role !== 'traffic' || n.a.script || n.g > 135 || slack(S, n.a) < 1.4) return false; const x = freeSide(S, f.a); if (x === undefined) return false;
       E.a = scripted(f.a).id; E.b = scripted(n.a).id; E.x = x; E.lo = rnd(S) < 0.6 ? n.a.u * range(S, 0.2, 0.4) : -1; f.a.blind = n.a.id; n.a.force = -Math.min(9, S.mu * G * 0.96);
@@ -126,7 +129,7 @@ export const EVENTS = [
   {
     id: 'cutout_static', sit: 1, env: ['hwy'], follow: 1, name: '前车突然变道，露出停着的故障车',
     tip: '跟车时前方是盲区。跟得近，露出故障车时已经来不及刹停，只能靠事先留出的车距。旁边确认没车，才能打方向绕开。',
-    stage: wantLeader,
+    stage(S) { const f = wantLeader(S); if (f && f.a.role === 'traffic') roomBeside(S, f.a); },
     arm(S, E) {
       const f = follow(S, 3); if (!f || f.a.u < 16) return false; const x = freeSide(S, f.a); if (x === undefined) return false;
       const D = Math.max(seen(S) + 10, gapTo(S, f.a) + 140); if (!clearLane(S, laneOf(S, f.a.x), D + 20, f.a)) return false; scripted(f.a);
@@ -134,7 +137,7 @@ export const EVENTS = [
     },
     tick(S, E) {
       const a = byID(S, E.a), b = byID(S, E.b); if (!a || !b) return cancel(S); if (E.onset !== null) return;
-      const m = ahead(S, a, a.s, a.x, 1, true); if (m && m.a.s < b.s && m.v < a.u - 3) return cancel(S);
+      const m = ahead(S, a, a.s, a.x, 1, true); if (m && m.a.s < b.s && m.v < a.u - 3 && !(m.a.lat && Math.abs(m.a.lat.x1 - a.x) > 2)) return cancel(S);
       const g = b.s - a.s - (a.l + b.l) / 2, need = Math.max(room(S, E) - gapTo(S, a) - a.l, a.u * 1.05); if (g < Math.min(need, a.u * 2.6)) { shift(a, freeSide(S, a, 0, 1) ?? E.x, 1.1); a.blind = b.id; if (inLane(S, b) && gapTo(S, a) < S.ego.v * 3.4) live(S, E, b); else cancel(S); }
     },
   },

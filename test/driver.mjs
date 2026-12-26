@@ -31,8 +31,9 @@ export function drive(o) {
       else if (seen && E.id === 'overtaker') turn(2);
       else if (seen && E.id === 'wrong_way') turn(side(6, 4));
       else if (still && !o.straight && (need > g * 0.25 || e.v < 6)) { // something that will not move: round it, over the shoulder on a country road
-        if (shoulder && still.x + still.w / 2 > shoulder - 1.05) { // no room on the right: out over the middle line, once nobody is coming
-          if (e.v < 6 && gapTo(S, still) > 3 && !S.actors.some((a) => a.solid && !a.hidden && a !== still && a.x < still.x - 0.5 && a.x > -5 && a.s > e.s - 6 && a.s - e.s < 45 + a.u * 9 && a.role !== 'parked')) turn(still.x - (still.w + 1.84) / 2 - 0.45);
+        const mess = S.actors.filter((a) => a.solid && !a.hidden && a.u < 1 && ['static', 'debris'].includes(a.role) && a.s > e.s && a.s < still.s + 12); // everything lying there, not just the first piece
+        if (shoulder && mess.some((a) => a.x + a.w / 2 > shoulder - 1.45)) { // no room on the right: out over the middle line, once nobody is coming
+          if (e.v < 6 && gapTo(S, still) > 3 && !S.actors.some((a) => a.solid && !a.hidden && a !== still && a.x < still.x - 0.5 && a.x > -5 && a.s > e.s - 6 && a.s - e.s < 45 + a.u * 9 && a.role !== 'parked')) turn(Math.min(...mess.map((a) => a.x - a.w / 2)) - 1.37);
         } else if (shoulder) { if (e.v < 11 && gapTo(S, still) > Math.max(5, e.v * 2)) turn(shoulder); } else if (gapTo(S, still) > 2.5) turn(side(12, 5));
       } else if (seen && !o.straight && need > g * 0.8) turn(side(6, 4));
     }

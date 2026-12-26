@@ -136,7 +136,7 @@ function overtakers(S) {
   const lanes = ENVS[S.env].lanes, quick = (S.passQ ??= rnd(S) < (P.fast || 0)), s = e.s - (S.env === 'hwy' ? (quick ? 230 : 200) : BACK[S.env]), wet = S.look === 'fog' ? 0.75 : S.look === 'rain' ? 0.88 : 1;
   // whoever is in a hurry takes the emptiest lane
   const load = (x) => S.actors.filter((a) => Math.abs(a.x - x) < 2 && a.s > s - 20 && a.s < e.s + 60).length + (Math.abs(x - e.x) < 2 ? 1.5 : 0) + (x > 1 ? 0.8 : 0), x = quick ? lanes.reduce((p, q) => (load(q) < load(p) ? q : p)) : S.env === 'hwy' && rnd(S) < 0.8 ? pick(S, lanes.filter((l) => Math.abs(l - e.x) > 2 && Math.abs(l - e.x) < 5)) ?? lanes[1] : pick(S, lanes);
-  const fit = (q) => !S.actors.some((a) => Math.abs(a.x - x) < 2 && a.s < q + (quick ? 45 : 30) && a.s > q - 25 && a.role === 'traffic'), far = S.env === 'hwy' ? [0, 15, 30, 45, 60, 75].map((d) => s - d).find(fit) : fit(s) ? s : undefined;
+  const fit = (q) => !S.actors.some((a) => (Math.abs(a.x - x) < 2 || (a.lat && Math.abs(a.lat.x1 - x) < 2)) && a.s < q + (quick ? 45 : 30) && a.s > q - 25 && a.role === 'traffic'), far = S.env === 'hwy' ? [0, 15, 30, 45, 60, 75].map((d) => s - d).find(fit) : fit(s) ? s : undefined;
   if (far === undefined) { S.passAt = S.t + 0.7; return; } S.passQ = null; const v = Math.min(P.cap * KMH * wet, quick ? Math.max(range(S, 148, 182) * KMH * wet, e.v + 4) : e.v + range(S, ...P.dv)); if (v < e.v + 1) return;
   // some of them settle in alongside for a while, right where the mirrors do not reach
   add(S, { kind: quick ? fastKind(S) : carKind(S), x, lane: x, s: far, u: v, v0: v, T: quick ? 0.6 : range(S, 0.7, 1.3), quick, close: rnd(S) < 0.35, pace: quick ? 0 : rnd(S) < 0.9 ? range(S, 8, 18) : undefined, role: 'traffic', think: range(S, 0, 2) });
@@ -144,7 +144,7 @@ function overtakers(S) {
 export function populate(S, first) {
   const e = S.ego, F = FAR[S.env], B = BACK[S.env];
   for (const L of LANES[S.env]) {
-    const inLane = S.actors.filter((a) => a.role !== 'parked' && a.role !== 'walker' && Math.abs((a.lane ?? a.x) - L.x) < 1.2).map((a) => a.s), k = `${L.x}`;
+    const inLane = S.actors.filter((a) => a.role !== 'parked' && a.role !== 'walker' && (Math.abs((a.lane ?? a.x) - L.x) < 1.2 || (a.lat && Math.abs(a.x - L.x) < 2.2))).map((a) => a.s), k = `${L.x}`;
     const hold = (S.hold && S.hold.x === L.x) || (S.hold && S.hold.all);
     if (first) { for (let s = e.s - B * 0.8 + range(S, 0, 40); s < e.s + F; s += L.gap * range(S, 0.55, 1.5)) if (Math.abs(L.x - e.x) > 1 || s > e.s + 45 || s < e.s - 30) spawnIn(S, L, s); continue; }
     S.want[k] ??= L.gap; const hi = Math.max(-1e9, ...inLane), lo = Math.min(1e9, ...inLane);
@@ -166,13 +166,15 @@ export function populate(S, first) {
 }
 
 // ---- how they drive -----------------------------------------------------
+// Room in that lane, and no broken-down car standing further along it.
+const open = (S, a, x, front, back) => laneFree(S, a, x, front, back) && !S.actors.some((b) => b.role === 'static' && Math.abs(b.x - x) < 2 && b.s > a.s && b.s - a.s < 60 + a.u * 7);
 function think(S, a) { // lane choice of an ordinary driver
   if (a.lat || a.script || a.role !== 'traffic' || dirOf(a) < 0) return;
   const lanes = ENVS[S.env].lanes, mid = laneOf(S, a.x); if (a.u > 3 && !a.wob && !a.off && Math.abs(a.x - mid) > 0.3) return shift(a, mid, 2.5); // ended up off centre after swerving: ease back
   if (S.env === 'rural') return;
-  if (a.plan !== undefined) { if (S.t > a.planT) { if (laneFree(S, a, a.plan, a.u < 4 ? 5 : 10, a.u < 4 ? 3 : 6)) shift(a, a.plan, range(S, 2.2, 3.4)); else a.ind = 0; a.plan = undefined; } return; }
+  if (a.plan !== undefined) { if (S.t > a.planT) { if (open(S, a, a.plan, a.u < 4 ? 5 : 10, a.u < 4 ? 3 : 6)) shift(a, a.plan, range(S, 2.2, 3.4)); else a.ind = 0; a.plan = undefined; } return; }
   if (S.env === 'hwy' && !a.quick && S.actors.some((b) => b.quick && Math.abs(b.x - a.x) < 1.5 && b.v0 > a.v0 + 4 && a.s > b.s && a.s - b.s < Math.max(0, b.u - a.u) * 10 + 85)) { // someone in a great hurry behind: most let them by
-    const n = lanes.indexOf(mid), y = [lanes[n + 1], lanes[n - 1]].find((x) => x !== undefined && laneFree(S, a, x, 8, 5)); if (a.pace > 0 && Math.abs(a.s - S.ego.s) < 30) a.pace = 0; if (y !== undefined) { a.plan = y; a.planT = S.t + range(S, 0.3, 0.8); a.ind = Math.sign(y - a.x); return; }
+    const n = lanes.indexOf(mid), y = [lanes[n + 1], lanes[n - 1]].find((x) => x !== undefined && open(S, a, x, 8, 5)); if (a.pace > 0 && Math.abs(a.s - S.ego.s) < 30) a.pace = 0; if (y !== undefined) { a.plan = y; a.planT = S.t + range(S, 0.3, 0.8); a.ind = Math.sign(y - a.x); return; }
   }
   // someone standing in the next lane wants in: whoever can slow down comfortably leaves them a gap
   a.yield = undefined; const e = S.ego, L0 = e.v < 4 && S.t > 3 ? ahead(S, null, e.s, e.x, 1, true) : null; // the player too, when stuck behind something
@@ -183,11 +185,11 @@ function think(S, a) { // lane choice of an ordinary driver
   // something slow ahead: look for a way past, the earlier the slower it is; whoever is stuck takes a smaller gap
   const still = f && f.v < 3, stuck = a.u < 4;
   if (a.quick && !still) { const way = (x) => { const q = ahead(S, a, a.s, x, 1); return q ? Math.min(a.v0, q.v + Math.max(0, q.g - a.l / 2 - 15) / 6) : a.v0; }, now = way(a.x); // in a hurry: whichever lane moves best
-    to = [lanes[i - 1], lanes[i + 1]].filter((x) => x !== undefined && way(x) > now + 2.5 && laneFree(S, a, x, 8, 5)).sort((p, q) => way(q) - way(p))[0]; }
-  else if (f && f.g - a.l / 2 < 16 + a.u * (still ? 4 : a.quick ? 3 : 1.6) && f.v < a.v0 - 2 && (!a.big || f.v < 5)) to = [lanes[i - 1], lanes[i + 1]].find((x) => x !== undefined && laneFree(S, a, x, stuck ? 6 : 14, stuck ? 4 : 9));
+    to = [lanes[i - 1], lanes[i + 1]].filter((x) => x !== undefined && way(x) > now + 2.5 && open(S, a, x, 8, 5)).sort((p, q) => way(q) - way(p))[0]; }
+  else if (f && f.g - a.l / 2 < 16 + a.u * (still ? 4 : a.quick ? 3 : 1.6) && f.v < a.v0 - 2 && (!a.big || f.v < 5)) to = [lanes[i - 1], lanes[i + 1]].find((x) => x !== undefined && open(S, a, x, stuck ? 6 : 14, stuck ? 4 : 9));
   a.beg = undefined; if (still && stuck) { if (to !== undefined) return shift(a, to, 2.4); a.beg = lanes[i - 1] ?? lanes[i + 1]; if (rnd(S) < 0.5 && lanes[i + 1] !== undefined) a.beg = lanes[i + 1]; a.ind = Math.sign(a.beg - a.x); a.think = 0.5; return; }
-  else if (S.env === 'hwy' && S.actors.some((b) => b.role === 'traffic' && Math.abs(b.x - a.x) < 1.5 && b.u > a.u + 5 && a.s - b.s > 0 && a.s - b.s < (b.u - a.u) * 7 + 15)) to = [lanes[i + 1], lanes[i - 1]].find((x) => x !== undefined && laneFree(S, a, x, 10, 6)); // lets someone much faster by
-  else if (S.env === 'hwy' && i === 0) { const d = a.s - S.ego.s; if (d > 0 && Math.abs(S.ego.x - a.x) < 1.5 && d / Math.max(S.ego.v, 1) < 1.8 && S.ego.v > a.u - 1 && rnd(S) < 0.3 && laneFree(S, a, lanes[1], 14, 9)) to = lanes[1]; }
+  else if (S.env === 'hwy' && S.actors.some((b) => b.role === 'traffic' && Math.abs(b.x - a.x) < 1.5 && b.u > a.u + 5 && a.s - b.s > 0 && a.s - b.s < (b.u - a.u) * 7 + 15)) to = [lanes[i + 1], lanes[i - 1]].find((x) => x !== undefined && open(S, a, x, 10, 6)); // lets someone much faster by
+  else if (S.env === 'hwy' && i === 0) { const d = a.s - S.ego.s; if (d > 0 && Math.abs(S.ego.x - a.x) < 1.5 && d / Math.max(S.ego.v, 1) < 1.8 && S.ego.v > a.u - 1 && rnd(S) < 0.3 && open(S, a, lanes[1], 14, 9)) to = lanes[1]; }
   if (to !== undefined) { a.plan = to; a.planT = S.t + (a.quick ? 0.4 : range(S, 0.7, 1.6)); a.ind = to > a.x ? 1 : -1; }
 }
 function drive(S, a, dt) { // intelligent-driver model: real closing speeds, real braking
