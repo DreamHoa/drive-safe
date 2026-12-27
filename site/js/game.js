@@ -459,7 +459,11 @@ function menuDriver(dt) {
   }
   const brake = clamp((v - target) * 0.18, 0, 0.6);
   S.set = target;
-  advance(dt, { thr: 0, brk: brake, steer: 0, analog: true });
+  // The unattended menu is the only driver that tracks the road automatically.
+  const e = S.ego, k = curve(S.env, S.country, e.s + v * 0.25);
+  const lateral = k * v * v - e.x * 0.85 - (e.psi - e.beta) * v * 1.7;
+  const steer = Math.sign(lateral) * clamp((Math.abs(lateral) - 1.2) / 6.8, 0.06, 1);
+  advance(dt, { thr: 0, brk: brake, steer, analog: true });
   if (S.state === 'done') startDemo();
 }
 function frame(stamp) {

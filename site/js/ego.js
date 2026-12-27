@@ -52,16 +52,15 @@ function controls(S, inp, dt) {
   if (Math.abs(e.p) < 1e-4) e.p = 0; if (Math.abs(e.th) < 1e-4) e.th = 0;
 }
 // Lateral acceleration the driver asks for: gentle at first, harder the longer the key is held.
-function wanted(S, inp, turn) { // turn: how fast the road itself is turning, rad/s
+function wanted(S, inp) {
   const e = S.ego, on = Math.abs(inp.steer) > 0.05;
   if (S.hit) return 0;
   if (on) return inp.steer * (inp.analog ? 1.2 + 6.8 * Math.abs(inp.steer) : clamp(2.7 + (e.ht - 0.3) * 6, 2.7, 11));
-  return clamp(-(e.psi - e.beta) * e.v * 2.1 - (e.r - turn) * e.v * 0.25, -4.2, 4.2); // hands ease the car straight along the lane again
+  // Releasing the wheel centres the front tyres. Heading and yaw change
+  // only through the tyre forces, never in response to the road ahead.
+  return 0;
 }
 
-// On a bend the hands follow the road most of the way by themselves; the rest is the player's: without steering the car
-// drifts slowly outwards. They never pull harder than a calm driver would, so a bend taken too fast runs wide.
-const HANDS = 0.9, CALM = 0.42;
 // bend: a comfortable speed here, with room to slow down for what is coming; cruise control keeps to it
 export function forward(S, inp, dt, bend) {
   const e = S.ego, mu = S.mu, mg = mu * G; controls(S, inp, dt);
@@ -82,7 +81,7 @@ export function stepEgo(S, inp, env, dt, bend = 99) {
   const e = S.ego, mu = S.mu, mg = mu * G;
   const a = Math.min(forward(S, inp, dt, bend), S.turnLimit ?? Infinity);
   // --- sideways: single-track model with tyres that let go, in small steps
-  const k0 = curve(S.env, S.country, e.s), pull = S.hit ? 0 : clamp(k0 * e.v * e.v * HANDS, -mg * CALM, mg * CALM) / (1 + Math.max(0, 0.95 - mu) * 0.0255 * e.v), want = wanted(S, inp, k0 * e.v) + pull, v2 = Math.max(e.v * e.v, 9), full = 0.52; const slide = e.v > 5 ? Math.atan(e.vy / e.v) : 0, over = Math.sign(slide) * Math.max(0, Math.abs(slide) - 0.03);
+  const k0 = curve(S.env, S.country, e.s), want = wanted(S, inp), v2 = Math.max(e.v * e.v, 9), full = 0.52; const slide = e.v > 5 ? Math.atan(e.vy / e.v) : 0, over = Math.sign(slide) * Math.max(0, Math.abs(slide) - 0.03);
   const goal = clamp(want * (WB / v2 + 0.0026) + over * 0.8, -full, full); // in a slide the hands turn into it by themselves
   const rate = (0.35 + 9 / Math.max(e.v, 6)) * 1.25; e.dl = (e.dl || 0) + clamp(goal - (e.dl || 0), -rate * dt, rate * dt);
   e.st += (clamp(want / 7, -1, 1) - e.st) * Math.min(1, dt * 9);
@@ -105,7 +104,7 @@ export function stepEgo(S, inp, env, dt, bend = 99) {
   }
   if (used > 0.09 && e.v > 6) e.v = Math.max(0, e.v - (used - 0.09) * 9 * dt); // sliding tyres scrub off speed
   e.beta = e.v > 3 ? -Math.atan(e.vy / e.v) : 0; e.slip = used; e.skid = Math.max(clamp((used - 0.075) * 14, 0, 1), e.abs * 0.6);
-  const real = (e.v - v0) / dt; e.a += (real - e.a) * Math.min(1, dt / 0.04); e.ay += (ay - e.ay) * Math.min(1, dt / 0.04); if (e.v === 0) e.a *= Math.exp(-dt * 6);
+  const real = (e.v - v0) / Math.max(dt, 1e-6); e.a += (real - e.a) * Math.min(1, dt / 0.04); e.ay += (ay - e.ay) * Math.min(1, dt / 0.04); if (e.v === 0) e.a *= Math.exp(-dt * 6);
 
   // --- brushing the barrier or kerb at a shallow angle scrapes; hitting it hard is a crash
   const r = e.x + EGO.w / 2 - env.maxX, l = env.minX - (e.x - EGO.w / 2); S.scrape = Math.max(0, S.scrape - dt * 3);
