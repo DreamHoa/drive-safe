@@ -16,8 +16,9 @@ export const trike_turn = {
   tick(S, E, tt) {
     const c = byID(S, E.a); if (!c) return cancel(S); const g = gapTo(S, c);
     if (E.onset === null) {
-      if (g > room(S, E)) return; if (E.fake || !inSight(S, c) || busy(S, c.s + 1, [0, 5], [0, 5])) { if (E.fake || g < room(S, E) - 8 || !inSight(S, c)) cancel(S); return; }
-      Object.assign(c, { role: 'crosser', u: 0.8, a: 1.3, r: E.r, fx: 'uturn' }); live(S, E, c); return;
+      if (E.go) { if (inSight(S, c) || c.x < 1.2) live(S, E, c); return; } /* behind other parked cars at first: it counts from when it can be seen */
+      const R = room(S, E) + (inSight(S, c) ? 0 : S.ego.v * 0.9); if (g > R) return; if (E.fake || busy(S, c.s + 1, [0, 5], [0, 5])) { if (E.fake || g < R - 8) cancel(S); return; }
+      Object.assign(c, { role: 'crosser', u: 0.8, a: 1.3, r: E.r, fx: 'uturn' }); E.go = 1; return;
     }
   },
 };

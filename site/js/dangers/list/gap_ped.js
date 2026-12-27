@@ -15,7 +15,7 @@ export const gap_ped = {
     E.a = add(S, { kind: 'person', x: R.verge, lane: 99, s: c.s + c.l / 2 + 0.75, h: -Math.PI / 2, role: 'crosser' }).id; E.u = u; E.wait = wait; E.fake = rnd(S) < 0.25 && !S.tries.gap_ped;
   },
   tick(S, E) {
-    const p = byID(S, E.a), edge = way(S).park.x - 0.9; if (!p) return cancel(S); if (!E.go) { if (gapTo(S, p) < room(S, E) + S.ego.v * E.wait + 1) { if (busy(S, p.s, [E.wait - 0.6, E.wait + 5], null)) return cancel(S); /* lets that car go first */ E.go = 1; p.u = E.u; E.x = S.ego.x; } return; }
-    if (E.onset === null && p.x < edge) { if (E.fake || !inSight(S, p)) { p.u = 0; p.scared = true; later(S, p, [1.2, { scared: false, h: Math.PI / 2, u: 1.2 }], [1.2 + (way(S).verge - p.x) / 1.2, { u: 0 }]); return cancel(S); } /* has seen the car: waits, then goes back to the pavement */ live(S, E, p); } if (E.onset !== null) freeze(S, E, p, E.x + 0.25, 2);
+    const p = byID(S, E.a), edge = way(S).park.x - 0.9; if (!p) return cancel(S); if (!E.go) { if (gapTo(S, p) < room(S, E) + S.ego.v * (E.wait + 0.4) + 1) { if (busy(S, p.s, [E.wait - 0.6, E.wait + 5], null)) return cancel(S); /* lets that car go first */ E.go = 1; p.u = E.u; E.x = S.ego.x; } return; }
+    if (E.onset === null && p.x < edge) { const hid = !inSight(S, p); /* still behind a parked car, in a bend: counts from when it can be seen */ if (hid && !E.fake && p.x > E.x + 0.25 && gapTo(S, p) > (room(S, E) / E.vary) * 0.92) return; if (E.fake || hid) { p.u = 0; p.scared = true; later(S, p, [1.2, { scared: false, h: Math.PI / 2, u: 1.2 }], [1.2 + (way(S).verge - p.x) / 1.2, { u: 0 }]); return cancel(S); } /* has seen the car: waits, then goes back to the pavement */ live(S, E, p); } if (E.onset !== null) freeze(S, E, p, E.x + 0.25, 2);
   },
 };

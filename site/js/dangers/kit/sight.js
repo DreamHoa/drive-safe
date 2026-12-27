@@ -1,7 +1,7 @@
 // Bends: what can be seen from where, and places where one sees late.
 import { KMH, G } from '../../sim/ego.js';
 import { rnd, pick } from '../../sim/random.js';
-import { sight, bendSpeed, bends } from '../../sim/road.js';
+import { sight, bendSpeed, bends, point } from '../../sim/road.js';
 import { ENVS } from '../../sim/rules.js';
 
 // ---- bends: what can be seen from where -------------------------------------
@@ -13,7 +13,19 @@ export function reveal(S, s, x = 0, far = 200) {
 }
 // Metres ahead, `d` or a little more, where something lying or waiting there shows from at least `need` metres (default: enough to stop from the speed limit).
 export function inView(S, d, need = 0, x = 0) { const v = ENVS[S.env].limit * KMH, n = need || ((v * 1.4 + (v * v) / (1.9 * G) + 3) * 1.35 + 4); for (let k = 0; k < 14; k++) if (reveal(S, S.ego.s + d + k * 10, x) >= n) return d + k * 10; return d; }
-export const inSight = (S, a) => sight(S, a.s - (a.l / 2) * Math.sign(a.s - S.ego.s), a.x);
+export const inSight = (S, a) => sight(S, a.s - (a.l / 2) * Math.sign(a.s - S.ego.s), a.x) && !behind(S, a);
+// Parked and moving vehicles hide what is behind them, in a bend above all. True while more than a third of a is still covered.
+const TALL = ['truck', 'flatbed', 'bus', 'jeepney', 'ambulance'];
+export function behind(S, a) {
+  const at = (s, x) => { const p = point(S.env, S.country, s); return [p.f - x * Math.sin(p.h), p.r + x * Math.cos(p.h)]; }, e = S.ego, eye = at(e.s, e.x - 0.37), n = Math.sin(a.h), side = Math.abs(n) > 0.5, near = a.s - (side ? a.w : a.l) / 2;
+  const see = (side && a.l > 1 ? [0, 0.45, 0.9] : [-0.4, 0, 0.4]).map((k) => (side && a.l > 1 ? at(near, a.x + Math.sign(n) * (a.l / 2 - k)) : at(near, a.x + k * a.w)));
+  const cut = (p, q, c, d) => { const z = (u, v, w) => (v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0]); return z(p, q, c) * z(p, q, d) < 0 && z(c, d, p) * z(c, d, q) < 0; };
+  const hid = new Set(); for (const b of S.actors) {
+    if (b === a || b.hidden || b.l < 2.2 || b.w < 1 || b.y > 1 || ['works', 'debris'].includes(b.role) || b.kind === 'cow' || b.s < e.s + 2 || b.s - b.l / 2 > near || (TALL.includes(a.kind) && !TALL.includes(b.kind))) continue;
+    const l = b.l / 2 - 0.2, w = b.w / 2 - 0.12, c = [[-l, -w], [-l, w], [l, w], [l, -w]].map(([i, j]) => at(b.s + i, b.x + j)); see.forEach((q, i) => { if (!hid.has(i) && (cut(eye, q, c[0], c[2]) || cut(eye, q, c[1], c[3]))) hid.add(i); });
+  }
+  return hid.size > 1;
+}
 // The speed for the bend in front of someone at s, and the metres that driver needs to come to a stop from it.
 const right = (S, s) => Math.min(bendSpeed(S.env, S.country, s), ENVS[S.env].limit * KMH) * (S.mu < 0.7 ? 0.9 : 1), halt = (S, v) => v * 1.45 + (v * v) / (2 * Math.min(0.7 * S.mu * G, 6)) + 5;
 // A place in or just after a sharp bend that comes into view late: in time for the proper speed, too late for a much higher one.

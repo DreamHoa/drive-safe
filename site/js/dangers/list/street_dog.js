@@ -13,5 +13,8 @@ export const street_dog = {
    
     E.a = add(S, { kind: 'dog', x: R.verge, lane: 99, s, h: -0.3, u: 0.4, role: 'crosser' }).id; E.fake = rnd(S) < 0.25 && !S.tries.street_dog; E.u = range(S, 3, 5.5);
   },
-  tick(S, E) { const d = byID(S, E.a); if (!d) return cancel(S); if (E.onset === null) { if (d.x < way(S).verge - 0.5) d.u = 0; if (gapTo(S, d) > room(S, E)) return; if (E.fake || !inSight(S, d) || busy(S, d.s, [0, 5], null)) { d.h = 1.9; d.u = 1.5; return cancel(S); } d.h = -Math.PI / 2; d.u = E.u; E.x = S.ego.x; live(S, E, d); } else freeze(S, E, d, E.x + 0.2, 4); },
+  tick(S, E) {
+    const d = byID(S, E.a); if (!d) return cancel(S); if (E.go && E.onset === null) { if (inSight(S, d) || d.x < E.x + 0.4) live(S, E, d); else return; } // out between the parked cars: it counts from when it can be seen
+    if (E.onset === null) { if (d.x < way(S).verge - 0.5) d.u = 0; if (gapTo(S, d) > room(S, E) + (inSight(S, d) ? 0 : (S.ego.v * 2) / E.u)) return; if (E.fake || busy(S, d.s, [0, 5], null)) { d.h = 1.9; d.u = 1.5; return cancel(S); } d.h = -Math.PI / 2; d.u = E.u; E.x = S.ego.x; E.go = 1; } else freeze(S, E, d, E.x + 0.2, 4);
+  },
 };
