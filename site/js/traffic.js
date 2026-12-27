@@ -89,7 +89,8 @@ export function ahead(S, me, s, x, dir, skipEgo) {
   }
   if (!skipEgo) {
     const e = S.ego, rt = me ? me.rt * (me.wary > S.t ? 0.7 : 1) : 0, was = me ? past(S, rt) : e, wx = me ? past(S, rt * 0.75).x : e.x, px = me ? past(S, rt * 0.75 + 0.3).x : wx, g = (e.s - s) * dir - EGO.l / 2;
-    if ((Math.abs(wx - x) < 1.75 || Math.abs(wx + (wx - px) * 2 - x) < 1.4) && // already in the lane, or clearly on the way into it
+    const side = me && e.v < 3 ? Math.max(1.75, (Math.abs(Math.cos(e.psi)) * EGO.w + Math.abs(Math.sin(e.psi)) * EGO.l + me.w) / 2 + 0.2) : 1.75; // standing half in the way, perhaps at an angle: nobody drives into that
+    if ((Math.abs(wx - x) < side || Math.abs(wx + (wx - px) * 2 - x) < 1.4) && // already in the lane, or clearly on the way into it
       (e.s - s) * dir > 0 && g < bg) best = { a: null, g, v: was.v * dir, dec: was.a < -2.5 };
   }
   return best;

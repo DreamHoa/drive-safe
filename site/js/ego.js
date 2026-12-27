@@ -69,7 +69,7 @@ export function stepEgo(S, inp, env, dt, bend = 99) {
   const drive = gearbox(e, dt); let a;
   if (e.p > 0.01) { a = -e.p * mg * 1.02 - drag(e.v); S.set = null; }
   else if (e.th > 0.02) { a = drive * e.th - drag(e.v); if (S.set !== null) S.set = Math.max(S.set, e.v); }
-  else if (S.set !== null) a = clamp((Math.min(S.set, bend) - e.v) * 1.2, bend < S.set ? -2 : -1.2, Math.min(1.6, thrust(e.v)));
+  else if (S.set !== null) a = clamp((Math.min(S.set, bend) - e.v) * (bend < e.v ? 3 : 1.2), bend < S.set ? -2.5 : -1.2, Math.min(1.6, thrust(e.v))); // firmer before a bend, so as not to come in late
   else a = e.v > 1.5 ? -(drag(e.v) + 0.16 + 0.00006 * e.rpm) : -0.6; // engine braking
   if (S.hit) a = S.hit.push ?? -14;
   a = clamp(a, -mg, mg * 0.62); // the driven wheels carry about 60% of the weight

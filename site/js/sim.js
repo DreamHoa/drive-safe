@@ -98,7 +98,7 @@ export function step(S, inp, dt) {
   if (S.hit && !S.hit.logged) { S.hit.logged = 1; const own = S.ev && S.ev.onset !== null && (!S.hit.id || S.ev.haz.includes(S.hit.id) || !S.hit.lane); if (own) { resolve(S, 'crash'); S.hit.event = 1; } else S.done.push({ id: null, name: S.hit.kind === 'edge' ? '撞上路边' : S.hit.rear ? '被后车追尾' : S.hit.lane ? '变道时撞上旁边的车' : '正常行驶中碰撞', how: 'crash', react: null, v0: e.v, t: S.t }); }
   if (S.hit && S.t - S.hit.t > 1.1) S.state = 'done';
   // recycle what is out of sight, keep the road populated
-  S.pop = (S.pop || 0) + dt; if (S.pop > 0.2 && !S.frozen) { S.pop = 0; const F = FAR[S.env], B = BACK[S.env]; S.actors = S.actors.filter((a) => a.s > e.s - (B + 40) && a.s < e.s + F + 160); populate(S, false); }
+  S.pop = (S.pop || 0) + dt; if (S.pop > 0.2 && !S.frozen) { S.pop = 0; const F = FAR[S.env], B = BACK[S.env]; S.actors = S.actors.filter((a) => a.s > e.s - (B + 40) && a.s < e.s + F + 160 && !(a.role === 'crosser' && Math.abs(a.x) > 45)); populate(S, false); }
   if (e.s > (S.env === 'city' ? -900 : WRAP + 600)) { const d = WRAP; e.s -= d; for (const a of S.actors) a.s -= d; if (S.pk) S.pk -= d; if (S.ev && S.ev.hs) S.ev.hs -= d; }
 }
 // Replay from the moment the danger showed: how late could a full brake have started?
