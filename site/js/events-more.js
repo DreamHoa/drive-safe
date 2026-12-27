@@ -19,9 +19,9 @@ const drop = (S, x, from, to = 1e9) => { S.actors = S.actors.filter((a) => !(a.r
 const mine = (S, a, k = 1.9) => Math.abs(S.ego.x - a.x) < k;
 const plain = (a) => a.role === 'traffic' && !a.script && !a.lat && dirOf(a) > 0;
 const near = { day: 1, overcast: 1, dusk: 0.9, rain: 0.8, night: 0.6, fog: 0.52 }; // how far off something flat on the road is noticed
-// On a motorway in the dark low beams show a hole or a rock only when it is too late to stop from the speed limit. As in life,
+// On a motorway in the dark or in rain a hole or a rock shows only when it is too late to stop from the speed limit. As in life,
 // somebody has hit it already: they stand on the hard shoulder with the hazard lights on, their triangle by the line further back.
-const victim = (S, E, x, s) => { if (S.env !== 'hwy' || !['night', 'dusk', 'fog'].includes(S.look)) return; put(S, pick(S, CARS), 7.5, s + range(S, 14, 30), { solid: true, hazard: true, brake: false }); put(S, 'triangle', x + 1.62, s - 95); if (S.look !== 'fog') E.lit = 165; };
+const victim = (S, E, x, s) => { if (S.env !== 'hwy' || ['day', 'overcast'].includes(S.look)) return; put(S, pick(S, CARS), 7.5, s + range(S, 14, 30), { solid: true, hazard: true, brake: false }); put(S, 'triangle', x + 1.62, s - 95); if (S.look !== 'fog') E.lit = 165; };
 // Not over before the player is past it or down to walking pace.
 const until = (S, E, a) => { if (E.onset !== null && gapTo(S, a) > -2 && S.ego.v > 6) E.calm = 0; };
 // Gap a driver needs when a slower vehicle moves in ahead: time to react to the closing speed, slowing to its speed, a bit over.
@@ -362,7 +362,7 @@ export const MORE = [
   {
     id: 'pothole_rural', clear: 1, env: ['rural'], name: '乡村路上的坑洼和塌陷',
     tip: '路面颜色突然变深、变花，或者别人都在绕着走，就先减速。看清对面没车再借道绕过去，对面有车就慢慢从坑边压过去。',
-    arm(S, E) { const s = S.ego.s + 215, k = pick(S, [1, -1]); if (holes(S, E, s, [[0.5 * k, 0, 1.25, 1.9], [-0.55 * k, 5.5, 0.95, 1.3], [0.75 * k, 10.5, 1.15, 1.6], [-0.9 * k, 14, 0.6, 0.8]], 12.5, 60) === false) return false; put(S, 'patch', 0.1, s + 7, { l: 22 }); const dim = ['night', 'fog', 'dusk'].includes(S.look); if (dim || rnd(S) < 0.5) put(S, 'sign', 4.7, s - 55, { sign: 'bump' });
+    arm(S, E) { const s = S.ego.s + 215, k = pick(S, [1, -1]); if (holes(S, E, s, [[0.5 * k, 0, 1.25, 1.9], [-0.55 * k, 5.5, 0.95, 1.3], [0.75 * k, 10.5, 1.15, 1.6], [-0.9 * k, 14, 0.6, 0.8]], 12.5, 60) === false) return false; put(S, 'patch', 0.1, s + 7, { l: 22 }); const dim = !['day', 'overcast'].includes(S.look); if (dim || rnd(S) < 0.5) put(S, 'sign', 4.7, s - 55, { sign: 'bump' });
       if (dim) put(S, 'cones', 0.5 * k, s - 1.5, { list: [[0, 0], [-0.5 * k, 3.6]], down: {}, l: 6, fx: 'cones', one: 1 }); }, // somebody has stood a cone or two by it: in the dark or in fog nobody could make out the hole itself in time
     tick(S, E) { const a = byID(S, E.a); if (!a) return cancel(S); until(S, E, a); if (E.onset === null && gapTo(S, a) < Math.min(room(S, E, 1.05), 72 * near[S.look])) { if (mine(S, a, 2.3)) live(S, E, a, ...S.actors.filter((b) => b.kind === 'pothole' && b.s > a.s && b.s < a.s + 16 && b.w > 0.7)); else cancel(S); } },
   },

@@ -1,0 +1,3 @@
+import { drive } from '/home/user/drive-safe/test/driver.mjs'; import { gapTo } from '/home/user/drive-safe/site/js/sim.js';
+const [,, look='rain', k=.8,n=12]=process.argv;
+for (let i=1;i<=n;i++){ let out=[],c=0; const {S}=drive({env:'rural',only:'cargo',look,seed:i*31+5,speed:62*k,head:2,r:1.2,looks:true,wander:6,time:45,straight:i%2===0,each:(S,M)=>{ if(S.ev&&S.ev.onset!==null&&S.t-S.ev.onset<8&&c++%18===0) out.push(`${(S.t-S.ev.onset).toFixed(1)}: v${(S.ego.v*3.6).toFixed(0)} x${S.ego.x.toFixed(1)}→${M.lane} b${S.inp.brk.toFixed(1)} [${S.actors.filter(a=>a.kind==='box').map(a=>gapTo(S,a).toFixed(0)+'@'+a.x.toFixed(1)+'/'+(a.u*3.6).toFixed(0)).join(' ')}]`)}}); if(S.hit) console.log(i,S.hit.kind,(S.hit.v*3.6).toFixed(0),out.join('\n   ')); }
