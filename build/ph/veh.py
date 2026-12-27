@@ -12,7 +12,7 @@ def jeepney(A, m):
     # nose: tall chromed grille, long bonnet, separate wings with a flat top
     A.box(1.45, 2.72, -.56, .56, .60, 1.16, ch, 'flrb', 1); A.quad((1.45, -.56, 1.16), (2.72, -.56, 1.16), (2.72, 0, 1.24), (1.45, 0, 1.24), pt, .8); A.quad((2.72, .56, 1.16), (1.45, .56, 1.16), (1.45, 0, 1.24), (2.72, 0, 1.24), pt, .8); A.quad((2.72, -.56, 1.16), (2.72, .56, 1.16), (2.72, 0, 1.24), (2.72, 0, 1.241), ch, .5)
     for i in range(11): A.hbox(2.72, 2.755, -.36 + i * .072 - .014, -.36 + i * .072 + .014, .68, 1.12, ch if i % 2 else wh)
-    A.hbox(2.715, 2.73, -.40, .40, .66, 1.13, dk); [A.hcyl((2.72, y, .98), (2.79, y, .98), .095, ch, 18) for y in (-.47, .47)]; [A.hcyl((2.79, y, .98), (2.80, y, .98), .078, wh, 18) for y in (-.47, .47)]; [A.hcyl((2.72, y, .76), (2.76, y, .76), .05, yel, 12) for y in (-.47, .47)]
+    A.hbox(2.715, 2.73, -.40, .40, .66, 1.13, dk); [A.hcyl((2.72, y, .98), (2.745, y, .98), .10, ch, 18) for y in (-.47, .47)]; [A.hcyl((2.745, y, .98), (2.755, y, .98), .078, wh, 18) for y in (-.47, .47)]; [A.hcyl((2.72, y, .76), (2.76, y, .76), .05, yel, 12) for y in (-.47, .47)]
     for i in range(7): A.hbox(1.65 + i * .14, 1.72 + i * .14, -.575, -.55, .82, 1.0, dk); A.hbox(1.65 + i * .14, 1.72 + i * .14, .55, .575, .82, 1.0, dk)
     for s in (-1, 1):
         y0, y1 = sorted((s * .56, s * .98)); A.box(1.62, 2.66, y0, y1, .82, .90, pt, 'fblrtd', .8); A.box(1.30, 1.62, y0, y1, .46, .54, ch, 'fbltrd', .6); p = [(1.62, s * .98, .46), (1.62, s * .98, .54), (1.72, s * .98, .90), (1.72, s * .98, .82)]; A.quad((1.60, y0, .5), (1.60, y1, .5), (1.72, y1, .9), (1.72, y0, .9), pt, .5) if 0 else None
@@ -67,8 +67,25 @@ def tricycle(A, m):
     A.quad((-1.0, y1, .32), (-1.0, y0, .32), (-1.0, y0, 1.60), (-1.0, y1, 1.60), pt, 1.1); A.hbox(-1.015, -1.0, y0 + .15, y1 - .15, 1.12, 1.45, dk); [A.hcyl((-1.02, y, .5), (-1.0, y, .5), .05, red, 12) for y in (y0 + .12, y1 - .12)]; A.hbox(-1.012, -1.0, y0 + .1, y1 - .1, .75, .95, yel); A.hbox(-1.018, -1.0, y0 + .2, y1 - .2, .79, .91, wh); A.quad((-.97, y0, .32), (-.97, y1, .32), (-.97, y1, 1.60), (-.97, y0, 1.60), ch, .3)
     A.box(-.95, -.45, y0 + .04, y1 - .04, .36, .72, red, 'rt', .5); A.box(-.95, -.85, y0 + .04, y1 - .04, .72, 1.12, red, 'rt', .5); A.quad((-1, y1, .315), (.62, y1, .315), (.62, y0, .315), (-1, y0, .315), dk, .2); A.quad((-1, y0, .33), (.62, y0, .33), (.62, y1, .33), (-1, y1, .33), dk, .2)
     A.box(-1.08, .98, y0 - .06, .92, 1.60, 1.68, pt, 'fblrtd', .8); A.hbox(-1.085, .985, y0 - .068, .928, 1.61, 1.63, ch); [A.hbox(.98, .99, -.6 + i * .2, -.48 + i * .2, 1.615, 1.665, (wh, yel)[i % 2]) for i in range(7)]; [A.cyl((x, .86, .5 if x < 0 else .9), (x, .88, 1.6), .014, .014, ch, 5, '', .4) for x in (-.92, .5)]; A.cyl((-.3, .22, .36), (-.3, .5, .36), .02, .02, ch, 4, '', .3)
+def stall(A, m): # pavement stall under a tarpaulin: fruit on a sloping table
+    k = {n: mat('sf%d' % i, c, None, grime=.15) for i, (n, c) in enumerate((('mango', 0xe3a21f), ('ban', 0xe0c43a), ('water', 0x2f6b34), ('pap', 0xd97a2b), ('lanz', 0xcdb878), ('tom', 0xb8322a)))}; wd = mat('swood', 0x8d7658, 'weathered_planks', 1.6, .8, grime=.6, gain=1.7, sat=.7, rot=90); tb = mat('trapal', 0xe6e6e4, None, paint=1, grime=.55, blotch=.25)
+    for x in (-1.25, 1.25): A.cyl((x, -.95, 0), (x, -.95, 2.05), .022, .022, m['ch'], 5, '', .4); A.cyl((x, .75, 0), (x, .75, 2.35), .022, .022, m['ch'], 5, '', .4)
+    n = 5 # the sheet sags between its ties
+    for i in range(n):
+        a, b = -1.5 + 3.0 * i / n, -1.5 + 3.0 * (i + 1) / n; f = lambda x, y: (2.08 if y < 0 else 2.42) - .10 * (1 - (x / 1.5) ** 2) - (.10 if abs(y) < .3 else 0)
+        for y0, y1 in ((-1.25, -.1), (-.1, .95)): q = [(a, y0, f(a, y0)), (b, y0, f(b, y0)), (b, y1, f(b, y1)), (a, y1, f(a, y1))]; A.quad(*q, tb, .6); A.quad(*[(x, y, z - .015) for x, y, z in q[::-1]], tb, .35)
+        A.quad((a, -1.25, f(a, -1) - .22 - .03 * (i % 2)), (b, -1.25, f(b, -1) - .2), (b, -1.25, f(b, -1)), (a, -1.25, f(a, -1)), tb, .7)
+    A.quad((-1.2, -.85, .72), (1.2, -.85, .72), (1.2, .05, 1.0), (-1.2, .05, 1.0), wd, 1); A.quad((-1.2, -.85, .0), (1.2, -.85, .0), (1.2, -.85, .72), (-1.2, -.85, .72), m['tarp'], .7); A.quad((1.2, -.85, 0), (1.2, .05, 0), (1.2, .05, 1.0), (1.2, -.85, .72), m['tarp'], .5); A.quad((-1.2, .05, 0), (-1.2, -.85, 0), (-1.2, -.85, .72), (-1.2, .05, 1.0), m['tarp'], .5); A.quad((1.2, .05, 0), (-1.2, .05, 0), (-1.2, .05, 1.0), (1.2, .05, 1.0), wd, .4)
+    for i, n in enumerate(k):
+        for a in range(5):
+            for b in range(9): x = -1.1 + i * .375 + a * .068 + R.uniform(-.01, .01); y = -.80 + b * .092; z = .735 + (y + .85) * .311; r = .036; A.himesh.append(('c', (x, y, z), (x + .004, y - .01, z + .035), r, k[n], 8))
+        A.hbox(-1.13 + i * .375 + .08, -1.13 + i * .375 + .24, -.875, -.86, .56, .70, m['wh'])
+    A.box(.2, .7, .35, .75, 0, .42, m['red'], 'fblrt', .6); A.box(-1.0, -.55, .3, .7, 0, .3, m['blu'], 'fblrt', .6)
+def guard(A, m): # orange plastic road barrier filled with water
+    o = mat('orange', 0xd9551c, None, grime=.4, blotch=.15); A.box(-.75, .75, -.22, .22, 0, .30, o, 'fblr', .9); A.box(-.75, .75, -.10, .10, .55, .95, o, 'fblrt', .9)
+    for s in (-1, 1): q = [(-.75, s * .22, .30), (.75, s * .22, .30), (.75, s * .10, .55), (-.75, s * .10, .55)]; A.quad(*(q if s < 0 else q[::-1]), o, .9); a, b = sorted((s * .10, s * .115)); A.hbox(-.55, .55, a, b, .66, .84, m['wh'])
 def build(A):
     m = {'ch': mat('chrome', 0xb9bdbf, None, rust=.1, grime=.35), 'pt': mat('bodyp', 0xe6e6e4, None, paint=1, grime=.3, blotch=.06), 'wh': mat('vw', 0xe9e8e2, None, grime=.2), 'blk': mat('tyre', 0x1b1b1c, None, base=.35), 'dk': mat('vdark', 0x17181a), 'red': mat('vred', 0xa8241f, None, grime=.2), 'yel': mat('vyel', 0xdfae24, None, grime=.2), 'blu': mat('vblu', 0x2457a4, None, grime=.2), 'glas': mat('vglass', (.02, .026, .03)), 'hub': mat('vhub', 0x9a9d9e, None, rust=.2, grime=.4), 'tarp': mat('vtarp', 0x55708c, None, grime=.5), 'ceil': mat('vceil', 0x8a8a84)}
-    A.begin('jeepney'); jeepney(A, m); A.begin('trike'); tricycle(A, m); A.begin('moto'); bike(A, m); A.close()
+    A.begin('jeepney'); jeepney(A, m); A.begin('trike'); tricycle(A, m); A.begin('moto'); bike(A, m); A.begin('stall'); stall(A, m); A.begin('guard'); guard(A, m); A.close()
 if __name__ == '__main__':
     reset(); R.seed(5); A = Asset('veh'); build(A); lo = bake(A, 2048, 1024, int(os.environ.get('SPP', 32)), .06, glow=False); bpy.data.objects.remove(lo); obs = A.split(); [print(o.name, sum(len(p.vertices) - 2 for p in o.data.polygons)) for o in obs]; export(obs, 'veh')
