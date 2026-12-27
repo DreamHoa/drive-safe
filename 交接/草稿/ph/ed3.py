@@ -51,3 +51,24 @@ rep("// ---- small geometry helpers","// tropical light: a higher sun and a deep
 rep("//   free(world)         give back","//   LOOK                light of its own: replaces single values of the LOOK of world.js\n//   free(world)         give back")
 open(f,'w').write(s)
 s=open(f).read(); rep("post(t, 'post', 'v40', 4.5","post(t, 'post', 'v60', 4.5"); open(f,'w').write(s)
+s=open(f).read()
+a=s.index("const HOUSES = "); b=s.index("const PARKED")
+s=s[:a]+"""const HOUSES = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'r1', 'r2', 'r3', 'r4', 'r5'], SHEETS = ['city', 'rural', 'props', 'veh', 'sky'], GLOW = ['city', 'rural', 'sky']; // pictures, and those with lit windows at night
+"""+s[b:]
+rep("GLOW.length + 6;","GLOW.length + 7;")
+rep("let SIGN = null, SLOT = null","let SIGN = null, SLOT = null, PLOT = null")
+rep("await Promise.all([model(), ","const plan = json('img/ph/atlas.json').then((j) => { PLOT = j; tick(); }); await Promise.all([plan.then(model), ")
+rep("GEO[o.name] = q; }); tick();","""if (PLOT[o.name]) { const [, x, y, turn, W, H] = PLOT[o.name], uv = q.attributes.uv; for (let i = 0; i < uv.count; i++) { const u = uv.getX(i), v = uv.getY(i); uv.setXY(i, x + W * (turn ? v : u), y + H * (turn ? 1 - u : v)); } } GEO[o.name] = q; }); tick();""")
+rep("vertexColors: n === 'props' || n === 'veh'","vertexColors: n !== 'sky'")
+a=s.index("    const one = [[], [], []];"); b=s.index("    const green = ")
+s=s[:a]+"""    const one = {}; for (const [n, l] of this.l) { // houses share a picture per kind of road, street furniture another: joined into one mesh each; small things that may vanish at a distance apart
+      const pose = ([x, y, z, ry, s, , sy]) => { o.position.set(x, y, z); o.rotation.set(0, ry, 0); o.scale.set(s, sy || s, s); o.updateMatrix(); return o.matrix; };
+      if (/^t\\d/.test(n)) { const im = new THREE.InstancedMesh(GEO[n], k.sky, l.length); l.forEach((q, i) => { im.setMatrixAt(i, pose(q)); im.setColorAt(i, c.set(q[5])); }); im.frustumCulled = false; this.g.add(im); continue; }
+      const G = GEO[n], nv = G.attributes.position.count, bag = (one[PLOT[n] ? PLOT[n][0] : PARKED.includes(n) ? 'veh' : SMALL.test(n) ? 'small' : 'props'] ??= []); for (const q of l) { const g = G.clone().applyMatrix4(pose(q)), a = new Float32Array(nv * 3); c.set(q[5]); for (let i = 0; i < nv; i++) c.toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); bag.push(g); } }
+    for (const n in one) this.mesh(merge(one[n], true), n === 'small' ? k.props : k[n], n !== 'small', n === 'small' || n === 'veh');
+"""+s[b:]
+open(f,'w').write(s)
+s=open(f).read()
+rep("for (const n of SHEETS) k[n] = baked(w, n);","for (const n of SHEETS) k['x' + n] = baked(w, n); /* x: a picture made in Blender */")
+rep("n === 'small' ? k.props : k[n], n !== 'small'","n === 'small' ? k.xprops : k['x' + n], n !== 'small'"); rep("k.sky, l.length","k.xsky, l.length"); rep("for (const n of GLOW) k[n].emissive","for (const n of GLOW) k['x' + n].emissive")
+open(f,'w').write(s)

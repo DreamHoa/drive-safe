@@ -4,7 +4,8 @@
 import sys, json, os
 import numpy as np
 from PIL import Image
-raw, out = sys.argv[1] + '/', sys.argv[2] + '/'; os.makedirs(out, exist_ok=True)
+raw, out = sys.argv[1] + '/', sys.argv[2] + '/'; EXT = os.environ.get('EXT', '.webp'); # .png: without loss, for atlas.py
+os.makedirs(out, exist_ok=True)
 def fill(a, ok): # push-pull
     lv = [(a * ok[..., None], ok.astype(np.float32))]
     while min(lv[-1][1].shape) > 1:
@@ -19,6 +20,6 @@ for arg in sys.argv[3:]:
     if n[0] not in 'p': ok &= im.max(2) > 3 # parts hidden inside others came out black
     r = fill(im, ok); m = np.asarray(Image.open(raw + n + '_m.png').convert('L')).astype(np.float32); A = (128 + m / 2).clip(0, 255); o = Image.fromarray(np.dstack([r, A]).clip(0, 255).astype(np.uint8), 'RGBA')
     if sc != 1: o = o.resize((round(W * sc / 4) * 4, round(H * sc / 4) * 4), Image.LANCZOS)
-    o.save(out + n + '.webp', quality=q, method=6, exact=True, alpha_quality=60)
-    if os.path.exists(raw + n + '_e.png'): e = Image.open(raw + n + '_e.png').convert('RGB'); e.resize((e.width // 2, e.height // 2), Image.BOX).save(out + n + '_e.webp', quality=70, method=6)
-    print(n, o.size, os.path.getsize(out + n + '.webp') // 1024, 'KB')
+    o.save(out + n + EXT, **({} if EXT == '.png' else dict(quality=q, method=6, exact=True, alpha_quality=60)))
+    if os.path.exists(raw + n + '_e.png'): e = Image.open(raw + n + '_e.png').convert('RGB'); e.resize((e.width // 2, e.height // 2), Image.BOX).save(out + n + '_e' + EXT, quality=70, method=6)
+    print(n, o.size, os.path.getsize(out + n + EXT) // 1024, 'KB')
