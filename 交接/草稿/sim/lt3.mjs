@@ -1,0 +1,4 @@
+// left_turn: why off, in the ordinary mix
+const {drive}=await import('/home/user/drive-safe/test/driver.mjs');
+for(let i=1;i<=12;i++){let E0=null,c0;drive({env:'city',seed:i*19+4,speed:54,head:2,r:1.1,looks:true,wander:5,time:170,each:(S)=>{if(S.ev&&S.ev.id==='left_turn'){if(S.ev!==E0){E0=S.ev;E0.arm=S.t}if(E0.a)c0=E0.a;}
+ else if(E0){if(E0.onset===null&&!E0.fake){const c=S.actors.find(a=>a.id===c0);if(c){console.log(i,'t',S.t.toFixed(0),'after',(S.t-E0.arm).toFixed(0),'ego x',S.ego.x.toFixed(1),'v',S.ego.v.toFixed(1),'D',(c.s-8-S.ego.s-2.4).toFixed(0),S.actors.filter(a=>a!==c&&['traffic','rider'].includes(a.role)&&Math.cos(a.h)>0&&a.s>S.ego.s-1&&a.s<c.s+15&&a.x<S.ego.x+2).map(a=>`${a.kind} x${a.x.toFixed(1)} toSpot ${(c.s-5-a.s).toFixed(0)} u${a.u.toFixed(1)} t${((c.s-5-a.s)/a.u).toFixed(1)}`).join(' | '))}else console.log(i,'gone');}E0=null;}}});}
