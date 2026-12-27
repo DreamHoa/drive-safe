@@ -10,7 +10,7 @@ def mango(q, cx, cz, n, rx, rz, loose):
         r = math.sqrt(R.random()) if not loose else R.random() ** .62; a = R.uniform(0, 6.283); w = 1 + .13 * math.sin(3 * a + cx) + .09 * math.sin(7 * a); pts.append((cx + rx * r * w * math.cos(a), cz + .12 + rz * r * w * math.sin(a), R.uniform(-.8, .8)))
     pts.sort(key=lambda p: -p[2])
     for x, z, y in pts:
-        f = .62 + .38 * (-y + .8) / 1.6; h = .86 + .22 * (z - cz) / rz; c = (.046, .098, .022) if R.random() < .9 else (.14, .15, .045) if R.random() < .7 else (.17, .085, .045) # old leaves yellow, new flush copper
+        f = .62 + .38 * (-y + .8) / 1.6; h = .86 + .22 * (z - cz) / rz; c = (.046, .098, .022) if R.random() < .93 else (.13, .15, .045) if R.random() < .75 else (.15, .09, .045) # old leaves yellow, new flush copper
         rosette(q, x, z, y, .47, tuple(v * f * h for v in c), R.randrange(7, 11))
     for i in range(14): a = R.uniform(.3, 2.9); blade(q, (cx + R.uniform(-.5, .5), 0, cz - 1.2), (math.cos(a), 0, math.sin(a)), R.uniform(1.2, 2.2), .05, (.05, .042, .032), 0, 3, .85)
 def feathers(q, cx, cz, n, rx, rz):
