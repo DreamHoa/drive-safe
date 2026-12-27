@@ -7,6 +7,7 @@ import { FILES as CARFILES, loadCars, freeCars } from '../../models/cars/jeepney
 import { BASE } from '../../models/kit/files.js';
 import { FILES as OWN, loadOwn, forget } from '../kit/model.js';
 import { trim } from './kit.js';
+import { refit } from './refit.js';
 import { SHEETS, GLOW, TX, GEO, SIGN, SLOT, PLOT } from './stock.js';
 import { PLANT } from './plants/index.js';
 
@@ -17,7 +18,7 @@ export function loadPH(tick = () => {}) {
   return (ready ??= (async () => {
     const TL = new THREE.TextureLoader(), tex = async (n, o = {}) => { const t = await asset(BASE + 'img/ph/' + n + '.webp', (u) => TL.loadAsync(u)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = o.aniso ?? 8; t.flipY = !o.sheet; TX[n] = t; tick(); }, json = (f) => data(BASE + f);
     const model = async () => { const g = await asset(BASE + 'models/ph/ph.glb', (u) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(u)); g.scene.updateMatrixWorld(true); g.scene.traverse((o) => { if (!o.isMesh) return; const q = new THREE.BufferGeometry(); q.setIndex(o.geometry.index); for (const k of ['position', 'normal', 'uv']) { const a = o.geometry.attributes[k], f = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let j = 0; j < a.itemSize; j++) f[i * a.itemSize + j] = a.getComponent(i, j); q.setAttribute(k, new THREE.BufferAttribute(f, a.itemSize)); } q.applyMatrix4(o.matrixWorld); if (o.name === 'billboard') trim(q, -13); if (PLOT[o.name]) { const [, x, y, turn, W, H] = PLOT[o.name], uv = q.attributes.uv; for (let i = 0; i < uv.count; i++) { const u = uv.getX(i), v = uv.getY(i); uv.setXY(i, x + W * (turn ? v : u), y + H * (turn ? 1 - u : v)); } } GEO[o.name] = q; }); tick(); };
-    const plan = json('img/ph/atlas.json').then((j) => { Object.assign(PLOT, j); tick(); }); await Promise.all([...loadOwn('ph', tick), loadCars(tick), plan.then(model), json('models/ph/ph.json').then((j) => { Object.assign(SLOT, j); tick(); }), json('img/ph/signs.json').then((j) => { Object.assign(SIGN, j); tick(); }), ...SHEETS.map((n) => tex(n, { sheet: 1 })), ...GLOW.map((n) => tex(n + '_e', { aniso: 2, sheet: 1 })), tex('shop'), tex('road'), tex('leaves', { aniso: 4 })]);
+    const plan = json('img/ph/atlas.json').then((j) => { Object.assign(PLOT, j); tick(); }); await Promise.all([...loadOwn('ph', tick), loadCars(tick), plan.then(model), json('models/ph/ph.json').then((j) => { Object.assign(SLOT, j); tick(); }), json('img/ph/signs.json').then((j) => { Object.assign(SIGN, j); tick(); }), ...SHEETS.map((n) => tex(n, { sheet: 1 })), ...GLOW.map((n) => tex(n + '_e', { aniso: 2, sheet: 1 })), tex('shop'), tex('road'), tex('leaves', { aniso: 4 })]); refit();
   })());
 }
 // give everything back. build() may be called again after another load().
