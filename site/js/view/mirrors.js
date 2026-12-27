@@ -2,6 +2,7 @@ import * as THREE from '../../lib/three.module.js';
 import { col } from '../models/kit/colour.js';
 import { mesh as part, bar, V3 } from '../models/kit/shape.js';
 import { EYE } from './car.js';
+import { drawPicture } from './draw.js';
 
 // at: middle of the glass; w, h: glass size; from: where the reflected view is taken; out: turned outwards (rad); fov: width of view (deg)
 // Door mirrors see from 5 degrees inside the car's flank to 19.5 outside: a car whose nose is level with the
@@ -33,3 +34,18 @@ export function buildMirrors(view, c, soft) {
 }
 // Is this mirror inside the picture? Those behind the driver's head are not worth drawing.
 export function mirrorSeen(view, m) { const v = (view.tv ??= V3()); m.g.getWorldPosition(v).project(view.cam); return v.z < 1 && Math.abs(v.x) < 1.25 && Math.abs(v.y) < 1.3; }
+export function placeMirrors(view, a, H) { // a: shape of the picture, H: its height in points
+  // Mirrors stay at their true place on a wide screen and are pulled in just far enough to be seen on a narrower one.
+  const t = Math.tan((view.fov * Math.PI) / 360), s = a > 1.15 ? 1 : 0.62, up = globalThis.matchMedia?.('(pointer:coarse)').matches ? 1 : 0; // touch pads fill the lower corners
+  view.mir.forEach((m) => {
+    const d = EYE[2] - m.at[2], hx = (m.w / 2) * s * 1.1, hy = (m.h / 2) * s * 1.1, X = t * a * d * 0.985 - hx, x0 = m.at[0] - EYE[0], x = Math.sign(x0) * Math.min(Math.abs(x0), m.side ? X : X * 0.92), y = Math.min(m.at[1] - EYE[1] + (m.side ? up * 0.11 : 0), t * d * 0.93 - hy); m.g.position.set(EYE[0] + x, EYE[1] + y, m.at[2]); m.g.scale.setScalar(s);
+    if (m.side) view.posts[(m.side + 1) / 2].position.x = a > 1.15 ? x - x0 : 0; const px = Math.min(1024, Math.max(m.side ? 224 : 288, ((m.w * s * H) / (2 * t * d)) * (m.side ? 1.45 : 1.15) * (view.lite ? 0.8 : 1))); { const pw = Math.round(px), ph = Math.round((px * m.h) / m.w); if (pw !== m.rt.width || ph !== m.rt.height) { m.rt.setSize(pw, ph); m.blank = true; } } // a new size empties the picture
+  });
+}
+export function drawMirrors(view, mirrorTurn) {
+  const C = view.cam;
+  // one mirror per frame, in turn, so each is refreshed 20 times a second at 60 frames; all of them on the first frame of a scene
+  const on = view.mirrorOn, list = on ? view.mir.filter((m) => mirrorSeen(view, m)) : []; for (const m of view.mir) m.g.visible = on;
+  if (list.length && (mirrorTurn || list.some((m) => m.blank))) { const next = list[view.mirN++ % list.length], todo = view.fresh ? list : list.filter((m) => m.blank || (m === next && mirrorTurn)); const tip = -view.carG.rotation.x, lean = -view.carG.rotation.z; // only a hint of the car's pitch, or a hard stop would tip the car behind out of the glass just when it matters
+    for (const m of todo) { m.blank = false; const c = m.cam, sd = m.side * view.sd; c.position.set(...m.from).applyMatrix4(view.carG.matrixWorld); c.rotation.set(-m.down + tip * 0.2, Math.PI + sd * m.out + view.carG.rotation.y, lean * 0.3); c.userData.door = m.side; m.mat.uniforms.rain.value = view.P.rain; m.mat.uniforms.cabin.value.copy(view.P.hor).multiplyScalar(0.012 * view.P.amb); view.sky.position.copy(c.position); drawPicture(view, c, m.rt, 2); } view.sky.position.copy(C.position); }
+}

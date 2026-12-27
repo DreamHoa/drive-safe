@@ -10,7 +10,8 @@ import { DETAIL } from './tile.js';
 export { FILES, loadPH as load, free } from './load.js';
 
 // tropical light: a higher sun and a deeper blue sky
-export const LOOK = {}; // the photographed skies of world.js suit these roads as they are
+export const LOOK = {}; // the photographed skies suit these roads as they are
+export const ONE_SIDE = 'R'; // its writing is not prepared for the mirrored left-hand mode
 
 // ---- putting it together
 export function build(env, w) {

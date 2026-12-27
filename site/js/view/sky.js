@@ -1,10 +1,14 @@
 import * as THREE from '../../lib/three.module.js';
 import { col } from '../models/kit/colour.js';
+import { picture } from '../models/kit/files.js';
 import { V3 } from '../models/kit/shape.js';
 import { COL } from './looks.js';
 import { Surround } from './reflect.js';
 
-// ---- sky and light
+// The sky and the light that comes from it. Photographs of four skies: site/img/sky_*.webp; how they are used: looks.js.
+const PICS = ['day', 'overcast', 'rain', 'dusk'];
+export const FILES = PICS.length;
+export const loadSkies = (tx, tick) => PICS.map(async (k) => { const t = (tx['sky_' + k] = await picture('img/sky_' + k, { srgb: false, repeat: false, aniso: 1 })); t.wrapS = THREE.RepeatWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; tick(); });
 export function buildSky(view) {
   view.skyU = { zen: { value: col(0) }, hor: { value: col(0) }, sun: { value: V3(0, 1, 0) }, sunC: { value: col(0xffffff) }, cc: { value: col(0xffffff) }, night: { value: 0 }, disc: { value: 1 }, ta: { value: null }, tb: { value: null }, va: { value: new THREE.Vector4() }, vb: { value: new THREE.Vector4() }, yaw: { value: new THREE.Vector2() }, mx: { value: 0 } };
   const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: view.skyU, toneMapped: false, vertexShader: 'varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position,1.); gl_Position = p.xyww; }',

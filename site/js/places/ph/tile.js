@@ -9,7 +9,7 @@ import { PLANT } from './plants/index.js';
 const SMALL = /^(junk|pots|cart|iron|block|post|bamboo|corner)/, DETAIL = 230; // beyond this many metres small things are left out
 
 // ---- one stretch of road being filled with things
-const PASTEL = [0xf3e6c4, 0xe9c98f, 0xbfd8c4, 0xe6b9a4, 0xa9c8d6, 0xe8e4da, 0xd9d3c6, 0xc9a184, 0xd98f7a, 0xf0d9a0, 0x9fbfae, 0xcdbfd4, 0xe2e6e4, 0xc4cdb0, 0xb9b2a6], VIVID = [0xd8563f, 0x3f86b8, 0x4f9a63, 0xe0b23c, 0x8a5b9e];
+const PASTEL = [0xf3e6c4, 0xe9c98f, 0xbfd8c4, 0xe6b9a4, 0xa9c8d6, 0xe8e4da, 0xd9d3c6, 0xc9a184, 0xd98f7a, 0xf0d9a0, 0x9fbfae, 0xcdbfd4, 0xe2e6e4, 0xc4cdb0, 0xb9b2a6];
 export class Tile {
   constructor(w, P) { this.w = w; this.P = P; this.k = materials(w); this.g = new THREE.Group(); this.l = new Map(); this.pl = new Map(); this.sg = { shop: [], road: [] }; this.wr = { p: [], a: [], i: [] }; }
   put(n, x, z, ry = 0, o = {}) { if (n === 'pots') for (const q of [-1.1, -0.55, 0, 0.55, 1.1]) this.grow(T.rand() < 0.25 ? 'bloom' : 'bush', x + q * Math.cos(ry), z - q * Math.sin(ry), { y: (o.y || 0) + 0.2, s: rr(0.4, 0.62), sy: rr(0.4, 0.95) }); let l = this.l.get(n); if (!l) this.l.set(n, (l = [])); l.push([x, o.y || 0, z, ry, o.s || 1, o.tint ?? 0xffffff, o.sy || 0]); return this; }

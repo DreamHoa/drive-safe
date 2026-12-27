@@ -9,7 +9,7 @@ export const CAR = {};
 export const CARFILES = filesFor('cn');
 // One vehicle file. Missing or broken: a warning, and build() takes another car of the same class (modelOf in fleet.js)
 export async function loadCar(n) {
-  try { if (!CAR[n]) CAR[n] = prepCar(n, (await glb(n)).scene, META[n]); return true; } catch (e) { delete CAR[n]; console.warn(`car file ${n}: ${e?.message || e}; another one takes its place`); return false; }
+  try { if (!CAR[n]) CAR[n] = prepCar(n, (await glb('cars/' + n)).scene, META[n]); return true; } catch (e) { delete CAR[n]; console.warn(`car file ${n}: ${e?.message || e}; another one takes its place`); return false; }
 }
 
 // ---- vehicles

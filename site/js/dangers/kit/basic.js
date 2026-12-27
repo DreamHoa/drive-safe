@@ -19,7 +19,6 @@ export const scripted = (a) => { a.script = 1; a.plan = undefined; a.ind = 0; re
 export const fake = (S, E, p) => rnd(S) < p && !S.tries[E.id]; // only the warning sign, nothing follows; never twice running for the same kind
 export const onRoad = (S) => S.ego.v > 6;
 export const way = (S) => ENVS[S.env]; // positions across this country's road
-const midblock = (s) => Math.abs(s - Math.round(s / CROSS) * CROSS) > 30;
 const town = (S) => Math.min(1, ENVS[S.env].limit / 60); // narrow streets where everybody does 30 count as moving at lower speeds
 // Someone the player is following. Never sprung on a driver who is still closing in and could not stop in time.
 export const follow = (S, max, min = 0.9) => { const f = leader(S); if (!f || f.a.role !== 'traffic' || f.a.script || f.a.lat || S.ego.v < 7 * town(S) || f.a.u < 6 * town(S) || f.head > max) return null; return slack(S, f.a) > min || (f.rel < 2 && f.gap > 3) ? f : null; };

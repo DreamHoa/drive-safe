@@ -8,9 +8,9 @@ import * as T from '../kit/tex.js';
 
 export const WHO = {};
 const CLIPS = {};
-export const PEOPLE = ['m1', 'm2', 'm3', 'm4', 'f1', 'f2', 'k1', 'k2', 'cow', 'cow2', 'dog'];
-export const loadBodies = (tick) => PEOPLE.map((n) => glb(n).then((g) => { WHO[n] = prepBody(n, g.scene); tick(); })); // -> one promise per file
-export async function loadClips() { const clips = await data(BASE + 'models/clips.json'); return () => { for (const k in clips) CLIPS[k] = clips[k]; }; } // -> call it when all bodies are there
+export const PEOPLE = ['people/m1', 'people/m2', 'people/m3', 'people/m4', 'people/f1', 'people/f2', 'people/k1', 'people/k2', 'animals/cow', 'animals/cow2', 'animals/dog'];
+export const loadBodies = (tick) => PEOPLE.map((n) => glb(n).then((g) => { WHO[n.split('/')[1]] = prepBody(n, g.scene); tick(); })); // -> one promise per file
+export async function loadClips() { const clips = await data(BASE + 'models/people/clips.json'); return () => { for (const k in clips) CLIPS[k] = clips[k]; }; } // -> call it when all bodies are there
 
 // ---- people and animals
 function prepBody(name, scene) {

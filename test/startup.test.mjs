@@ -6,13 +6,13 @@ const check = (ok, name, val = '') => { if (!ok) bad++; console.log(`${ok ? '✓
 globalThis.ProgressEvent ??= class extends Event { constructor(t, o) { super(t); Object.assign(this, o); } };
 const { asset, data } = await import('../site/js/core/assets.js'), THREE = await import('../site/lib/three.module.js');
 // a server that breaks off the first `lose` requests for a path
-let lose = 0, asked = 0; const clips = fs.readFileSync(new URL('../site/models/clips.json', import.meta.url));
+let lose = 0, asked = 0; const clips = fs.readFileSync(new URL('../site/models/people/clips.json', import.meta.url));
 const server = http.createServer((q, r) => { asked++; if (q.url === '/gone.json') { r.writeHead(404); return r.end('{}'); } if (asked <= lose) return q.socket.destroy(); r.end(clips); }); await new Promise((r) => server.listen(0, r)); const at = `http://127.0.0.1:${server.address().port}/`;
 const get = async (path, n, load) => { lose = n; asked = 0; try { return [load ? await asset(at + path, load) : await data(at + path), null, asked]; } catch (e) { return [null, e, asked]; } };
-{ const [v, , n] = await get('models/clips.json', 0); check(v && n === 1, 'a good download is asked for once', n); }
-{ const [v, , n] = await get('models/clips.json', 2); check(v && n === 3, 'broken off twice, then it arrives', n + ' requests'); }
-{ const L = new THREE.FileLoader(), [v, , n] = await get('models/clips.json', 2, (u) => L.loadAsync(u)); check(v?.length > 100 && n === 3, "the same through three's loader", n + ' requests'); }
-{ const [, e, n] = await get('models/clips.json', 9); check(e?.file === 'models/clips.json' && n === 3, 'gives up after three tries and names the file', e?.file); }
+{ const [v, , n] = await get('models/people/clips.json', 0); check(v && n === 1, 'a good download is asked for once', n); }
+{ const [v, , n] = await get('models/people/clips.json', 2); check(v && n === 3, 'broken off twice, then it arrives', n + ' requests'); }
+{ const L = new THREE.FileLoader(), [v, , n] = await get('models/people/clips.json', 2, (u) => L.loadAsync(u)); check(v?.length > 100 && n === 3, "the same through three's loader", n + ' requests'); }
+{ const [, e, n] = await get('models/people/clips.json', 9); check(e?.file === 'people/clips.json' && n === 3, 'gives up after three tries and names the file', e?.file); }
 { const [, e, n] = await get('gone.json', 0); check(e && n === 1, 'a file that is not there is not asked for again', e?.message); }
 { const L = new THREE.FileLoader(), [, e, n] = await get('gone.json', 0, (u) => L.loadAsync(u)); check(e && n === 1, "the same through three's loader", n + ' request'); }
 server.close();

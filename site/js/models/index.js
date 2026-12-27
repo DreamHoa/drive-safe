@@ -8,7 +8,7 @@
 //                which is what the crash check uses. The road bends in the vertex shader: long flat things need cuts along z.
 //   group.userData, all of them optional, are called by view/actors.js for every picture:
 //     pose(dt, speed, scared)   moves limbs, wheels, water        lights(o)              lamps, see cars/vehicle.js
-//     lod(far, shadow, metres)  picks a level of detail           roll, hinge            parts that roll or swing open
+//     lod(far, shadow, metres)  picks a level of detail           roll, hinge            parts that roll (roll.tumble = 1: turns over instead) or swing open
 //     flip = 1                  is reflected with left-hand traffic
 // A file may use kit/, its own folder and people/body.js, nothing else. One that fails to load is replaced by a plain
 // block and a warning, so work on one model never stops the others.

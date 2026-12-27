@@ -7,7 +7,7 @@ import { BASE } from '../../models/kit/files.js';
 import { trim } from './kit.js';
 import { PLANT } from './plants/index.js';
 
-const HOUSES = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'r1', 'r2', 'r3', 'r4', 'r5'], SHEETS = ['city', 'rural', 'props', 'veh', 'sky'], GLOW = ['city', 'rural', 'sky']; // pictures, and those with lit windows at night
+const SHEETS = ['city', 'rural', 'props', 'veh', 'sky'], GLOW = ['city', 'rural', 'sky']; // pictures, and those with lit windows at night
 export const PARKED = ['jeepney', 'trike', 'moto', 'stall', 'guard']; // share the picture 'veh'
 export const TX = {}, GEO = {};
 let SIGN = null, SLOT = null, PLOT = null, ready = null;
