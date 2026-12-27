@@ -6,7 +6,7 @@ import { fork } from 'node:child_process';
 import { EVENTS, ENVS, createDrive, step, leader, laneFree, laneOf, freeSide, me, latestBrake, overlap, gapBehind, KMH, EGO, WRAP } from '../site/js/sim.js';
 import { add, rnd, shift, populate, FAR, stepActors } from '../site/js/traffic.js';
 import { MORE } from '../site/js/events-more.js';
-import { curve, bends } from '../site/js/road.js';
+import { curve, bends, sight } from '../site/js/road.js';
 import { drive } from './driver.mjs';
 const dt = 1 / 60; let bad = 0;
 const check = (ok, name, val = '') => { if (!ok) bad++; console.log(`${ok ? '✓' : '✗'} ${name}${val === '' ? '' : ': ' + val}`); };
@@ -100,16 +100,18 @@ const parts = {
 
   traffic() {
     const box = (a) => { const C = Math.cos(a.h), N = Math.sin(a.h); return [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([i, j]) => [a.s + (i * a.l * C - j * a.w * N) / 2.1, a.x + (i * a.l * N + j * a.w * C) / 2.1]); };
-    for (const [env, speed, min] of [['hwy', 116, 70], ['city', 54, 34], ['rural', 68, 42]]) {
-      /* five drives differ by 5 km/h from one set to the next */ let T = 0, D = 0, n = 0, fr = 0, clash = 0, nan = 0, pop = 0, worst = 0; for (let i = 1; i <= 5; i++) {
+    // One drive's average differs from the next by 12 km/h on the motorway, so five of them say little (74 or 89 by luck); 40 give 80.
+    // Lowest averages: as before the bends, but 44 instead of 47 in the country, whose bends allow 63 instead of 68 km/h.
+    for (const [env, speed, min, drives] of [['hwy', 116, 78, 14], ['city', 54, 35, 8], ['rural', 68, 44, 8]]) {
+      let T = 0, D = 0, n = 0, fr = 0, clash = 0, nan = 0, pop = 0, worst = 0; for (let i = 1; i <= drives; i++) {
         const seen = new Set(), still = {}; let first = true, k = 0;
         const { S } = drive({ env, seed: i * 19 + 4, speed, head: 2, r: 1.1, looks: true, wander: 5, time: 170, each: (S) => {
           if (k++ % 15) return; const e = S.ego; if (![e.s, e.x, e.v, e.psi, e.rpm, ...S.actors.flatMap((a) => [a.s, a.x, a.u, a.h, a.a])].every(Number.isFinite)) nan++;
           const v = S.actors.filter((a) => a.role === 'traffic' && a.solid && !a.hidden); fr++; for (let p = 0; p < v.length; p++) for (let q = p + 1; q < v.length; q++) if (Math.abs(v[p].s - v[q].s) < 12 && Math.abs(v[p].x - v[q].x) < 3 && overlap(box(v[p]), box(v[q]))) clash++;
-          for (const a of v) { if (a.u < 0.3) { still[a.id] ??= S.t; worst = Math.max(worst, S.t - still[a.id]); } else delete still[a.id]; if (!seen.has(a.id) && !first && a.s > e.s && a.s - e.s < 120) pop++; } for (const a of S.actors) seen.add(a.id); first = false;
+          for (const a of v) { if (a.u < 0.3) { still[a.id] ??= S.t; worst = Math.max(worst, S.t - still[a.id]); } else delete still[a.id]; if (!seen.has(a.id) && !first && a.s > e.s && a.s - e.s < 120 && sight(S, a.s - a.l / 2, a.x)) pop++; } for (const a of S.actors) seen.add(a.id); first = false;
         } }); T += S.t; D += S.dist; n += S.done.filter((d) => d.id).length;
       }
-      check(nan === 0, `${env}: numbers stay finite`); check((D / T) * 3.6 > min, `${env}: average speed`, `${((D / T) * 3.6).toFixed(0)} km/h`); check(T / n > 10 && T / n < 25, `${env}: a danger every`, `${(T / n).toFixed(0)} s`); check(clash / fr < 0.01, `${env}: cars inside each other`, `${((clash / fr) * 100).toFixed(2)}% of the time`); check(worst < 45, `${env}: longest standstill of any car`, `${worst.toFixed(0)} s`); check(pop === 0, `${env}: cars appearing close ahead`, pop);
+      check(nan === 0, `${env}: numbers stay finite`); check((D / T) * 3.6 > min, `${env}: average speed`, `${((D / T) * 3.6).toFixed(0)} km/h`); check(T / n > 10 && T / n < 25, `${env}: a danger every`, `${(T / n).toFixed(0)} s`); check(clash / fr < 0.01, `${env}: cars inside each other`, `${((clash / fr) * 100).toFixed(2)}% of the time`); check(worst < 45, `${env}: longest standstill of any car`, `${worst.toFixed(0)} s`); check(pop === 0, `${env}: cars appearing in plain view close ahead`, pop);
     }
     { const S = createDrive({ env: 'hwy', seed: 5 }); S.next = 1e9; const d = WRAP + 590 - S.ego.s; S.ego.s += d; for (const a of S.actors) a.s += d; let wrapped = false, jump = 0; while (S.t < 4) { const was = new Map(S.actors.map((a) => [a.id, a.s - S.ego.s])), s0 = S.ego.s; cruise(S, 100 * KMH); if (S.ego.s < s0) wrapped = true; for (const a of S.actors) if (was.has(a.id)) jump = Math.max(jump, Math.abs(a.s - S.ego.s - was.get(a.id))); } check(wrapped && jump < 2, 'the road wraps round unnoticed', `biggest jump ${jump.toFixed(2)} m`); }
     { let snap = null; drive({ env: 'hwy', seed: 12, speed: 105, head: 1.6, r: 9, looks: false, time: 60, only: 'debris', each: (S) => { if (!snap && S.ev && S.ev.onset !== null) snap = structuredClone(S); } }); const l = snap && latestBrake(snap, 5); check(snap && l !== null && l > 1 && l < 5, 'latest moment to brake', l === null ? 'none' : l?.toFixed(1) + ' s'); }

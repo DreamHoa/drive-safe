@@ -3,6 +3,7 @@
 import { G, KMH, VMAX, EGO, newEgo, stepEgo, thrust, drag } from './ego.js';
 import { WRAP, CROSS, ENVS, LOOKS, LEVELS, FAR, BACK, rnd, range, byID, gapTo, gapBehind, dirOf, leader, chaser, laneFree, laneOf, halfW, freeSide, me, populate, stepActors, setCountry, easySpeed } from './traffic.js';
 import { EVENTS, byId, cancel } from './events.js';
+import { sight } from './road.js';
 import { always } from './events-more.js';
 export { G, KMH, VMAX, EGO, thrust, drag, WRAP, CROSS, ENVS, LOOKS, LEVELS, EVENTS, byId, rnd, gapTo, gapBehind, leader, chaser, laneFree, laneOf, halfW, freeSide, me, easySpeed };
 
@@ -41,7 +42,8 @@ function director(S, dt) {
   // so a long drive meets every kind.
   if (S.waitT === null) S.waitT = S.t; const waited = S.t - S.waitT, seen = seenBy(S), f = leader(S), open = !f || f.gap > 90, least = Math.min(...all.map(seen)), W = LEVELS[S.level].wait;
   const list = all.filter((d) => S.only || seen(d) <= least + (waited > 20 ? 99 : waited > W ? 1.5 : 0.5) + (d.sit && waited > W * 0.5 ? 1 : 0)).map((d) => [d, seen(d) + rnd(S) * 0.6 - (d.sit ? 0.9 : 0) - (d.clear && open ? 0.7 : 0)]).sort((a, b) => a[1] - b[1]);
-  for (const [d] of list) { const E = { id: d.id, t0: S.t, onset: null, haz: [], minGap: 1e9, minTTC: 1e9, calm: 0, brake: null, steer: null, lift: null }; S.ev = E; if (d.arm(S, E) !== false) {
+  for (const [d] of list) { const E = { id: d.id, t0: S.t, onset: null, haz: [], minGap: 1e9, minTTC: 1e9, calm: 0, brake: null, steer: null, lift: null }; S.ev = E; const had = S.nextId; if (d.arm(S, E) !== false) {
+    if (S.actors.some((a) => a.id >= had && a.role === 'traffic' && a.s > S.ego.s && a.s - S.ego.s < 120 && sight(S, a.s - a.l / 2, a.x))) { S.actors = S.actors.filter((a) => a.id < had); S.hold = null; S.ev = null; continue; } // no vehicle may turn up out of nowhere in plain view: not this time
     // whoever follows the player usually has their eyes on the road as well and drops back a little
     if (!d.rear) for (const a of S.actors) if (a.role === 'traffic' && Math.abs(a.x - S.ego.x) < 2 && gapBehind(S, a) > -2 && gapBehind(S, a) < 70 && rnd(S) < 0.75) a.wary = S.t + 14;
     S.tries[d.id] = (S.tries[d.id] || 0) + 1; return; } S.ev = null; }
