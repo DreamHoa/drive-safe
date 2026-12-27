@@ -1,8 +1,9 @@
 // The whole simulation without graphics, in about a minute: node test/sim.test.mjs [part]
 // Parts run side by side: regression (cars that once overlapped or got stuck), car (the player's car), behind (what braking does to whoever follows), blind and looked (changing lane without looking, and after),
-// rush (fast cars from behind), traffic (long drives stay sane), kinds (every danger arms, shows and ends).
+// rush (fast cars from behind), traffic (long drives stay sane), kinds (every danger arms, shows and ends),
+// country (traffic speeds in the Philippines).
 import { fork } from 'node:child_process';
-import { EVENTS, createDrive, step, leader, laneFree, laneOf, freeSide, me, latestBrake, overlap, gapBehind, KMH, EGO, WRAP } from '../site/js/sim.js';
+import { EVENTS, ENVS, createDrive, step, leader, laneFree, laneOf, freeSide, me, latestBrake, overlap, gapBehind, KMH, EGO, WRAP } from '../site/js/sim.js';
 import { add, rnd, shift, populate, FAR, stepActors } from '../site/js/traffic.js';
 import { MORE } from '../site/js/events-more.js';
 import { drive } from './driver.mjs';
@@ -111,6 +112,13 @@ const parts = {
     }
     { const S = createDrive({ env: 'hwy', seed: 5 }); S.next = 1e9; const d = WRAP + 590 - S.ego.s; S.ego.s += d; for (const a of S.actors) a.s += d; let wrapped = false, jump = 0; while (S.t < 4) { const was = new Map(S.actors.map((a) => [a.id, a.s - S.ego.s])), s0 = S.ego.s; cruise(S, 100 * KMH); if (S.ego.s < s0) wrapped = true; for (const a of S.actors) if (was.has(a.id)) jump = Math.max(jump, Math.abs(a.s - S.ego.s - was.get(a.id))); } check(wrapped && jump < 2, 'the road wraps round unnoticed', `biggest jump ${jump.toFixed(2)} m`); }
     { let snap = null; drive({ env: 'hwy', seed: 12, speed: 105, head: 1.6, r: 9, looks: false, time: 60, only: 'debris', each: (S) => { if (!snap && S.ev && S.ev.onset !== null) snap = structuredClone(S); } }); const l = snap && latestBrake(snap, 5); check(snap && l !== null && l > 1 && l < 5, 'latest moment to brake', l === null ? 'none' : l?.toFixed(1) + ' s'); }
+  },
+
+  country() { // the Philippines drive slower; coming back to China changes nothing
+    const look = (country, env) => { const v = {}; let fast = 0, D = 0, T = 0, tri = 0, n = 0; for (let i = 1; i <= 3; i++) { const { S } = drive({ env, country, seed: i * 23 + 2, speed: { hwy: 95, city: 45, rural: 58 }[env], head: 2, r: 1.1, looks: true, wander: 5, time: 120, each: (S) => { S.next = 1e9; for (const a of S.actors) if (a.role === 'traffic') { (v[a.lane] ??= new Map()).set(i + '-' + a.id, a.v0 * 3.6); fast = Math.max(fast, a.u * 3.6); } } }); D += S.dist; T += S.t; } const mean = Object.fromEntries(Object.entries(v).map(([x, m]) => { const l = [...m.values()]; tri += l.filter((q) => q < 42).length; n += l.length; return [x, l.reduce((a, b) => a + b, 0) / l.length]; })); return { mean, fast, own: (D / T) * 3.6, slow: tri / n }; };
+    const h = look('ph', 'hwy'), c = look('ph', 'city'), r = look('ph', 'rural'), k = Object.values(h.mean).map((q) => q.toFixed(0)).join('/');
+    check(Object.values(h.mean).every((q) => q > 64 && q < 122) && h.fast < 153, 'ph expressway: lanes, fastest car', `${k}, ${h.fast.toFixed(0)} km/h`); check(Object.values(c.mean).every((q) => q > 24 && q < 47) && c.fast < 66, 'ph city', `${Object.values(c.mean).map((q) => q.toFixed(0)).join('/')}, ${c.fast.toFixed(0)} km/h`); check(Object.values(r.mean).every((q) => q > 40 && q < 64) && r.slow > 0.08, 'ph provincial road, share of slow vehicles', `${Object.values(r.mean).map((q) => q.toFixed(0)).join('/')} km/h, ${(r.slow * 100).toFixed(0)}%`); check(h.own > 65 && c.own > 22 && r.own > 35, 'ph: the player gets along', [h.own, c.own, r.own].map((q) => q.toFixed(0)).join('/') + ' km/h');
+    const run = () => { const S = createDrive({ env: 'hwy', seed: 7 }); while (S.t < 40 && S.state !== 'done') cruise(S, 100 * KMH); return JSON.stringify([S.ego, S.actors.map((a) => [a.s, a.x, a.u])]); }, one = run(); createDrive({ env: 'city', country: 'ph', seed: 3 }); check(ENVS.hwy.limit === 100, 'ph limit in force'); check(run() === one && ENVS.hwy.limit === 120, 'China is the same before and after');
   },
 
   kinds() { // each danger on its own, in every road it belongs to
