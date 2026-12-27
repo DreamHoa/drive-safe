@@ -1,0 +1,4 @@
+// how each arming of a kind ends: node off.mjs dir env country id A B [alone]
+const [,,dir,env,country,id,A,B,alone]=process.argv;const {drive}=await import(dir+'/test/driver.mjs');const speed=(country==='ph'?{hwy:95,city:33,rural:55}:{hwy:116,city:54,rural:68})[env];
+const o={};for(let i=+A;i<=+B;i++){let E=null,t0,x0;drive({env,country,only:alone?id:null,seed:i*19+4,speed,head:2,r:1.1,looks:true,wander:5,time:170,each:(S)=>{if(S.ev!==E){if(E&&E.id===id){const k=E.onset!==null?'live':E.fake?'fake':'off';const a=S.actors.find(q=>q.id===E.a);console.log(i,k,'after',(S.t-t0).toFixed(1),'v',S.ego.v.toFixed(1),'x',S.ego.x.toFixed(1),'x0',x0.toFixed(1),a?`a ${a.kind} rel ${(a.s-S.ego.s).toFixed(0)} x ${a.x.toFixed(1)} u ${a.u.toFixed(1)}`:'');o[k]=(o[k]||0)+1;}E=S.ev;t0=S.t;x0=S.ego.x;}}});}
+console.log(JSON.stringify(o));
