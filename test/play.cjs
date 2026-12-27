@@ -26,7 +26,7 @@ const HELP = `(async () => {
     rear() { empty(); car('sedan', 0, -11, 28, { T: 0.35, close: true, rt: 1.1 }); d.S.actors[0].v0 = 29; run(1); run(8, { brk: 1, hard: true }); },
     rearcalm() { empty(); car('suv', 0, -40, 36, { script: 1, force: 0 }); run(9); },
     cutin() { empty(); car('sedan', -3.75, -22, 37, { script: 1, force: 0 }); run(9, (S) => ({ steer: S.ego.x > -2.6 ? -0.7 : 0, analog: true })); },
-    lane() { empty(); car('sedan', -3.75, -5, 28, { script: 1, force: 0 }); run(1); run(9, { steer: -0.5, analog: true }); },
+    lane() { empty(); car('sedan', -3.75, -4.2, 28, { script: 1, force: 0 }); run(1); run(9, { steer: -0.5, analog: true }); },
     lanelook() { empty(); car('suv', 3.75, -4, 28, { script: 1, force: 0 }); run(1, { look: 1 }); run(9, { steer: 0.5, analog: true }); },
     edge() { empty(); run(9, { steer: 1 }); },
     follow() { empty(); car('hatch', 0, 42, 14, { script: 1, force: 0 }); run(9); },
