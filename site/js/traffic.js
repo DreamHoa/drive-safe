@@ -139,9 +139,9 @@ const ROADS = {
       rural: { name: '省道', width: 3.05, lanes: [0], opp: [-3.05], mid: -1.525, edges: [-4.575, 1.525], shoulder: 2.7, park: null, rider: null, walk: null, verge: 3.3, minX: -7.0, maxX: 4.0, edge: '路边的墙和树' },
     },
     limit: { hwy: 100, city: 40, rural: 60 }, start: { hwy: 90, city: 30, rural: 50 }, hurry: [130, 150], rush: [130, 150],
-    hwy: [{ x: -3.75, v: [95, 112], gap: 86, trucks: 0 }, { x: 0, v: [85, 100], gap: 74, trucks: 0.1 }, { x: 3.75, v: [65, 80], gap: 72, trucks: 0.5 }],
+    hwy: [{ x: -3.75, v: [95, 112], gap: 86, trucks: 0 }, { x: 0, v: [85, 100], gap: 74, trucks: 0.1, bus: 0.06 }, { x: 3.75, v: [65, 80], gap: 72, trucks: 0.42, bus: 0.08 }],
     city: [{ x: 0, v: [24, 40], gap: 48, trucks: 0, bus: 0.12, slow: 0.22 }, { x: -3.0, v: [24, 40], gap: 52, opp: 1, trucks: 0, bus: 0.12, slow: 0.22 }],
-    rural: [{ x: 0, v: [45, 65], gap: 115, trucks: 0.28, bus: 0.05, slow: 0.2 }, { x: -3.05, v: [45, 65], gap: 135, opp: 1, trucks: 0.2, bus: 0.05, slow: 0.2 }],
+    rural: [{ x: 0, v: [45, 65], gap: 115, trucks: 0.17, bus: 0.07, slow: 0.2 }, { x: -3.05, v: [45, 65], gap: 135, opp: 1, trucks: 0.13, bus: 0.07, slow: 0.2 }],
   },
 };
 let here = 'cn', LANES = ROADS.cn, PASS;
