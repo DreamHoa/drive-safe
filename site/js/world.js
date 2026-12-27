@@ -1,9 +1,10 @@
 // Scene: sky, light, weather, road surroundings, first-person camera, final image.
 import * as THREE from '../lib/three.module.js';
 import * as T from './tex.js';
-import { M, build, egoHood, loadModels, FILES, BASE, rb, mesh as part } from './models.js';
+import * as CARS from './models.js';
 import { buildCabin, mergeG, bar } from './cabin.js';
 import { Surround } from './reflect.js';
+const { M, build, egoHood, loadModels, FILES, BASE, rb, mesh: part } = CARS;
 
 // ---- Road alignment -------------------------------------------------------
 // The simulation runs along a straight axis; the vertex shader bends the open road
@@ -86,6 +87,8 @@ const MIRRORS = [
 ];
 const SMALL = 1, GROUND = 2; // render layers: 0 everything, small things only the driver's eye sees, road surfaces the wet-road reflection must skip
 
+const ABROAD = { ph: () => import('./ph.js') }; // countries beside China
+
 export class World {
   constructor(canvas) {
     const r = (this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.info.autoReset = false;
@@ -94,7 +97,7 @@ export class World {
     this.mir = MIRRORS.map((m) => { const cam = new THREE.PerspectiveCamera(2 * Math.atan(Math.tan(m.fov * Math.PI / 360) * m.h / m.w) * 180 / Math.PI, m.w / m.h, 0.1, 1500); cam.rotation.order = 'YXZ'; cam.layers.enable(GROUND); return { ...m, cam, rt: new THREE.WebGLRenderTarget(256, 128, { samples: 4, type: THREE.HalfFloatType }) }; }); this.mirN = 0;
     this.side = 'R'; this.sd = 1; this.headTarget = 0; this.carInv = new THREE.Matrix4(); this.head = { x: 0, v: 0 }; this.sway = { pitch: { x: 0, v: 0 }, roll: { x: 0, v: 0 } }; this.things = [];
     this.rrt = new THREE.WebGLRenderTarget(512, 288, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-    this.models = new Map(); this.envs = {}; this.envMaps = {}; this.opp = []; this.quality = 1; this.mirrorOn = true; this.frame = 0; this.time = 0; this.pitch = this.roll = 0;
+    this.country = 'cn'; this.abroad = {}; this.models = new Map(); this.envs = {}; this.envMaps = {}; this.opp = []; this.quality = 1; this.mirrorOn = true; this.frame = 0; this.time = 0; this.pitch = this.roll = 0;
     this.fx = { uWet: { value: 0 }, uRefl: { value: this.rrt.texture }, uRMat: { value: new THREE.Matrix4() }, uTime: { value: 0 }, uReflOn: { value: 0 } };
   }
   async load(tick) {
@@ -139,14 +142,14 @@ export class World {
   }
   // A plain sky over grey ground, as light for the photographs that become the real surroundings (reflect.js).
   skyFor(look) {
-    if (this.envMaps[look]) return this.envMaps[look]; const p = params(LOOK[look]), u = this.skyU, keep = {}; for (const k in u) keep[k] = u[k].value?.clone ? u[k].value.clone() : u[k].value; this.skyParams(p); u.disc.value = 0;
-    const s = new THREE.Scene(); s.add(this.sky.clone()); s.children[0].position.set(0, 0, 0); const gr = new THREE.Mesh(new THREE.CircleGeometry(90, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: p.night ? 0x060607 : look === 'dusk' ? 0x4a4038 : 0x5f615b })); gr.position.y = -2; s.add(gr); this.envMaps[look] = this.around.pm.fromScene(s, 0.012, 0.1, 200).texture; for (const k in u) if (u[k].value?.copy) u[k].value.copy(keep[k]); else u[k].value = keep[k]; return this.envMaps[look];
+    const key = this.country + look; if (this.envMaps[key]) return this.envMaps[key]; const p = this.look1(look), u = this.skyU, keep = {}; for (const k in u) keep[k] = u[k].value?.clone ? u[k].value.clone() : u[k].value; this.skyParams(p); u.disc.value = 0;
+    const s = new THREE.Scene(); s.add(this.sky.clone()); s.children[0].position.set(0, 0, 0); const gr = new THREE.Mesh(new THREE.CircleGeometry(90, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: p.night ? 0x060607 : look === 'dusk' ? 0x4a4038 : 0x5f615b })); gr.position.y = -2; s.add(gr); this.envMaps[key] = this.around.pm.fromScene(s, 0.012, 0.1, 200).texture; for (const k in u) if (u[k].value?.copy) u[k].value.copy(keep[k]); else u[k].value = keep[k]; return this.envMaps[key];
   }
   // the photographs: nothing that moves, and no sun disc, because the sun is a light of its own
   shoot(all) {
     const S = this.around, x = 0, f = this.root.userData, d0 = this.skyU.disc.value, at = this.sky.position.clone(), sc = this.scene; this.skyU.disc.value = 0.08 * d0;
-    const draw = (cam, rt, i) => { const z = S.eye.position.z; if (!i) { this.growNear(this.grove, f.P * (f.twin || 1), z); this.sky.position.copy(S.eye.position); this.lightAt(z); this.r.shadowMap.needsUpdate = true; } this.draw(cam, rt, 3, i); };
-    if (all) S.all(this.here, x, draw); else S.refresh(this.here, x, draw); this.skyU.disc.value = d0; this.sky.position.copy(at); this.growNear(this.grove, f.P * (f.twin || 1), -this.here); this.lightAt(-this.here);
+    const draw = (cam, rt, i) => { const z = S.eye.position.z; if (!i) { this.growNear(this.grove, f.P * (f.twin || 1), z); f.sync?.(this, this.S, z); this.sky.position.copy(S.eye.position); this.lightAt(z); this.r.shadowMap.needsUpdate = true; } this.draw(cam, rt, 3, i); };
+    if (all) S.all(this.here, x, draw); else S.refresh(this.here, x, draw); this.skyU.disc.value = d0; this.sky.position.copy(at); this.growNear(this.grove, f.P * (f.twin || 1), -this.here); f.sync?.(this, this.S, -this.here); this.lightAt(-this.here);
   }
   lightAt(z) { const d = this.P.sun; this.sun.target.position.set(0, 0, z - 32); this.sun.position.set(d.x * 120, d.y * 120, z - 32 + d.z * 120); }
   skyParams(p) { const u = this.skyU; for (const k of COL) u[k].value.copy(p[k]); u.sun.value.copy(p.sun); u.cloud.value = p.cloud; u.night.value = p.night; u.disc.value = p.disc; }
@@ -310,11 +313,26 @@ export class World {
         gl_FragColor.rgb+=(h3(gl_FragCoord.xy+fract(t)*61.).x-.5)*.012; }` })); this.quad.frustumCulled = false; this.pscene = new THREE.Scene(); this.pscene.add(this.quad); this.pcam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   }
   // ---- weather and time of day
-  // side: 'R' or 'L', which side of the road people drive on. The simulation always thinks in right-hand traffic.
-  setScene(env, look, side = 'R') {
-    if (this.root) this.root.visible = false; this.env = env; if (!this.envs[env]) { this.envs[env] = this.buildEnv(env); this.scene.add(this.envs[env]); } this.root = this.envs[env]; this.root.visible = true; this.grove = env; this.setSide(side); this.calmDown(); this.fresh = true; this.look = look; this.P = params(LOOK[look]); this.from = this.to = null; this.applyLook(true); for (const [, g] of this.models) this.scene.remove(g); this.models.clear(); this.setOpposite();
+  // Another country's roads: a module of its own (ph.js) with its own pictures, fetched when first asked for. progress(0..1).
+  // Call and await this before setScene(…, country); it returns at once when everything is there already.
+  loadCountry(c, progress = () => {}) {
+    if (!ABROAD[c]) { progress(1); return Promise.resolve(); } const o = (this.abroad[c] ??= {}); o.tell = progress;
+    return (o.ready ??= (async () => { let n = 0; o.mod = await ABROAD[c](); await o.mod.load(() => o.tell(Math.min(1, ++n / o.mod.FILES))); o.ok = true; o.tell(1); })().catch((e) => { delete o.ready; throw e; }));
   }
-  drift(look, secs) { if (look === this.look) return; this.from = params(LOOK[this.look]); for (const k of NUM) this.from[k] = this.P[k]; for (const k of COL) this.from[k].copy(this.P[k]); this.from.sun.copy(this.P.sun); this.to = params(LOOK[look]); this.next = look; this.k = 0; this.secs = secs; }
+  // Only the roads of one country are kept: the others give their memory back.
+  setCountry(c) {
+    if (c === this.country) return; this.around.queue.length = 0; const mine = this.country;
+    for (const k in this.envs) { const g = this.envs[k], keep = new Set([...Object.values(this.m), ...this.fac, ...this.shop, this.hillM]); this.scene.remove(g); g.traverse((q) => { q.geometry?.dispose(); if (q.isInstancedMesh) q.dispose(); if (q.userData.text && q.isMesh && !keep.has(q.material)) { q.material.map?.dispose(); q.material.dispose(); } }); delete this.envs[k]; for (const t in this.trees) { this.trees[t].cross.dispose(); delete this.trees[t].lists[k]; } }
+    for (const [, g] of this.models) this.scene.remove(g); this.models.clear(); if (mine === 'cn') for (const k in this.tx) this.tx[k].dispose(); // pictures go back to the graphics card by themselves when needed again
+    const old = this.abroad[mine]; if (old?.ok) { old.mod.free(this); delete this.abroad[mine]; } this.root = null; this.country = c; this.mod = this.abroad[c]?.mod; CARS.setPlates?.(c);
+  }
+  look1(look) { return params({ ...LOOK[look], ...this.mod?.LOOK?.[look] }); } // a country may bring its own sky and light
+  // side: 'R' or 'L', which side of the road people drive on. The simulation always thinks in right-hand traffic.
+  setScene(env, look, side = 'R', country = 'cn') {
+    if (ABROAD[country] && !this.abroad[country]?.ok) { console.warn(country + ' is not loaded: await loadCountry() first'); country = 'cn'; }
+    this.setCountry(country); const key = (this.grove = country === 'cn' ? env : env + '@' + country); if (this.root) this.root.visible = false; this.env = env; if (!this.envs[key]) { const g = (this.envs[key] = this.mod ? this.mod.build(env, this) : this.buildEnv(env)); if (this.mod) g.userData.twin ??= 2; this.scene.add(g); } this.root = this.envs[key]; this.root.visible = true; this.setSide(side); this.calmDown(); this.fresh = true; this.look = look; this.P = this.look1(look); this.from = this.to = null; this.applyLook(true); for (const [, g] of this.models) this.scene.remove(g); this.models.clear(); this.setOpposite();
+  }
+  drift(look, secs) { if (look === this.look) return; this.from = this.look1(this.look); for (const k of NUM) this.from[k] = this.P[k]; for (const k of COL) this.from[k].copy(this.P[k]); this.from.sun.copy(this.P.sun); this.to = this.look1(look); this.next = look; this.k = 0; this.secs = secs; }
   applyLook(swap) {
     const p = this.P, m = this.m; this.skyParams(p); this.scene.fog.color.copy(p.hor); this.scene.fog.density = p.fog * (this.env === 'city' && this.look !== 'fog' ? 1.5 : 1); this.r.toneMappingExposure = p.exp; this.sun.color.copy(p.sunC); this.sun.intensity = p.sunI; this.scene.environmentIntensity = p.amb; this.fx.uWet.value = p.wet; this.town.intensity = this.env === 'city' ? p.night * 0.55 : 0;
     m.lamp.emissiveIntensity = p.night * 9 + (p.lamps - p.night) * 3; m.pool.opacity = p.night * 0.26 + Math.max(0, p.lamps - p.night) * 0.05; this.fac.forEach((f, i) => (f.emissiveIntensity = p.night * 0.75 + Math.max(0, p.lamps - p.night) * 0.3)); this.cabin.lit.forEach((q) => (q.emissiveIntensity = p.night * 0.2)); { const u = this.cabin.U; u.lum.value = (0.78 - 0.5 * p.lamps) / p.exp; u.night.value = p.night; u.veil.value.copy(p.hor).lerp(p.zen, 0.5).multiplyScalar(0.05 * p.amb * (1 - p.night * 0.6)); u.veilSun.value.copy(p.sunC).multiplyScalar(p.sunI * 0.018); this.cabin.wiper.visible = p.rain < 0.02; } this.shop.forEach((s) => (s.emissiveIntensity = p.night * 0.95 + Math.max(0, p.lamps - p.night) * 0.6)); m.white.roughness = m.yellow.roughness = 0.55 - p.wet * 0.3; this.hillM && this.hillM.color.copy(p.hor).lerp(col(0x5b7280).lerp(col(0x05080c), p.night), Math.max(0, 0.38 - p.fog * 60) + p.night * 0.3); for (const s of this.heads) s.intensity = p.night * 78 + Math.max(0, p.lamps - p.night) * 14; this.rainU.k.value = p.rain; this.rain.visible = this.splash.visible = p.rain > 0.02; this.rainU.c.value.copy(p.hor).lerp(col(0xffffff), 0.35); this.postU.rain.value = p.rain; this.postU.bloom.value = 0.05 + p.lamps * 0.1;
@@ -348,11 +366,11 @@ export class World {
     C.position.set(EYE[0] + n * 0.1 - (roll / 0.0062) * 0.003, EYE[1], EYE[2] + 0.1 - c * 0.1 - ts * 0.05 + (pitch / 0.0045) * 0.0025); this.cabin.U.eye.value.copy(C.position); C.position.applyMatrix4(this.carG.matrixWorld);
     // the neck levels out part of the car's movement; what is left is split over the way the head is facing
     const p = pitch * 0.6 + buzz * 0.0011, r = roll * 0.5; C.rotation.set(0.036 - 0.075 * ts + p * c + r * n + sy, -yaw - (hd + e.st * 0.014) * sd + sx, (r * c - p * n) * sd);
-    const f = this.root.userData, first = Math.round(e.s / f.P); f.tiles.forEach((t, i) => (t.position.z = -(first + i - f.back) * f.P)); if (f.hills) f.hills.position.set(0, 0, z); for (const k of f.marks) k.g.position.z = -((Math.floor((e.s - k.off - 280) / k.every) + 1) * k.every + k.off); this.here = e.s; this.growNear(this.grove, f.P * (f.twin || 1), z); // a sign moves on once it is 280 m behind, out of the mirrors
+    const f = this.root.userData, first = Math.round(e.s / f.P); if (f.place) f.place(e.s); else f.tiles.forEach((t, i) => (t.position.z = -(first + i - f.back) * f.P)); if (f.hills) f.hills.position.set(0, 0, z); for (const k of f.marks) k.g.position.z = -((Math.floor((e.s - k.off - 280) / k.every) + 1) * k.every + k.off); this.here = e.s; this.S = S; this.growNear(this.grove, f.P * (f.twin || 1), z); f.sync?.(this, S, z); // a sign moves on once it is 280 m behind, out of the mirrors
     this.sky.position.copy(C.position); this.skyU.t.value = time; this.lightAt(z); this.rainU.t.value = this.fx.uTime.value = this.postU.t.value = time % 600; this.rainU.v.value.set(e.v * Math.sin(yaw), 0, -e.v * Math.cos(yaw)); this.postU.w.value = (time / 1.45) % 1;
     const blink = (time * 1.45) % 1 < 0.52, seen = new Set(), lo = { night: P.lamps > 0.25 ? P.lamps : 0, wet: P.wet > 0.3 ? P.wet : 0, blink, time }, dens = this.scene.fog.density * 0.5, dim = (dz) => Math.exp(-((dens * dz) ** 2)); this.things.length = 0; // lamps carry about twice as far through fog as bodywork
     for (const a of S.actors) {
-      let g = this.models.get(a.id); if (!g) { g = build(a); this.models.set(a.id, g); this.scene.add(g); if (a.kind === 'door') g.scale.x = sd; } seen.add(a.id); const dz = a.s - e.s; g.visible = !a.hidden && dz > -330 && dz < 620 && !(a.role === 'walker' && Math.abs(dz) > 110); if (!g.visible) continue;
+      let g = this.models.get(a.id); if (!g) { g = build(a); this.models.set(a.id, g); this.scene.add(g); if (a.kind === 'door' || g.userData.flip) g.scale.x = sd; } seen.add(a.id); const dz = a.s - e.s; g.visible = !a.hidden && dz > -330 && dz < 620 && !(a.role === 'walker' && Math.abs(dz) > 110); if (!g.visible) continue;
       g.position.set(a.x * sd, a.y + (this.env === 'city' && (a.x > 4.2 || a.x < -14) ? 0.15 : 0), -a.s); g.rotation.y = -(a.h + a.sway) * sd; const u = g.userData, ch = Math.cos(a.h) * (dz < -1 ? -1 : 1); if (u.lod) u.lod(dz > 46 || dz < -40, dz > -16 && dz < 55); if (u.lights) u.lights({ ...lo, brake: a.brake, ind: a.ind * sd, hazard: a.hazard, v: a.u, flash: a.flash, front: ch < 0.5, back: ch > -0.5, drl: dz < 0 && dz > -200 && a.role !== 'parked', dim: dim(dz) }); // front, back: which end the player can see
       if (u.pose) u.pose(dt, a.u, a.scared); if (u.roll) { if (a.kind === 'box') u.roll.rotation.set(-a.spin * 1.4, a.spin * 0.3, 0); else u.roll.rotation.x -= (a.u / 0.12) * dt; } if (u.hinge) { u.hinge.rotation.y = a.open * 1.15; g.position.set(a.hx * sd, 0, -(a.s + 0.05)); }
       this.things.push({ g, r: (a.l || 5) / 2 + 0.6, small: !u.lights });
@@ -368,11 +386,12 @@ export class World {
     }
     const u = this.root.userData; for (const t of u.tiles) { const z0 = t.position.z - u.P / 2 - Z, z1 = z0 + u.P; t.visible = (ahead && z0 < 4) || (behind && z1 > -4 && z0 < (kind && !slim ? 700 : 170)); if (!kind) { const near = z1 > -90 && z0 < 30; if (t.userData.lit !== near) { t.userData.lit = near; for (const q of t.userData.cast) q.castShadow = near; } } }
     for (const k of u.marks) { const dz = k.g.position.z - Z; k.g.visible = dz < 0 ? ahead : behind; }
-    const eye = kind === 0, shot = kind === 3; this.carG.visible = eye && this.cab; this.body.visible = false; for (const k in this.trees) for (const q of this.trees[k].inst) q.visible = (eye || shot) && q.count > 0; this.rain.visible = this.splash.visible = eye && this.P.rain > 0.02;
+    u.draw?.(this, cam, kind); const eye = kind === 0, shot = kind === 3; this.carG.visible = eye && this.cab; this.body.visible = false; for (const k in this.trees) for (const q of this.trees[k].inst) q.visible = (eye || shot) && q.count > 0; this.rain.visible = this.splash.visible = eye && this.P.rain > 0.02;
     r.shadowMap.autoUpdate = eye; const on = this.fx.uReflOn.value; if (!eye) this.fx.uReflOn.value = 0; if (kind === 2 && cam.userData.door) { this.body.visible = true; this.body.position.copy(this.carG.position); this.body.rotation.copy(this.carG.rotation); }
     if (!shot) r.setRenderTarget(rt); r.render(this.scene, cam); this.fx.uReflOn.value = on;
   }
-  hall() { const [r, l, h] = this.root.userData.hall || [12, 20, 20]; return this.sd > 0 ? [r, l, h] : [l, r, h]; } // how far off the fronts stand that slide by in reflections
+  bend(camZ, z) { return bendX(camZ, z); } // how far the drawn road has curved sideways at z, seen from camZ
+  hall() { const [r, l, h] = this.root.userData.hall || { hwy: [14, 30, 8], rural: [9, 13, 8], city: [8.5, 18.4, 11] }[this.env]; return this.sd > 0 ? [r, l, h] : [l, r, h]; } // how far off the fronts stand that slide by in reflections
   // Is this mirror inside the picture? Those behind the driver's head are not worth drawing.
   mirrorSeen(m) { const v = (this.tv ??= V3()); m.g.getWorldPosition(v).project(this.cam); return v.z < 1 && Math.abs(v.x) < 1.25 && Math.abs(v.y) < 1.3; }
   render() {
