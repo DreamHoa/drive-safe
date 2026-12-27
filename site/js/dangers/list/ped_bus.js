@@ -3,6 +3,7 @@ import { add, byID, gapTo } from '../../sim/around.js';
 import { range } from '../../sim/random.js';
 import { onRoad, nearest, way, fake, startle, room } from '../kit/basic.js';
 import { cancel, live } from '../kit/live.js';
+import { inSight } from '../kit/sight.js';
 
 export const ped_bus = {
   id: 'ped_bus', patience: 14, fits: (R) => R.park && !R.park.zone, sit: 1, env: ['city'], name: '公交车前突然有人冲出（鬼探头）',
@@ -11,7 +12,7 @@ export const ped_bus = {
   tick(S, E) {
     const p = byID(S, E.a); if (!p) return cancel(S);
     if (!E.go) { if (gapTo(S, p) < room(S, E) + (S.ego.v * 1.75) / E.u) { E.go = 1; p.u = E.u; E.x = S.ego.x; } return; }
-    if (E.onset === null && p.x < way(S).park.x - 0.97) { if (E.fake) { p.u = 0; p.scared = true; return cancel(S); } live(S, E, p); } // peeks out: some look first and wait
+    if (E.onset === null && p.x < way(S).park.x - 0.97) { if (E.fake) { p.u = 0; p.scared = true; return cancel(S); } if (inSight(S, p) || p.x < E.x + 0.8) live(S, E, p); } // peeks out: some look first and wait
     if (E.onset !== null) startle(S, E, p, E.x + 0.25, 3);
   },
 };

@@ -8,7 +8,7 @@ import { ENVS } from '../../sim/rules.js';
 // From how far back along the road the point s, x stays in view all the way (houses, trees and banks in the way, not weather).
 // Leaves, stalls and fences reach further towards the road than the walls that sight() reckons with. Measured in the picture
 // (vis in test/props.html): only this many metres clear of the wall does half a car or a person really show.
-const LEAVES = { cn: { rural: 1.1, city: 0.6 }, ph: { rural: 1.1, city: 1.1 } };
+const LEAVES = { cn: { rural: 1.1, city: 0.6 }, ph: { rural: 1.1, city: 1.7 } };
 const clear = (P, s, x) => { const m = LEAVES[P.country || 'cn']?.[P.env] || 0, q = { env: P.env, country: P.country, ego: { s: P.ego.s, x: 0 } }; for (const d of m ? [-m, m] : [0]) { q.ego.x = P.ego.x + d; if (!sight(q, s, x + d)) return false; } return true; };
 const known = {};
 export function reveal(S, s, x = 0, far = 200) {
