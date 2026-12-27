@@ -9,6 +9,7 @@ cmd = sys.argv[1] if len(sys.argv) > 1 else 'list'; rest = sys.argv[3 if cmd == 
 now = {}
 for d, _, fs in os.walk(site):
     for f in fs:
+        if f.endswith('.md'): continue # notes for whoever works on it, not part of the game
         p = os.path.join(d, f); now[os.path.relpath(p, site)] = hashlib.sha256(open(p, 'rb').read()).hexdigest()
 old = json.load(open(state)) if os.path.exists(state) else {'version': None, 'files': {}}
 if cmd == 'done':
