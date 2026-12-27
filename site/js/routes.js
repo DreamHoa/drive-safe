@@ -35,7 +35,7 @@ function priority(S, dir, c) {
     } else if (dir < 0 && Math.cos(a.h) < 0 && ds > -4 - a.l / 2 &&
         ds < a.l / 2 + Math.max(ph ? 14 : 21, a.u * (ph ? 4.5 : 5.6))) return '让对向车先行';
     else if (dir > 0 && a.role === 'rider' && a.u > 0.5 && a.x > S.ego.x &&
-        ds > -stopLine(S) - 7 && ds < 1) return '让右侧骑手先行';
+        ds > -stopLine(S) - 7 && ds < 1) return S.side === 'L' ? '让左侧骑手先行' : '让右侧骑手先行';
     else if (Math.abs(a.x - S.ego.x) < 1.6 && a.s > S.ego.s && ds < 3 && a.u < 2) return '等前车驶离';
   }
   return '';

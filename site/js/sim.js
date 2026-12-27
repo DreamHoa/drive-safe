@@ -7,6 +7,7 @@ import { always } from './events-more.js';
 import { atJunction, isCity, phase, stopLine, upcoming } from './signals.js';
 import { approach, turnStep } from './routes.js';
 import { crossTraffic } from './cross-traffic.js';
+import { localTransport } from './ph-life.js';
 import { streetLife, neighbours } from './street.js';
 export { G, KMH, VMAX, EGO, thrust, drag, WRAP, CROSS, ENVS, LOOKS, LEVELS, EVENTS, byId, rnd, gapTo, gapBehind, leader, chaser, laneFree, laneOf, halfW, freeSide, me, easySpeed };
 
@@ -117,9 +118,10 @@ export function step(S, inp, dt) {
   const H = S.hist; if (!H.length || S.t - H.at(-1).t > 0.05) { H.push({ t: S.t, v: e.v, x: e.x, a: e.a }); if (H.length > 60) H.shift(); }
   if (S.level === 'natural' && !S.hit) approach(S);
   const city = isCity(S), junction = city && atJunction(S);
+  if (!S.hit && S.level === 'natural' && S.country === 'ph' && S.env !== 'hwy') localTransport(S);
   if (!S.hit && !S.frozen && city) { streetLife(S); crossTraffic(S); }
   if (!S.hit) {
-    if ((junction || S.route || S.exitTo) && !S.ev) S.next = Math.max(S.next, S.t + 3);
+    if ((junction || S.route || S.exitTo || S.actors.some(a => a.service != null)) && !S.ev) S.next = Math.max(S.next, S.t + 3);
     else { director(S, dt); stage(S, dt); }
     always(S, dt);
   }
@@ -137,7 +139,7 @@ export function step(S, inp, dt) {
   if (S.hit && S.t - S.hit.t > 1.1) S.state = 'done';
   // recycle what is out of sight, keep the road populated
   S.pop = (S.pop || 0) + dt; if (S.pop > 0.2 && !S.frozen) { S.pop = 0; const F = FAR[S.env], B = BACK[S.env]; S.actors = S.actors.filter((a) => !(a.role === 'cross' && a.hidden) && a.s > e.s - (B + 40) && a.s < e.s + F + 160); populate(S, false); neighbours(S); }
-  if (e.s > (S.env === 'city' ? -900 : WRAP + 600)) { const d = WRAP; e.s -= d; for (const a of S.actors) a.s -= d; if (S.pk) S.pk -= d; if (S.lastBlock !== undefined) S.lastBlock -= d / CROSS; if (S.ev && S.ev.hs) S.ev.hs -= d; }
+  if (e.s > (S.env === 'city' ? -900 : WRAP + 600)) { const d = WRAP; e.s -= d; for (const a of S.actors) { a.s -= d; if (a.service != null) a.service -= d; if (a.served != null) a.served -= d; } if (S.pk) S.pk -= d; if (S.lastBlock !== undefined) S.lastBlock -= d / CROSS; if (S.ev && S.ev.hs) S.ev.hs -= d; }
 }
 // Replay from the moment the danger showed: how late could a full brake have started?
 export function latestBrake(snap, max = 3) {

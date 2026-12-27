@@ -90,14 +90,15 @@ export function past(S, ago) {
 // Nearest solid thing ahead of point (s, x) in the direction dir; the player counts too.
 export function ahead(S, me, s, x, dir, skipEgo) {
   let best = null, bg = 1e9;
+  const filtering = me?.filtering && S.country === 'ph';
   for (const b of S.actors) {
     if (b === me || !b.solid || b.role === 'walker' || b.role === 'parked' || b.hidden || (me && me.blind !== undefined && (me.blind === b.id || me.blind === b.pal))) continue;
-    const xs = b.lat ? [b.x, b.lat.x1] : [b.x]; if (!xs.some((q) => Math.abs(q - x) < (b.w + 1.7) / 2)) continue;
+    const xs = b.lat ? [b.x, b.lat.x1] : [b.x]; if (!xs.some((q) => Math.abs(q - x) < (b.w + (filtering ? me.w + 0.24 : 1.7)) / 2)) continue;
     const g = (b.s - s) * dir - b.l / 2; if ((b.s - s) * dir > 0 && g < bg) { bg = g; best = { a: b, g, v: b.u * Math.cos(b.h) * dir }; }
   }
   if (!skipEgo) {
     const e = S.ego, rt = me ? me.rt * (me.wary > S.t ? 0.7 : 1) : 0, was = me ? past(S, rt) : e, wx = me ? past(S, rt * 0.75).x : e.x, px = me ? past(S, rt * 0.75 + 0.3).x : wx, g = (e.s - s) * dir - EGO.l / 2;
-    if ((Math.abs(wx - x) < 1.75 || Math.abs(wx + (wx - px) * 2 - x) < 1.4) && // already in the lane, or clearly on the way into it
+    if ((Math.abs(wx - x) < (filtering ? 1.38 : 1.75) || Math.abs(wx + (wx - px) * 2 - x) < 1.4) && // already in the lane, or clearly on the way into it
       (e.s - s) * dir > 0 && g < bg) best = { a: null, g, v: was.v * dir, dec: was.a < -2.5 };
   }
   return best;
@@ -232,7 +233,7 @@ export function populate(S, first) {
         add(S, { kind: kindOf(S, 'bike') || 'scooter', x, lane: 99, s, u: 7, role: 'rider', filtering: true });
       }
     }
-    if (S.actors.filter((a) => a.rider).length < 2 && S.t > (S.nextRider || 0)) { S.nextRider = S.t + range(S, 6, 14); add(S, { kind: kindOf(S, 'bike') || 'scooter', x: ENVS.city.rider, lane: 99, s: first ? e.s + 140 : end, u: range(S, 5.2, 7.2), role: 'rider', rider: 1 }); }
+    if (S.actors.filter((a) => a.rider).length < 2 && S.t > (S.nextRider || 0)) { S.nextRider = S.t + range(S, 6, 14); add(S, { kind: kindOf(S, 'bike') || 'scooter', x: S.level === 'natural' && S.country === 'ph' ? 0.55 : ENVS.city.rider, lane: 99, s: first ? e.s + 140 : end, u: range(S, 5.2, 7.2), role: 'rider', rider: 1 }); }
   }
 }
 
@@ -251,7 +252,7 @@ export function easySpeed(S, s, dir = 1) { const t = bendTable(S), n = WRAP / ST
 // Room in that lane, and no broken-down car standing further along it.
 const open = (S, a, x, front, back) => laneFree(S, a, x, front, back) && !S.actors.some((b) => b.role === 'static' && Math.abs(b.x - x) < 2 && b.s > a.s && b.s - a.s < 60 + a.u * 7);
 function think(S, a) { // lane choice of an ordinary driver
-  if (a.lat || a.script || a.role !== 'traffic' || dirOf(a) < 0) return;
+  if (a.service != null || a.lat || a.script || a.role !== 'traffic' || dirOf(a) < 0) return;
   if (isCity(S) && Math.abs(nearest(a.s) - a.s) < 38) {
     a.ind = 0; a.plan = a.beg = a.yield = undefined; return;
   }
@@ -283,7 +284,7 @@ function think(S, a) { // lane choice of an ordinary driver
 // Reconsider the comfortable speed a few times a second, using only nearby
 // traffic. Leave the driver's normal speed and lane plan intact.
 function readTraffic(S, a) {
-  if (a.quick || a.u < 2 || a.lat || a.plan !== undefined || a.yield) return;
+  if (a.service != null || a.quick || a.u < 2 || a.lat || a.plan !== undefined || a.yield) return;
   const dir = dirOf(a), narrow = ENVS[S.env].width <= 3.1;
   const curb = S.env === 'city' && dir > 0 && Math.abs(a.x) < 0.5;
   const scan = Math.max(18, a.u * 3.5);
@@ -346,16 +347,25 @@ function ride(S, a) {
     return;
   }
   // Look for a closing gap before riding past a bus or a signalling car.
-  let speed = a.filtering ? 8.2 : 5.8 + (a.id % 4) * 0.45;
+  const curb = a.filtering && S.country === 'ph';
+  let speed = curb ? 5.4 : a.filtering ? 8.2 : 5.8 + (a.id % 4) * 0.45;
+  if (curb && !a.lat && a.s - nearest(a.s) > 3 && laneFree(S, a, 0, 4, 3)) {
+    a.ind = -1; shift(a, 0.55, 1.7);
+    a.filtering = false; a.rider = 1;
+  }
   for (const b of S.actors) {
     if (a === b || b.hidden || !b.solid || b.x < a.x - 2.3 || b.x > a.x + 2.3) continue;
     const gap = b.s - a.s - (b.l + a.l) / 2;
     if (gap < -b.l || gap > 18) continue;
+    if (curb && b.role === 'parked' && b.x > 1) {
+      speed = Math.min(speed, Math.max(0, (gap - 1.5) * 0.62));
+    }
     if (b.ind * (a.x - b.x) > 0 || b.big || b.kind === 'bus') speed = Math.min(speed, 4.5);
     if (gap > 0 && b.lat && Math.abs(b.lat.x1 - a.x) <= Math.abs(b.x - a.x)) speed = Math.min(speed, b.u);
   }
   if (f) speed = Math.min(speed, Math.max(0, f.v + (f.g - a.l / 2 - 2 - a.u) * 0.65));
   a.a = clamp((speed - a.u) * 1.6, -4, 1.1);
+  a.brake = a.a < -0.7 || a.u < 0.2;
 }
 
 export function stepActors(S, dt) {
@@ -368,7 +378,7 @@ export function stepActors(S, dt) {
     if (a.leave && S.t > a.leave && a.role === 'static' && Math.abs(a.s - S.ego.s) < 12) a.leave = S.t + 0.5; // not while the player is beside it
     if (a.leave && S.t > a.leave) { a.leave = 0; if (a.role === 'static') Object.assign(a, { role: 'traffic', v0: 27, T: 1.3, think: 2, hazard: false, h: 0, lane: laneOf(S, a.x) }); else { a.hidden = true; a.solid = false; } }
     if (a.role === 'traffic' && a.u < 0.3) { a.idle = (a.idle || 0) + dt; // standing about: nobody is left over from a danger that has ended, or stuck halfway into another lane
-      if (a.script && !S.ev && a.idle > 6 && !a.release) { a.script = 0; a.force = undefined; a.blind = undefined; a.hazard = false; } if (a.lat && (a.lat.j = (a.lat.j || 0) + dt) > 2.5 && a.lat.t < a.lat.d * 0.35) { a.lat = null; a.lane = laneOf(S, a.x); a.idle = 0; } } else a.idle = 0;
+      if (a.script && !S.ev && a.idle > 6 && !a.release) { a.script = 0; a.force = undefined; a.blind = undefined; a.hazard = false; } if (a.lat && !a.lat.metres && (a.lat.j = (a.lat.j || 0) + dt) > 2.5 && a.lat.t < a.lat.d * 0.35) { a.lat = null; a.lane = laneOf(S, a.x); a.idle = 0; } } else a.idle = 0;
     if (a.closing) a.open = Math.max(0, a.open - dt * 2);
     if (a.role === 'traffic') {
       if (S.level === 'natural' && !a.driver && !a.script) assignDriver(a);
@@ -380,6 +390,13 @@ export function stepActors(S, dt) {
         }
       }
       drive(S, a, dt);
+      if (a.service != null) {
+        const d = a.service - a.s;
+        const v = Math.min(Math.sqrt(2.6 * Math.max(0, d)), Math.sqrt(16 + 3.6 * Math.max(0, d - 12)));
+        a.a = Math.min(a.a, Math.max(-3.2, (v - a.u) * 3));
+        if (a.u * dt >= d) a.u = a.a = 0;
+        if (a.a < -0.5) a.brake = true;
+      }
     }
     else if (a.ghost) { if (a.u < 9 && !a.lat && !a.off1 && a.x > -2 && !S.actors.some((b) => b !== a && b.role === 'traffic' && a.s - b.s < 14 + b.u * 1.5 && b.s - a.s < 14 && b.x > a.x + 1) && !(S.ego.x > a.x + 1 && S.ego.s - a.s < 12 && a.s - S.ego.s < 25 + S.ego.v * 6)) { a.off1 = 1; shift(a, 7.6, a.x > 2 ? 2.5 : 4); } const f = ahead(S, a, a.s, a.x, -1); a.a = f && f.g - a.l / 2 < 5 + (a.u * a.u) / 9 ? -7 : clamp(((Math.abs(S.ego.x - a.x) < 2.2 && a.s > S.ego.s && a.s - S.ego.s < 95 ? 3 : 7.5) - a.u) * 2, -4, 1.5); a.hazard = true; } // going the wrong way and has noticed: creeps on, stops for what is in front, gets onto the shoulder when it can
     else if (a.role === 'rider' && !a.script) ride(S, a);
@@ -392,7 +409,7 @@ export function stepActors(S, dt) {
     a.u += a.a * dt; if (a.u < 0) { a.u = 0; a.a = 0; }
     if (a.role === 'cross' && (a.x - a.exitAt) * Math.sign(a.h) > 0) a.hidden = true;
     a.h += a.yaw * dt; a.s += (a.u * Math.cos(a.h) * dt) / Math.max(0.3, 1 - curve(S.env, S.country, a.s) * a.x); if (!a.slide) a.x += a.u * Math.sin(a.h) * dt; a.sway = 0;
-    if (a.lat) { const L = a.lat; if (a.u > 0.5 || a.role !== 'traffic') L.t += dt; const k = clamp(L.t / L.d, 0, 1); a.x = L.x0 + (L.x1 - L.x0) * k * k * k * (k * (6 * k - 15) + 10); const dx = ((L.x1 - L.x0) * 30 * k * k * (k - 1) * (k - 1)) / L.d; a.sway = Math.atan2(dx, Math.max(a.u, 3)) * (Math.cos(a.h) < 0 ? -1 : 1); if (k >= 1) { a.lat = null; if (!a.script) a.ind = 0; } }
+    if (a.lat) { const L = a.lat; if (L.metres) L.t += a.u * dt; else if (a.u > 0.5 || a.role !== 'traffic') L.t += dt; const k = clamp(L.t / L.d, 0, 1); a.x = L.x0 + (L.x1 - L.x0) * k * k * k * (k * (6 * k - 15) + 10); const dx = ((L.x1 - L.x0) * 30 * k * k * (k - 1) * (k - 1)) / L.d; a.sway = Math.atan2(dx, L.metres ? 1 : Math.max(a.u, 3)) * (Math.cos(a.h) < 0 ? -1 : 1); if (k >= 1) { a.lat = null; if (!a.script) a.ind = 0; } }
     else if (a.wob || a.off) { const o = a.off + ((a.wob || 0) * Math.sin(S.t * 2.1 + a.id) - a.off) * Math.min(1, dt * 2.5); a.x += o - a.off; a.sway = (o - a.off) / dt / Math.max(a.u, 5); a.off = Math.abs(o) < 0.004 && !a.wob ? 0 : o; } // wandering in the lane
   }
 }

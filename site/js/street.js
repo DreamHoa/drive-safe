@@ -57,7 +57,7 @@ export function streetLife(S) {
   if (S.ev || left < 14 || time < (S.streetAfter ?? 1.5) || S.ego.v < 2) return;
   S.streetAfter = time + 1;
   const near = S.actors.filter((a) => {
-    if (a.streetSeen || a.hidden || a.script || a.ind || a.brake || a.hazard) return false;
+    if (a.board || a.streetSeen || a.hidden || a.script || a.ind || a.brake || a.hazard) return false;
     const d = a.s - S.ego.s;
     if (d < Math.max(15, S.ego.v * 2) || d > Math.min(82, 27 + S.ego.v * 4)) return false;
     if (a.role === 'walker') return a.u > 0 && Math.abs(a.s - Math.round(a.s / CROSS) * CROSS) > 9;
@@ -107,9 +107,10 @@ export function neighbours(S) {
       for (const side of [1, -1]) {
         const shops = LAID[tile][side].filter((p) => p.kind === 'sari' || p.kind === 'term');
         if (!shops.length || rnd(S) > chance) continue;
-        const shop = pick(S, shops), s = center + (shop.a + shop.b - CROSS) / 2;
+        const shop = shops.find(p => p.kind === 'term') ?? pick(S, shops), s = center + (shop.a + shop.b - CROSS) / 2;
         const x = side > 0 ? road.maxX + 0.52 : road.minX - 0.52;
         if (shop.kind === 'term') {
+          if (side > 0) add(S, { kind: 'tricycle', role: 'parked', x: road.shoulder, s, lane: 99, pavement: 0 });
           person(s - 1.7, x, -side * 1.95);
           if (rnd(S) < 0.6) person(s - 2.55, x + side * 0.15, -side * 1.35);
         } else person(s, x, side * 1.55);
