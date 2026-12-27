@@ -26,9 +26,11 @@ export function think(S, a) { // lane choice of an ordinary driver
     const n = lanes.indexOf(mid), y = [lanes[n + 1], lanes[n - 1]].find((x) => x !== undefined && open(S, a, x, 8, 5)); if (a.pace > 0 && Math.abs(a.s - S.ego.s) < 30) a.pace = 0; if (y !== undefined) { a.plan = y; a.planT = S.t + range(S, 0.3, 0.8); a.ind = Math.sign(y - a.x); return; }
   }
   // someone standing in the next lane wants in: whoever can slow down comfortably leaves them a gap
+  // Once they have made up their mind they wait for up to seven seconds, instead of driving on as soon as they have slowed down.
+  const was = a.yield; a.yT = was === undefined ? 0 : (a.yT || 0) + 0.25; if (a.yT > 7) a.noY = S.t + 6; const may = (id) => !(a.noY > S.t) && (a.u > 5 || was === id), room = (id) => (was === id ? 10 : 14);
   a.yield = undefined; const e = S.ego, L0 = e.v < 4 && S.t > 3 ? ahead(S, null, e.s, e.x, 1, true) : null; // the player too, when stuck behind something
-  if (L0 && L0.v < 1 && L0.g < 30 && a.u > 5 && !a.big && Math.abs(a.x - e.x) > 2.4 && Math.abs(a.x - e.x) < 4.6 && e.s - a.s > 14 && e.s - a.s < 140 && (a.u * a.u - 16) / (2 * (e.s - a.s - 10)) < 2.4) a.yield = 'ego';
-  else if (a.u > 5 && !a.big) for (const b of S.actors) if (b.beg !== undefined && Math.abs(b.beg - a.x) < 1 && b.s - a.s > 14 && (a.u * a.u - 16) / (2 * (b.s - a.s - 10)) < 2.4 && b.s - a.s < 140) { a.yield = b.id; break; }
+  if (L0 && L0.v < 1 && L0.g < 30 && may('ego') && !a.big && Math.abs(a.x - e.x) > 2.4 && Math.abs(a.x - e.x) < 4.6 && e.s - a.s > room('ego') && e.s - a.s < 140 && (a.u * a.u - 16) / (2 * (e.s - a.s - 10)) < 2.4) a.yield = 'ego';
+  else if (!a.big) for (const b of S.actors) if (b.beg !== undefined && may(b.id) && Math.abs(b.beg - a.x) < 1 && b.s - a.s > room(b.id) && (a.u * a.u - 16) / (2 * (b.s - a.s - 10)) < 2.4 && b.s - a.s < 140) { a.yield = b.id; break; }
   if (a.beg === undefined) a.ind = 0; a.think -= 0.25; if (a.think > 0) return; a.think = (a.quick ? 0.6 : range(S, 1.2, 3)) * LEVELS[S.level].busy;
   const f = ahead(S, a, a.s, a.x, 1), i = lanes.indexOf(laneOf(S, a.x)); let to;
   // something slow ahead: look for a way past, the earlier the slower it is; whoever is stuck takes a smaller gap
