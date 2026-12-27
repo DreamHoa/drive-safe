@@ -1,4 +1,5 @@
-import '/home/claude/drive-safe/site/js/sim.js';
-import { drive } from '/home/claude/drive-safe/test/driver.mjs';
-import { leader, ahead, freeSide, laneOf, gapTo } from '/home/claude/drive-safe/site/js/traffic.js';
-const R={};let k=0;for(const seed of [54,107,160,213,266,319])drive({env:'city',only:'cutout_brake',seed,speed:50,head:2,r:1.2,looks:true,wander:6,time:55,each(S){if(k++%12||S.ev||S.t<4)return;const f=leader(S);let r;if(!f)r='no leader';else if(f.a.role!=='traffic')r='leader '+f.a.role;else if(f.a.script||f.a.lat)r='leader busy';else if(f.head>3)r='far '+(f.head>5?'>5':'3-5');else if(S.ego.v<7||f.a.u<6)r='slow';else{const n=ahead(S,f.a,f.a.s,f.a.x,1,true);if(!n)r='no 2nd';else if(n.g>135)r='2nd far';else if(freeSide(S,f.a)===undefined)r='no side';else r='slack?'}R[r]=(R[r]||0)+1}});console.log(R);
+// who blocks a crossing: node why.mjs env country id A B
+const [,,env,country,id,A,B]=process.argv;const {drive}=await import('/home/user/drive-safe/test/driver.mjs');const {clash}=await import('/home/user/drive-safe/site/js/dangers/kit/cross.js');const {inSight}=await import('/home/user/drive-safe/site/js/dangers/kit/sight.js');
+const speed=(country==='ph'?{hwy:95,city:33,rural:55}:{hwy:116,city:54,rural:68})[env];const c={};
+for(let i=+A;i<=+B;i++)drive({env,country,only:id,seed:i*19+4,speed,head:2,r:1.1,looks:true,wander:5,time:170,each:(S)=>{const E=S.ev;if(!E||E.onset!==null||E.fake||!E.vary)return;const a=S.actors.find(q=>q.id===E.a);const g=a.s-S.ego.s;if(g>150)return;const u=E.u||3,to=env==='hwy'?S.ego.x-.5:-1;if(!inSight(S,a)){c.hid=(c.hid||0)+1;return;}const all=S.actors;const bl=all.filter(b=>{S.actors=[b];const r=clash(S,a.s,a.x-a.l/2,u,to);S.actors=all;return r;});for(const b of bl){const k=(Math.cos(b.h)<0?'opp ':'own ')+(b.x-S.ego.x).toFixed(0)+(b.s>S.ego.s?' ahead':' behind');c[k]=(c[k]||0)+1;}if(!bl.length)c.free=(c.free||0)+1;c.n=(c.n||0)+1;}});
+console.log(id,JSON.stringify(c));
