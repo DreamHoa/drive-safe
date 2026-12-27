@@ -21,8 +21,8 @@ const thing = (a) => THING[a?.kind ?? a] ?? (a?.l > 2.5 || a?.l === undefined ? 
 
 let world, S, snap, lastEv = null, mode = 'load', trip = null, only = null, last = 0, time = 0, slow = 0, frames = 0, idle = 0, demo = true, toastT = 0, seenDone = 0, prevV = 0, inp = { thr: 0, brk: 0, steer: 0 };
 // Which country's roads are on screen. Its files are fetched the first time somebody chooses it.
-const LANDS = { cn: { name: '中国', hwy: '高速公路', city: '城市道路', rural: '乡村公路' }, ph: { name: '菲律宾', hwy: '高速公路', city: '市区街道', rural: '省道' } };
-let land = 'cn', fetching = null; const lands = () => typeof world?.loadCountry === 'function', limitIn = (env) => ENVS[env].limit, road = (env) => LANDS[land][env]; // limits and traffic speeds of a country are in traffic.js
+const LANDS = { cn: '中国', ph: '菲律宾' };
+let land = 'cn', fetching = null; const lands = () => typeof world?.loadCountry === 'function', limitIn = (env) => ENVS[env].limit, road = (env) => ENVS[env].name; // width, limits and traffic speeds of a country are in traffic.js
 const scene = (env, look, side = S.side, c = land) => (lands() ? world.setScene(env, look, side, c) : world.setScene(env, look, side));
 async function fetchLand(c, tell) { await world.loadCountry(c, tell); land = c; } // world keeps one country at a time, so this may have to load again
 const snd = new Sound(), coarse = matchMedia('(pointer:coarse)').matches;
@@ -130,7 +130,7 @@ function go(env, look, how = 'again') { // how: 'start' of a trip, 'on' into ano
   $('limit').textContent = limitIn(env); place(); $('c').focus({ preventScroll: true }); snd.start(); last = performance.now();
 }
 let roadT = 1e9, lookT = 1e9, leaving = 0, nextRoad = 'hwy', nextLook = null;
-function place() { const pool = EVENTS.filter((d) => d.env.includes(S.env)); $('place').textContent = `${land === 'cn' ? '' : LANDS[land].name + ' · '}${road(S.env)} · ${LOOKS[S.look].name}`; $('seen').textContent = only ? '单项练习' : `已遇到 ${pool.filter((d) => trip.used[d.id]).length}/${pool.length} 种`; }
+function place() { const pool = EVENTS.filter((d) => d.env.includes(S.env)); $('place').textContent = `${land === 'cn' ? '' : LANDS[land] + ' · '}${road(S.env)} · ${LOOKS[S.look].name}`; $('seen').textContent = only ? '单项练习' : `已遇到 ${pool.filter((d) => trip.used[d.id]).length}/${pool.length} 种`; }
 function journey(dt) { // runs only while driving
   if (leaving > 0) { leaving -= dt; if (leaving <= 0) { tally(); const v = S.ego.v, set = S.set, e = nextRoad, top = Math.min(e === 'hwy' ? 34 : e === 'city' ? 14 : 19, (limitIn(e) * 1.02) / 3.6); go(e, opt.look === 'any' ? pick(looksFor(e)) : opt.look, 'on'); S.ego.v = Math.min(v, top); if (set !== null) S.set = Math.min(set, top); hint(`进入${road(e)}`, 3); } return; }
   const quiet = !S.ev && !S.hit; lookT -= dt; roadT -= dt;
@@ -337,7 +337,7 @@ function practice(filter) {
 function list() { practice('all'); mode = 'list'; show('list'); }
 $('filters').addEventListener('click', (e) => { const f = e.target.dataset.filter; if (f) practice(f); }); $('l-home').onclick = () => menu();
 $('l-body').addEventListener('click', (e) => { const b = e.target.closest('[data-run]'); if (b) begin(b.dataset.run); });
-const begin = async (id) => { if (fetching) { mode = 'load'; $('l-msg').textContent = `正在下载${LANDS[opt.country].name}的道路…`; show('load'); await fetching; } startTrip(id); }; $('go').onclick = () => begin(null); $('cr').onclick = () => { mode = 'credits'; show('credits'); }; $('cr-back').onclick = menu; $('pickone').onclick = list; $('l-back').onclick = menu; $('next').onclick = () => go(S.env, S.look); $('d-re-play').onclick = () => replay(trip.done.at(-1), 'debrief'); $('p-re').onclick = () => replay(lastClip(), 'pause'); $('t-re').onclick = () => { if (mode === 'run' && !S.hit) { pause(); replay(lastClip(), 'pause'); } };
+const begin = async (id) => { if (fetching) { mode = 'load'; $('l-msg').textContent = `正在下载${LANDS[opt.country]}的道路…`; show('load'); await fetching; } startTrip(id); }; $('go').onclick = () => begin(null); $('cr').onclick = () => { mode = 'credits'; show('credits'); }; $('cr-back').onclick = menu; $('pickone').onclick = list; $('l-back').onclick = menu; $('next').onclick = () => go(S.env, S.look); $('d-re-play').onclick = () => replay(trip.done.at(-1), 'debrief'); $('p-re').onclick = () => replay(lastClip(), 'pause'); $('t-re').onclick = () => { if (mode === 'run' && !S.hit) { pause(); replay(lastClip(), 'pause'); } };
 $('rp-seat').onclick = () => view('seat'); $('rp-above').onclick = () => view('above'); $('rp-on').onclick = playOn; $('rp-slow').onclick = () => { rp.slow = !rp.slow; rp.first = false; paintReplay(); }; $('rp-x').onclick = closeReplay; $('rp-marks').addEventListener('click', (e) => { const b = e.target.closest('[data-at]'); if (b) seek(rp.c.marks[b.dataset.at].t, true); });
 { const el = $('rp-line'), to = (e) => { const r = el.getBoundingClientRect(); seek(rp.c.from + clamp((e.clientX - r.left) / r.width, 0, 1) * (rp.c.end - rp.c.from), true); }; el.addEventListener('pointerdown', (e) => { el.setPointerCapture(e.pointerId); to(e); }); el.addEventListener('pointermove', (e) => el.hasPointerCapture(e.pointerId) && to(e)); }
 $('s-rows').addEventListener('click', (e) => { const b = e.target.closest('[data-play]'); if (b) replay(trip.done[b.dataset.play], 'summary'); });
@@ -379,7 +379,7 @@ addEventListener('resize', () => world && world.resize(innerWidth, innerHeight))
 const wait = () => new Promise((r) => setTimeout(r, 30)), bar = (p) => ($('l-bar').style.width = p + '%');
 async function boot() {
   try {
-    paintOpts(); await wait(); world = new World($('c')); world.calm = matchMedia('(prefers-reduced-motion:reduce)').matches; await world.load((k) => bar(4 + k * 70)); setLite(); if (!lands()) opt.country = 'cn'; else if (opt.country !== 'cn') { $('l-msg').textContent = `正在下载${LANDS[opt.country].name}的道路…`; try { await fetchLand(opt.country, (k) => bar(k * 100)); } catch (e) { console.warn('country', e); opt.country = 'cn'; } } paintOpts();
+    paintOpts(); await wait(); world = new World($('c')); world.calm = matchMedia('(prefers-reduced-motion:reduce)').matches; await world.load((k) => bar(4 + k * 70)); setLite(); if (!lands()) opt.country = 'cn'; else if (opt.country !== 'cn') { $('l-msg').textContent = `正在下载${LANDS[opt.country]}的道路…`; try { await fetchLand(opt.country, (k) => bar(k * 100)); } catch (e) { console.warn('country', e); opt.country = 'cn'; } } paintOpts();
     $('l-msg').textContent = '正在铺设道路…'; for (const [e, p] of [['city', 82], ['rural', 90], ['hwy', 97]]) { await wait(); scene(e, 'day', 'R'); bar(p); }
     menu(); requestAnimationFrame(frame);
   } catch (e) { console.error(e); $('l-msg').textContent = '这个浏览器没能启动 3D 画面。请换用新版 Chrome 或 Edge，并确认已开启硬件加速。'; $('l-track').hidden = true; }
