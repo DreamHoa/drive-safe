@@ -1,6 +1,9 @@
 // People, animals and vehicles crossing the road, and the other cars: nothing drives through anything.
 import { dirOf, gapTo } from '../../sim/around.js';
+import { KMH } from '../../sim/ego.js';
 import { rnd } from '../../sim/random.js';
+import { ENVS } from '../../sim/rules.js';
+import { coax } from './put.js';
 import { inSight } from './sight.js';
 
 const lane = (S, b) => Math.abs(b.x - S.ego.x) < 1.9 && b.s < S.ego.s; // behind the player in the same lane: the player is in between
@@ -14,7 +17,9 @@ export function clash(S, s, x0, u, to = -99) {
 // The moment for whoever is about to cross: 0 not yet (a car in the way), 1 now, -1 there was always a car in the way, not this time.
 // g: metres to the player, R: where it happens this time, R0: where it may happen at the latest, more or less; ok(): the way is clear.
 // Sometimes a little early, and early rather than not at all: more moments without a car in the way, never a later one.
-export function when(S, E, g, R, R0, ok) { if (g >= R && (E.fake || g > R0 * 1.4 || rnd(S) > (g < R0 * 1.15 ? 0.1 : 0.02))) return 0; if (E.fake || ok()) return 1; return g < R0 * 0.96 ? -1 : 0; }
+// Meanwhile the cars in front of the player move on a little faster, to be past the spot by then.
+export const moveUp = (S, s, ok) => { for (const a of S.actors) if (a.role === 'traffic' && !a.script && !a.lat && dirOf(a) > 0 && a.s > S.ego.s && a.s < s && ok(a)) coax(S, a, Math.max(a.vk ?? a.v0, Math.min(S.ego.v + 4.5, ENVS[S.env].limit * KMH * 1.2))); };
+export function when(S, E, g, R, R0, ok) { if (S.env !== 'hwy') moveUp(S, S.ego.s + g + 2, (a) => Math.abs(a.x - S.ego.x) < 1.9); if (g >= R && (E.fake || g > R0 * 1.4 || rnd(S) > (g < R0 * 1.15 ? 0.1 : 0.02))) return 0; if (E.fake || ok()) return 1; return g < R0 * 0.96 ? -1 : 0; }
 // The same for whoever stands at the roadside, and only once the player can see this spot. R: room(S, E, …) of this danger.
 export const ready = (S, E, a, R, u, to) => when(S, E, gapTo(S, a), R, R / E.vary, () => inSight(S, a) && !clash(S, a.s, a.x - a.l / 2, u, to));
 // Everybody else brakes for someone on the way into their lane, not only for who is in it already.

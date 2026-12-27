@@ -2,6 +2,7 @@
 import { add, byID, gapTo } from '../../sim/around.js';
 import { rnd, range } from '../../sim/random.js';
 import { seen } from '../../sim/rules.js';
+import { clash, when } from '../kit/cross.js';
 import { cancel, live } from '../kit/live.js';
 import { street, parkedAt, midblock, way, room, busy, moveOn } from '../kit/scene.js';
 import { inSight } from '../kit/sight.js';
@@ -17,7 +18,7 @@ export const trike_turn = {
     const c = byID(S, E.a); if (!c) return cancel(S); const g = gapTo(S, c);
     if (E.onset === null) {
       if (E.go) { if (inSight(S, c) || c.x < 1.2) live(S, E, c); return; } /* behind other parked cars at first: it counts from when it can be seen */
-      const R = room(S, E) + (inSight(S, c) ? 0 : S.ego.v * 0.9); if (g > R) return; if (E.fake || busy(S, c.s + 1, [0, 5], [0, 5])) { if (E.fake || g < R - 8) cancel(S); return; }
+      const R = room(S, E), go = when(S, E, g - (inSight(S, c) ? 0 : S.ego.v * 0.9), R, R / E.vary, () => !busy(S, c.s + 1, [0.4, 5], null) && !clash(S, c.s, c.x, 1.6, -4)); if (!go) return; if (E.fake || go < 0) return cancel(S);
       Object.assign(c, { role: 'crosser', u: 0.8, a: 1.3, r: E.r, fx: 'uturn' }); E.go = 1; return;
     }
   },

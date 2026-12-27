@@ -14,7 +14,7 @@ export const room = (S, E, k = 1) => { const v = ENVS[S.env].limit * KMH; E.vary
 // Seconds the player has left before a full brake is no longer enough, if this vehicle brakes flat out now.
 export const slack = (S, a, dec = 1) => { const b = S.mu * G * 0.96, v = Math.max(S.ego.v, 1); return (gapTo(S, a) + (a.u * a.u) / (2 * b * dec) - (v * v) / (2 * b)) / v; };
 // How far ahead a roadside danger is set up; country roads are slower, so nearer.
-export const out = (S) => inView(S, S.env === 'rural' ? 160 : 205); // where it shows in time, not just behind a bend
+export const out = (S, x = 0) => inView(S, S.env === 'rural' ? 160 : 205, 0, x); // where it shows in time, not just behind a bend
 export const scripted = (a) => { a.script = 1; a.plan = undefined; a.ind = 0; return a; };
 export const fake = (S, E, p) => rnd(S) < p && !S.tries[E.id]; // only the warning sign, nothing follows; never twice running for the same kind
 export const onRoad = (S) => S.ego.v > 6;
