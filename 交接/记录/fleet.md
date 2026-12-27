@@ -24,3 +24,5 @@
 
 ## 重建方法
 - 把 allenai/objaverse 的 metadata/*.json.gz 下载到 md/，跑 idx2.py 得到 all.json，再用 `q.py 正则 最少面数 n|t|d 条数` 查，`meta.py uid前缀` 看作者（脚本在 交接/草稿/fleet/，如果还在）。
+
+12-27：第 6 步完成（build/fleet.md 2.2）。fleet 全部步骤做完。
