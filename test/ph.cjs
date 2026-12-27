@@ -1,5 +1,5 @@
 // Stills of the Philippine roads as the driver sees them, with draw calls and triangles per frame.
-//   node test/ph.cjs [output folder] [names, comma separated] [old]
+//   node test/ph.cjs [output folder] [names, comma separated] [old]      WxH=1280x720 DPR=2: size and sharpness
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
 const ROOT = path.join(__dirname, '..'), out = process.argv[2] || path.join(os.tmpdir(), 'drive-safe-ph'), only = process.argv[3] && process.argv[3] !== 'all' ? process.argv[3].split(',') : null, old = process.argv[4] === 'old', PORT = +(process.env.PORT || 8135);
 const [W, H] = (process.env.WxH || '1280x720').split('x').map(Number);
@@ -13,7 +13,7 @@ const scenes = {
 };
 (async () => {
   await new Promise((r) => srv.listen(PORT, r)); fs.mkdirSync(out, { recursive: true });
-  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: W, height: H } });
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: +(process.env.DPR || 1) });
   p.on('pageerror', (e) => console.log('PAGE ERROR', e.message)); p.on('console', (m) => /error|warn/i.test(m.type()) && !/GPU stall|swiftshader/i.test(m.text()) && console.log(m.type(), m.text().slice(0, 900)));
   await p.goto(`http://localhost:${PORT}/test/ph.html${old ? '?old' : ''}`); await p.waitForFunction('window.ready', null, { timeout: 120000 });
   const list = process.env.SCENES ? JSON.parse(process.env.SCENES) : scenes; // SCENES: a JSON object of scenes to try by hand
