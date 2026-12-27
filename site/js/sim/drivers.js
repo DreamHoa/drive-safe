@@ -2,7 +2,7 @@
 import { laneFree, dirOf, laneOf, shift, ahead, byID } from './around.js';
 import { easySpeed } from './easy-speed.js';
 import { G } from './ego.js';
-import { transit, round } from './jeepney.js';
+import { transit, round, squeezed } from './jeepney.js';
 import { range, rnd, clamp } from './random.js';
 import { here, ENVS, LEVELS } from './rules.js';
 
@@ -10,7 +10,7 @@ import { here, ENVS, LEVELS } from './rules.js';
 // Room in that lane, and no broken-down car standing further along it.
 const open = (S, a, x, front, back) => laneFree(S, a, x, front, back) && !S.actors.some((b) => b.role === 'static' && Math.abs(b.x - x) < 2 && b.s > a.s && b.s - a.s < 60 + a.u * 7);
 export function think(S, a) { // lane choice of an ordinary driver
-  if (a.kind === 'jeepney') transit(S, a); if (a.kerb) return;
+  if (a.kind === 'jeepney') transit(S, a); if (a.kerb) return; if (a.squeeze) return squeezed(S, a);
   if (here === 'ph' && !a.script && a.role === 'traffic' && dirOf(a) > 0 && ENVS[S.env].lanes.length < 2) { round(S, a); if (a.round) return; }
   if (a.lat || a.script || a.role !== 'traffic' || dirOf(a) < 0) return;
   const lanes = ENVS[S.env].lanes, mid = laneOf(S, a.x); if (a.u > 3 && !a.wob && !a.off && Math.abs(a.x - mid) > 0.3) return shift(a, mid, 2.5); // ended up off centre after swerving: ease back
@@ -38,7 +38,7 @@ export function think(S, a) { // lane choice of an ordinary driver
 export function drive(S, a, dt) { // intelligent-driver model: real closing speeds, real braking
   if (a.force === 0 && a.u > 3) { const q = ahead(S, a, a.s, a.x, dirOf(a), true); if (q && q.g - a.l / 2 < 3 + Math.max(0, a.u - q.v) * 1.2) { a.a = -6; a.brake = true; return; } }
   if (a.force !== undefined) { a.a = a.force; a.brake = a.force < -0.7; if (a.u <= 0 && a.force < 0) a.a = 0; return; }
-  const d = dirOf(a); let f = ahead(S, a, a.s, a.x, d); if (f && f.a && f.a.kind === 'block' && a.lat && a.u < 6) f = ahead(S, a, a.s, a.lat.x1, d); if (a.round) f = ahead(S, a, a.s, a.lat ? a.lat.x1 : a.x, d); // the marker of a closed lane: whoever is already pulling out rolls past it
+  const d = dirOf(a); let f = ahead(S, a, a.s, a.x, d); if (f && f.a && f.a.kind === 'block' && a.lat && a.u < 6) f = ahead(S, a, a.s, a.lat.x1, d); if (a.round || a.tuck) f = ahead(S, a, a.s, a.lat ? a.lat.x1 : a.x, d); // the marker of a closed lane: whoever is already pulling out rolls past it
   let g = f ? f.g - a.l / 2 : 400, v = f ? f.v : 99;
   if (a.lat) { const q = ahead(S, a, a.s, a.lat.x1, d); if (q && q.g - a.l / 2 < g) { g = q.g - a.l / 2; v = q.v; } }
   const mine = f && !f.a, wary = a.wary > S.t, T = wary ? Math.max(a.T, S.mu < 0.7 ? 1.9 : 1.4) : a.close && mine ? 0.42 : a.T; let v0 = a.v0; // some people sit on your bumper
@@ -47,8 +47,8 @@ export function drive(S, a, dt) { // intelligent-driver model: real closing spee
   else if (a.pace === 0 && Math.abs(a.s - S.ego.s) > 40) a.pace = undefined;
   if (a.pace > 0 && S.ego.v > 19) { const back = S.ego.s - a.s, side = Math.abs(a.x - S.ego.x); if (side > 2.4 && side < 4.6 && back > -5 && back < 28) { if (back < 9) a.pace = Math.max(0, a.pace - dt); v0 = Math.min(Math.max(4, S.ego.v + clamp((back - 1.8) * 0.4, -1.5, 7)), easySpeed(S, a.s) * 1.1); if ((a.u > v0 || g > a.u + 12) && g > a.u * 0.6 + Math.max(0, a.u - v) * 4) { a.a = clamp((v0 - a.u) * 1.5, -2.5, 1.8); a.brake = false; return; } } }
   v0 = Math.min(v0, easySpeed(S, a.s, d) * (a.big ? 0.82 : a.quick ? 1.18 : 0.93 + (a.id % 7) * 0.025)); // everybody slows down for a bend, lorries most
-  if (a.round) v0 = Math.min(v0, a.lat && a.lat.t < a.lat.d * 0.7 ? 1.4 : 6);
-  const want = (f && f.a && f.v < 0.5 && f.a.role !== 'traffic' && ENVS[S.env].lanes.length > 1 ? 6 : f && f.a && f.a.kerb ? 4.5 : 2.2) + a.u * T + Math.max(0, (a.u * (a.u - v)) / (2 * Math.sqrt((a.big ? 0.8 : 1.6) * (a.quick ? 9 : 3)))), A = (a.big ? 0.9 : a.quick ? 2.6 : 1.8) * (a.u < v0 * 0.65 ? 1.65 : 1); // people pull away briskly after a hold-up
+  if (a.round) v0 = Math.min(v0, a.lat && a.lat.t < a.lat.d * 0.7 ? 1.4 : 6); if (a.squeeze) v0 = Math.min(v0, 1.3); if (a.tuck) { const q = ahead(S, a, a.s, a.x, d); if (q && q.g - a.l / 2 < 8) v0 = Math.min(v0, 1.6); } // back in just before somebody coming the other way
+  const want = (d < 0 && f && f.a && f.a.round ? 7 : f && f.a && f.v < 0.5 && f.a.role !== 'traffic' && ENVS[S.env].lanes.length > 1 ? 6 : f && f.a && f.a.kerb ? 4.5 : 2.2) + a.u * T + Math.max(0, (a.u * (a.u - v)) / (2 * Math.sqrt((a.big ? 0.8 : 1.6) * (a.quick ? 9 : 3)))), A = (a.big ? 0.9 : a.quick ? 2.6 : 1.8) * (a.u < v0 * 0.65 ? 1.65 : 1); // people pull away briskly after a hold-up
   let acc = A * Math.min(1 - (a.u / v0) ** 4, g < 250 ? 1 - (want / Math.max(g, 0.4)) ** 2 : 1); // whichever holds them back more: the speed they like or the car in front
   if (f && g > 4 && !(f.a ? f.a.a < -2.5 : f.dec)) acc = Math.max(acc, -(1 + (Math.max(0, a.u - v) ** 2 / (2 * Math.max(g - 3, 1))) * 1.7 + Math.max(0, 0.5 - g / Math.max(a.u, 1)) * 5)); // someone merged in close but is not slowing: just ease off until the gap is back
   if (f && g < 120 && (f.a ? f.a.a < -2.5 : f.dec)) { const b = S.mu * G * 0.9, need = (a.u * a.u) / (2 * Math.max(g - 2 + (v * v) / (2 * b), 1)); if (need > 2.2) acc = Math.min(acc, -need * 1.15); } // brake lights and a dipping nose: brakes just as hard
