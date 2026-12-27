@@ -140,8 +140,8 @@ const ROADS = {
     },
     limit: { hwy: 100, city: 40, rural: 60 }, start: { hwy: 90, city: 30, rural: 50 }, hurry: [130, 150], rush: [130, 150],
     hwy: [{ x: -3.75, v: [95, 112], gap: 86, trucks: 0 }, { x: 0, v: [85, 100], gap: 74, trucks: 0.1 }, { x: 3.75, v: [65, 80], gap: 72, trucks: 0.5 }],
-    city: [{ x: 0, v: [24, 40], gap: 48, trucks: 0, bus: 0.03, slow: 0.22 }, { x: -3.0, v: [24, 40], gap: 52, opp: 1, trucks: 0, bus: 0.03, slow: 0.22 }],
-    rural: [{ x: 0, v: [45, 65], gap: 115, trucks: 0.28, slow: 0.2 }, { x: -3.05, v: [45, 65], gap: 135, opp: 1, trucks: 0.2, slow: 0.2 }],
+    city: [{ x: 0, v: [24, 40], gap: 48, trucks: 0, bus: 0.12, slow: 0.22 }, { x: -3.0, v: [24, 40], gap: 52, opp: 1, trucks: 0, bus: 0.12, slow: 0.22 }],
+    rural: [{ x: 0, v: [45, 65], gap: 115, trucks: 0.28, bus: 0.05, slow: 0.2 }, { x: -3.05, v: [45, 65], gap: 135, opp: 1, trucks: 0.2, bus: 0.05, slow: 0.2 }],
   },
 };
 let here = 'cn', LANES = ROADS.cn, PASS;
