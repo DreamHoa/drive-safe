@@ -1,0 +1,11 @@
+from ed import W
+w=W()
+w.rep("vec3(1., .74, .45) * uStreet.x * smoothstep(-.15, .3, l.y) * 135. / (d * d + 8.) * fade;","vec3(1., .67, .37) * uStreet.x * smoothstep(-.15, .3, l.y) * (.25 + .75 * max(l.y, 0.) * max(l.y, 0.)) * 150. / (d * d + 8.) * fade;")
+w.rep("mix(.8 + 1.9 * exp(-q * q)","mix(.72 + 2.5 * exp(-q * q)")
+w.rep("float q = (d - 9.) / 11.;","float q = (d - 8.) / 10.;")
+w.rep("p.night * 1.9 + Math.max(0, p.lamps - p.night) * 0.2","p.night * 2.05 + Math.max(0, p.lamps - p.night) * 0.2")
+w.rep("wide = (x - .05 * f) / (3.5 + .23 * f);","wide = (x - .05 * f) / (2.9 + .23 * f);")
+w.rep("(1.55 + .06 * d)","(1.45 + .056 * d)")
+w.rep("p.night * 1.7 + Math.max(0, p.lamps - p.night) * 0.5)","p.night * 2.4 + Math.max(0, p.lamps - p.night) * 0.6)")
+w.rep("gl_FragColor=vec4(c,a*.34*e","gl_FragColor=vec4(c,a*.5*e")
+w.save()
