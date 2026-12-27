@@ -13,6 +13,11 @@ export function street(w, P) { // a tile plus helpers for houses, poles and thei
     for (const [x0, x1, s] of l) for (let k = 0; k < Math.floor(n * s) && i < n; k++) { const x = rr(x0, x1), z = rr(-P / 2, P / 2), v = Math.sin(x * 0.9 + z * 0.21) + Math.sin(z * 0.53 + x * 0.3 + 2) + rr(-0.8, 0.8), dry = sm(0.3, 1.6, v); if (v < -1.5) continue; o.position.set(x, gy(x, z) - 0.03, z); o.rotation.y = rr(0, 6); { const e = s < 0.13 ? 0.55 : 1; o.scale.set(rr(0.6, 1.3) * e, (rr(0.35, 0.8) + 0.3 * sm(-0.5, 1, v)) * e, rr(0.6, 1.3) * e); } o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i++, c.setRGB(rr(0.9, 1.1) + 0.3 * dry, rr(0.88, 1.05) + 0.1 * dry, rr(0.8, 1) + 0.45 * dry)); }
     im.count = i; im.frustumCulled = false; im.receiveShadow = true; t.g.add(small(im));
   };
+  // the tops of a rice crop, seen from the road: spots = [x, y, z, [r, g, b]]
+  t.crop = (spots) => {
+    const q = [0, 1].map((i) => new THREE.PlaneGeometry(1.35, 0.62).translate(0, 0.2, 0).rotateY(i * R90 + 0.5)), geo = merge(q); q.forEach((g) => g.dispose()); geo.attributes.normal.array.forEach((_, i, a) => (a[i] = i % 3 === 1 ? 1 : 0)); const im = new THREE.InstancedMesh(geo, t.k.tuft, spots.length), o = new THREE.Object3D(), c = new THREE.Color();
+    spots.forEach(([x, y, z, k], i) => { o.position.set(x, y, z); o.rotation.y = rr(0, 6); o.scale.set(rr(0.8, 1.15), rr(0.6, 1.0), rr(0.8, 1.15)); o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, c.setRGB(...k.map((v) => v * rr(0.88, 1.1)))); }); im.frustumCulled = false; im.receiveShadow = true; t.g.add(small(im));
+  };
   // fiesta bunting: little flags on a string
   t.bunting = (a, b, sag, set = 0) => {
     const F = (t.flags ??= new Strips()), C = [[0xc8202a, 0x1f4fa8, 0xf0c62c, 0xf2f2ec], [0xe04a86, 0x35a067, 0xf2a42a, 0x3f8fd0, 0xf4f1e8]][set], d = b.clone().sub(a), L = d.length(), n = Math.floor(L / 0.34), e = V(d.x, 0, d.z).normalize(), nn = V(-e.z, 0.4, e.x).normalize(), c = new THREE.Color(); t.cable(a, b, sag, 0.005, 10);

@@ -128,7 +128,7 @@ def freezer(c, l): # chest freezer 1.55 x .86
     for i in range(5): x = R.uniform(.05, 1.4); P.line([(x, R.uniform(.03, .2)), (x + R.uniform(.02, .08), R.uniform(.05, .2))], (150, 110, 80), .008)
     return P.done(1, .04)
 def plain(): # side walls: light from the door side (left) fading inwards, scuffed below, some things on hooks
-    P = Pic(1.5, 2.65, 100, 128, (176, 168, 148)); P.box(0, 0, 1.5, 1.1, (124, 136, 120)); P.shade(0, 0, 1.5, 2.65, 1.05, .6, 1); P.shade(0, 0, 1.5, .5, .6, 1); P.shade(0, 2.2, 1.5, 2.65, 1, .7); P.box(.0, 1.08, 1.5, 1.12, (104, 112, 100)); return P.done(.86, .14)
+    P = Pic(1.5, 2.65, 100, 128, (176, 168, 148)); P.box(0, 0, 1.5, 1.1, (124, 136, 120)); P.shade(0, 0, 1.5, 2.65, 1.05, .6, 1); P.shade(0, 0, 1.5, .5, .6, 1); P.shade(0, 2.2, 1.5, 2.65, 1, .7); P.box(.0, 1.08, 1.5, 1.12, (104, 112, 100)); return P.done(.92, .04)
 def cartons(): # cardboard boxes stacked up, .75 x 1.0
     P = Pic(.75, 1.0, 96, 128, (60, 48, 36))
     for x0, x1, y0, y1 in ((0, .42, 0, .3), (.43, .75, 0, .36), (0, .36, .31, .62), (.37, .75, .37, .66), (.03, .42, .63, .88), (.43, .72, .67, 1.0)):
@@ -142,11 +142,11 @@ def sachets(): # fourteen strips of sachets, .13 x .6 each, that hang in front o
         c, l = R.choice(PACK[:10]); n = R.choice([6, 7, 8]); h = .6 / n; x = i * .13
         for j in range(n): y = j * h; P.box(x, y, x + .13, y + h, c); P.box(x + .015, y + h * .3, x + .11, y + h * .72, l); P.box(x + .03, y + h * .42, x + .08, y + h * .55, mix(c, l, .3)); P.box(x, y, x + .13, y + h * .09, mul(c, .55)); P.shade(x, y, x + .13, y + h, .85, 1.08)
     return P.done(1, .03)
-RURAL = [(1597, 1571, window), (2880, 1088, sachets), (2880, 1280, crates)]
-CELLS = [(3584, 0, store_a), (3584, 384, store_b), (3584, 768, eatery), (3072, 2688, work), (3584, 2688, fridge), (3712, 2688, crates), (3912, 2688, sacks), (3712, 2888, counter), (3072, 3072, lambda: freezer((40, 92, 150), (232, 232, 226))), (3304, 3072, lambda: freezer((176, 40, 34), (236, 214, 110))), (3536, 3072, plain), (3636, 3072, cartons)]
+RURAL = [(1597, 1571, window), (2880, 1088, sachets), (2880, 1280, crates, 128)] # 128: stands outside, no lamp of its own
+CELLS = [(3584, 0, store_a), (3584, 384, store_b), (3584, 768, eatery), (3072, 2688, work), (3584, 2688, fridge), (3712, 2688, crates), (3912, 2688, sacks), (3712, 2888, counter), (3072, 3072, lambda: freezer((40, 92, 150), (232, 232, 226))), (3304, 3072, lambda: freezer((176, 40, 34), (236, 214, 110))), (3536, 3072, plain), (3636, 3072, cartons), (3744, 3080, lambda: Image.new('RGB', (40, 40), (158, 40, 34)), 128), (3792, 3080, lambda: Image.new('RGB', (40, 40), (44, 88, 146)), 128)]
 if __name__ == '__main__':
     A = Image.open(sys.argv[1]).convert('RGBA')
-    for x, y, f in CELLS if A.height == 3200 else RURAL: q = f(); q.putalpha(20); A.paste(q, (x, y))
+    for x, y, f, *al in CELLS if A.height == 3200 else RURAL: q = f(); q.putalpha(al[0] if al else 20); A.paste(q, (x, y))
     A.save(sys.argv[2], quality=86, method=6, exact=True, alpha_quality=70); print(A.size)
     if len(sys.argv) > 3 and A.height != 3200: A.convert('RGB').crop((1530, 1060, 3330, 1920)).save(sys.argv[3] + '_r.png')
     elif len(sys.argv) > 3: Image.fromarray(np.asarray(A.convert('RGB'))[2688:, 3072:]).save(sys.argv[3] + '_b.png'); Image.fromarray(np.asarray(A.convert('RGB'))[:1152, 3584:]).save(sys.argv[3] + '_a.png')

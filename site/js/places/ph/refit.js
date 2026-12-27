@@ -5,7 +5,7 @@ import { GEO } from './stock.js';
 
 const W = 4096, PIC = { // left, top, width, height in pixels, and how many metres that is
   a: [3584, 0, 512, 384, 3, 2.65], b: [3584, 384, 512, 384, 3, 2.65], food: [3584, 768, 512, 384, 3, 2.65], work: [3072, 2688, 512, 384, 3, 2.65],
-  fridge: [3584, 2688, 128, 384], crates: [3712, 2688, 200, 200], sacks: [3912, 2688, 184, 200], counter: [3712, 2888, 384, 184], freezer: [3072, 3072, 232, 128], freezer2: [3304, 3072, 232, 128], side: [3536, 3072, 100, 128, 1.5, 2.65], cartons: [3636, 3072, 96, 128], red: [3502, 3112, 28, 28], blue: [3270, 3112, 28, 28] };
+  fridge: [3584, 2688, 128, 384], crates: [3712, 2688, 200, 200], sacks: [3912, 2688, 184, 200], counter: [3712, 2888, 384, 184], freezer: [3072, 3072, 232, 128], freezer2: [3304, 3072, 232, 128], side: [3536, 3072, 100, 128, 1.5, 2.65], cartons: [3636, 3072, 96, 128], red: [3748, 3084, 32, 32], blue: [3796, 3084, 32, 32] };
 const RURAL = { sachets: [2880, 1088, 336, 128], crates2: [2880, 1331, 66, 148] }; // in rural.webp
 // house -> rooms: [x0, x1, y0, y1, depth of the back wall, of the opening, picture, metres to start at (x, y), turned round]; boxes: [picture, x0, x1, y0, y1, z0, z1]
 const stool = (c, x, z) => [[c, x - 0.15, x + 0.15, 0.41, 0.45, z - 0.15, z + 0.15], ...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [c, x + i * 0.14 - 0.02, x + i * 0.14 + 0.02, 0, 0.41, z + j * 0.14 - 0.02, z + j * 0.14 + 0.02]), [c, x - 0.14, x + 0.14, 0.16, 0.19, z - 0.13, z + 0.13]]; // a plastic stool
