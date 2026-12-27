@@ -3,13 +3,13 @@ import { add, byID, gapTo } from '../../sim/around.js';
 import { rnd, range } from '../../sim/random.js';
 import { seen } from '../../sim/rules.js';
 import { cancel, live } from '../kit/live.js';
-import { street, parkedAt, midblock, way, room, busy } from '../kit/scene.js';
+import { street, parkedAt, midblock, way, room, busy, moveOn } from '../kit/scene.js';
 import { inSight } from '../kit/sight.js';
 
 export const trike_turn = {
-  id: 'trike_turn', fits: street, env: ['city'], name: '路边三轮车突然横着掉头',
+  id: 'trike_turn', fits: street, env: ['city'], clear: 1, name: '路边三轮车突然横着掉头',
   tip: '三轮车、摩托车很少打灯，车头往外一偏就是要出来。经过停着的三轮车先松油门、稍微离远一点，手放在喇叭上。',
-  stage(S) { if (!parkedAt(S, 30, 300, (a) => a.kind === 'tricycle')) { const s = S.ego.s + seen(S) + 25; if (midblock(s) > 30 && !S.actors.some((a) => a.role === 'parked' && Math.abs(a.s - s) < 5.5)) add(S, { kind: 'tricycle', x: way(S).park.x, s, role: 'parked' }); } },
+  stage(S) { moveOn(S); if (!parkedAt(S, 30, 300, (a) => a.kind === 'tricycle')) { const s = S.ego.s + seen(S) + 25; if (midblock(s) > 30 && !S.actors.some((a) => a.role === 'parked' && Math.abs(a.s - s) < 5.5)) add(S, { kind: 'tricycle', x: way(S).park.x, s, role: 'parked' }); } },
   arm(S, E) {
     if (S.ego.v < 5.5) return false; const R = room(S, E), c = parkedAt(S, R + S.ego.v, R + S.ego.v + 60, (a) => a.kind === 'tricycle' && midblock(a.s) > 22 && !S.actors.some((b) => b !== a && b.role === 'parked' && b.s > a.s && b.s < a.s + 5.2)); if (!c) return false; E.a = c.id; E.fake = rnd(S) < 0.2 && !S.tries.trike_turn; E.r = range(S, 2.5, 2.9); c.fx = undefined;
   },

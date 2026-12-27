@@ -2,11 +2,11 @@
 import { add, byID, gapTo } from '../../sim/around.js';
 import { range, rnd } from '../../sim/random.js';
 import { cancel, live } from '../kit/live.js';
-import { street, way, midblock, freeze, room, busy } from '../kit/scene.js';
+import { street, way, midblock, freeze, room, busy, moveOn } from '../kit/scene.js';
 import { inSight } from '../kit/sight.js';
 
 export const street_dog = {
-  id: 'street_dog', fits: street, env: ['city'], name: '路边的狗突然跑过街',
+  id: 'street_dog', fits: street, env: ['city'], clear: 1, stage: moveOn, name: '路边的狗突然跑过街',
   tip: '街上的狗往往不止一只，也不怕车。看到狗在路边走动就先收油，直线刹车，不要为了躲它猛打方向撞上人或停着的车。',
   arm(S, E) {
     if (S.ego.v < 5.5) return false; const R = way(S), clear = (s) => midblock(s) > 16 && !S.actors.some((a) => (a.role === 'parked' || a.x > 1.2) && a.role !== 'walker' && Math.abs(a.s - s - 1) < a.l / 2 + 2); let s = S.ego.s + range(S, 84, 92); for (let k = 0; k < 8 && !clear(s); k++) s += 2; if (!clear(s)) return false; // between two parked cars, with room to run
