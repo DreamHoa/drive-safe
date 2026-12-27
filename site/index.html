@@ -31,8 +31,8 @@ button.main{background:var(--sign);border-color:#fff;font-weight:600;font-size:1
 </style>
 <main id="menu" class="panel" hidden>
 <h1>突发路况<br>反应训练</h1>
-<p>留意前车、后视镜和路边的动静。选「城市漫游」体验变灯和转弯。想多练几次，选「频繁」或「密集」。</p>
-<div class="row"><button id="go" class="main">开始开车</button><button id="city-drive" title="按当前地区和天气开始城市自然驾驶">城市漫游</button><button id="pickone">专项练习</button></div>
+<p>选好地区和天气，点「连续路网」自由探索。手动打方向过弯，暂停可看全图。道路和突发频率适用于普通驾驶。</p>
+<div class="row"><button id="free-road" class="main">连续路网</button><button id="go">普通驾驶</button><button id="city-drive" title="按当前地区和天气开始城市自然驾驶">城市漫游</button><button id="pickone">专项练习</button></div>
 <p id="past"></p>
 <div class="set land" id="o-land" hidden><span>地区</span><div class="row"><button data-set="country:cn">中国</button><button data-set="country:ph">菲律宾</button><small id="o-load" role="status"></small></div></div>
 <div class="set"><span>道路</span><div class="row"><button data-set="env:any">随机</button><button data-set="env:hwy">高速</button><button data-set="env:city">城市</button><button data-set="env:rural">乡村</button></div>
@@ -61,6 +61,15 @@ button.main{background:var(--sign);border-color:#fff;font-weight:600;font-size:1
 @media(max-height:480px){#hud{--b:4px}#spd{background:rgba(12,15,17,.8);border-radius:10px;padding:2px 12px;gap:10px}#hud #gap{background:rgba(12,15,17,.62);border-radius:8px;padding:1px 10px}#gap{bottom:calc(var(--b) + 50px);font-size:15px}#hint{bottom:calc(var(--b) + 78px);max-width:min(48vw,520px)}#v{font-size:38px}#limit{width:38px;height:38px;border-width:4px;font-size:14px}#info{font-size:13px;top:6px}#pads #t-ll{bottom:43vh}#pads #t-lr{bottom:48vh}#btns{top:50px;gap:6px}#btns button{min-height:36px;padding:2px 11px;font-size:14px}#toast{top:8px}}
 @media(max-width:600px) and (pointer:coarse){#spd{bottom:196px}#gap{bottom:252px}#hint{bottom:290px}body #hud #toast{left:50%;top:112px;max-width:92vw}}
 @media(max-width:600px){body #hud #toast{left:50%;top:112px;max-width:92vw}}
+#navigation{position:absolute;right:16px;top:14px;overflow:hidden;border-radius:14px;border:1px solid #ffffff3d;background:#0d242ee0}
+[data-side=L] #navigation{right:auto;left:16px}
+#radar,#atlas{position:static;display:block;height:auto}
+#radar{width:clamp(104px,15vw,188px)}
+#atlas{width:min(85vw,760px);max-height:43vh;object-fit:contain;background:#102b34;border-radius:12px}
+#map-phase{font-size:14px;text-align:center;padding:4px 0;font-weight:600;border-top:1px solid #ffffff24}
+#map-phase[data-state=red]{color:#ff9a92}#map-phase[data-state=green]{color:#77f5b4}#map-phase[data-state=amber]{color:#ffd66a}
+@media(max-height:480px){#radar{width:106px}#navigation{right:5px;top:4px}}
+@media(max-width:520px){#hud #btns{gap:3px;flex-wrap:wrap;max-width:220px}#hud #btns button{padding:4px 7px}#navigation{right:6px;top:6px}#info{font-size:12px}}
 #junction{position:absolute;right:18px;top:14px;padding:8px 12px;background:rgba(9,15,19,.84);border-radius:12px;font-size:14px;text-align:center;font-variant-numeric:tabular-nums}
 [data-side=L] #junction{right:auto;left:18px}
 #routes{display:flex;gap:4px;margin-top:6px}
@@ -73,7 +82,7 @@ button.main{background:var(--sign);border-color:#fff;font-weight:600;font-size:1
 #phase:before{content:"";display:inline-block;border-radius:50%;width:.8em;height:.8em;margin-right:8px;background:var(--signal);box-shadow:0 0 7px var(--signal)}
 #phase[data-state=green]{--signal:#53e496}#phase[data-state=amber]{--signal:#ffbd41}#phase[data-state=red]{--signal:#ff5454}
 </style>
-<div id="hud"><div id="junction" hidden><div id="phase"></div><div id="routes" role="group" aria-label="下一路口方向"><button aria-label="左转 J"></button><button aria-label="直行 K"></button><button aria-label="右转 L"></button></div><div id="route-note" hidden></div></div><div id="info"><div id="place"></div><div><span id="seen"></span>　<span id="clean"></span></div></div><div id="btns"><button id="b-pause">暂停</button><button id="b-cruise" aria-pressed="false">定速</button><button id="b-horn">喇叭</button></div><div id="toast" role="status" hidden><p id="t-n"></p><div><span id="t-r"></span><span id="t-g"></span><button id="t-re">回放</button></div></div><div id="gap" hidden><span id="g-m"></span><span id="g-s"></span><span id="g-r"></span></div><p id="hint"></p><div id="spd"><div class="lamps" aria-hidden="true"><span id="l-abs">ABS</span><span id="l-skid">打滑</span></div><div class="ped" aria-hidden="true"><span><i id="p-b"></i></span><span><i id="p-g"></i></span></div><span id="v">0</span><span>km/h</span><span id="limit" title="限速">120</span></div>
+<div id="hud"><div id="navigation" hidden><canvas id="radar" width="376" height="284" aria-label="前方路网"></canvas><div id="map-phase" hidden></div></div><div id="junction" hidden><div id="phase"></div><div id="routes" role="group" aria-label="下一路口方向"><button aria-label="左转 J"></button><button aria-label="直行 K"></button><button aria-label="右转 L"></button></div><div id="route-note" hidden></div></div><div id="info"><div id="place"></div><div><span id="seen"></span>　<span id="clean"></span></div></div><div id="btns"><button id="b-pause">暂停</button><button id="b-cruise" aria-pressed="false">定速</button><button id="b-reset" hidden>归位</button><button id="b-horn">喇叭</button></div><div id="toast" role="status" hidden><p id="t-n"></p><div><span id="t-r"></span><span id="t-g"></span><button id="t-re">回放</button></div></div><div id="gap" hidden><span id="g-m"></span><span id="g-s"></span><span id="g-r"></span></div><p id="hint"></p><div id="spd"><div class="lamps" aria-hidden="true"><span id="l-abs">ABS</span><span id="l-skid">打滑</span></div><div class="ped" aria-hidden="true"><span><i id="p-b"></i></span><span><i id="p-g"></i></span></div><span id="v">0</span><span>km/h</span><span id="limit" title="限速">120</span></div>
 <div id="pads"><button id="t-ll">看左</button><button id="t-lr">看右</button><div id="t-steer" role="slider" aria-label="方向" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><span>◀</span><i></i><span>▶</span></div><button id="t-brk">刹车</button><button id="t-gas">油门</button></div></div>
 
 <style>
@@ -123,6 +132,6 @@ button.main{background:var(--sign);border-color:#fff;font-weight:600;font-size:1
 </style>
 <section id="replay" class="panel" hidden aria-label="回放"><div id="rp-cap" hidden></div><div id="rp-tag" hidden><span>危险</span></div><div id="rp-bar"><div id="rp-info"><span id="rp-say"></span><span id="rp-v"></span></div><div id="rp-line"><div id="rp-ticks"></div><div id="rp-head"></div></div><div id="rp-marks"></div><div class="row"><button id="rp-seat">驾驶座</button><button id="rp-above">车后上方</button><button id="rp-on">暂停</button><button id="rp-slow">慢放</button><button id="rp-x">跳过</button></div></div></section>
 <section id="retry-ready" class="panel" hidden><p>已回到危险刚出现的时候。准备好了再接着开。</p><button id="takeover" class="main">开始接管</button></section>
-<section id="pause" class="panel" hidden><h2 style="font-size:34px">已暂停</h2><button id="resume" class="main">继续</button><button id="p-re">回放刚才的危险</button><div class="row" style="justify-content:center"><button data-opt="mirror">后视镜</button><button data-opt="sound">声音</button><button class="full">全屏</button><button id="quit">结束，看成绩</button></div></section>
+<section id="pause" class="panel" hidden><h2 style="font-size:34px">已暂停</h2><canvas id="atlas" aria-label="全路网地图" hidden width="1410" height="640"></canvas><button id="resume" class="main">继续</button><button id="p-re">回放刚才的危险</button><div class="row" style="justify-content:center"><button data-opt="mirror">后视镜</button><button data-opt="sound">声音</button><button class="full">全屏</button><button id="quit">结束，看成绩</button></div></section>
 <script type="module" src="js/game.js"></script>
 </body></html>

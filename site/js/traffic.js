@@ -66,7 +66,7 @@ export function add(S, o) {
   if (!SIZE[o.kind]) o = { ...o, kind: CARS[0] }; // taken out of fleet.json, but a danger still asks for it
   const [l, w] = SIZE[o.kind], paint = () => pick(S, colorsOf(o.kind)); let color = paint();
   // no two identical cars close to each other
-  if (MIX[S.env].car[o.kind] && !KINDS[o.kind].livery) for (let i = 0; i < 6 && S.actors.some((b) => b.kind === o.kind && b.color === color && Math.abs(b.s - o.s) < 120); i++) color = paint();
+  if ((MIX[S.env] ?? MIX.city).car[o.kind] && !KINDS[o.kind].livery) for (let i = 0; i < 6 && S.actors.some((b) => b.kind === o.kind && b.color === color && Math.abs(b.s - o.s) < 120); i++) color = paint();
   // rt: this driver's reaction time to what the player does
   const a = { id: S.nextId++, s: 0, x: 0, y: 0, u: 0, h: 0, a: 0, yaw: 0, l, w, vy: 0, brake: false, ind: 0, hazard: false, flash: false, role: 'prop', solid: true, color, lat: null, sway: 0, off: 0, wob: 0, rt: range(S, 0.6, 1.1), ...o };
   if (S.level === 'natural' && !a.script && (a.role === 'traffic' || a.role === 'rider')) assignDriver(a);

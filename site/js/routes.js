@@ -12,7 +12,7 @@ export function destination(S, dir) {
 }
 
 export function optionsOpen(S) {
-  if (S.level !== 'natural' || S.only || S.ev || S.hit || S.turn || S.exitTo) return false;
+  if (S.env === 'network' || S.level !== 'natural' || S.only || S.ev || S.hit || S.turn || S.exitTo) return false;
   if (S.env !== 'city') return S.linkAt - S.dist <= (S.env === 'hwy' ? 320 : 180);
   const d = distanceToLine(S);
   return d >= 0 && d <= 105;

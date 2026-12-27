@@ -74,9 +74,9 @@ export class Sound {
   }
   // Where something is heard: pan follows the direction of the head, pitch follows the closing speed.
   place(S, a, o) {
-    const e = S.ego, dx = (a.x - e.x) * o.sd, ds = a.s - e.s, gx = Math.max(0, Math.abs(dx) - (a.w || 1.8) / 2), gs = Math.max(0, Math.abs(ds) - (a.l || 4) / 2), d = Math.max(1.6, Math.hypot(gx, gs)), far = Math.max(1, Math.hypot(dx, ds)), n = ds / far, ang = Math.atan2(dx, ds) - (o.head || 0);
-    const away = a.u * Math.cos(a.h) * n + a.u * Math.sin(a.h) * ((a.x - e.x) / far), rate = clamp((SPEED + e.v * Math.cos(e.psi) * n) / Math.max(80, SPEED + away), 0.7, 1.45);
-    return { d, pan: clamp(Math.sin(ang), -1, 1) * 0.92, front: Math.cos(ang), rate, rel: Math.abs(e.v - a.u * Math.cos(a.h)) };
+    const e = S.ego, dx = (a.x - e.x) * o.sd, ds = a.s - e.s, gx = Math.max(0, Math.abs(dx) - (a.w || 1.8) / 2), gs = Math.max(0, Math.abs(ds) - (a.l || 4) / 2), d = Math.max(1.6, Math.hypot(gx, gs)), far = Math.max(1, Math.hypot(dx, ds)), n = ds / far, ang = Math.atan2(dx, ds) - e.psi * o.sd - (o.head || 0);
+    const away = a.u * Math.cos(a.h) * n + a.u * Math.sin(a.h) * ((a.x - e.x) / far), rate = clamp((SPEED + e.v * (Math.cos(e.psi) * n + Math.sin(e.psi) * dx * o.sd / far)) / Math.max(80, SPEED + away), 0.7, 1.45);
+    return { d, pan: clamp(Math.sin(ang), -1, 1) * 0.92, front: Math.cos(ang), rate, rel: Math.abs(e.v - a.u * Math.cos(a.h-e.psi)) };
   }
   others(S, o, on, t, to) {
     const list = []; if (on) for (const a of S.actors) {
