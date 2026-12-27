@@ -301,7 +301,7 @@ export const MORE = [
         const tight = S.actors.some((a) => a.role === 'parked' && Math.abs(a.s - p.s) < 11), to = tight ? 1.0 : c.kind === 'bus' ? 2.7 : 2.95; c.force = -need; c.ind = rnd(S) < 0.5 ? 1 : 0; shift(c, to, 2.3); c.fx = 'kerb'; c.goT = S.t + c.u / need + range(S, 3.5, 5); c.todo = undefined; live(S, E, c); return;
       }
       const g = gapTo(S, c), R = room(S, E, 0.9); if (g < R + e.v * 1.7) c.ind = -1; if (g > R) return; if (E.fake || Math.abs(e.x) > 1.5) { return cancel(S); }
-      Object.assign(c, { role: 'traffic', v0: 11, T: 1.3, u: 0.6, big: true, force: 1.15, script: 1, think: 5 }); shift(c, 0, 3.6); later(S, c, [5.5, free]); live(S, E, c);
+      Object.assign(c, { role: 'traffic', v0: 11, T: 1.3, u: 1.6, big: true, force: 1.15, script: 1, think: 5 }); shift(c, 0, 4.6); later(S, c, [5.5, free]); live(S, E, c);
     },
   },
   {
