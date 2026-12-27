@@ -16,7 +16,7 @@ const get = async (path, n, load) => { lose = n; asked = 0; try { return [load ?
 { const [, e, n] = await get('gone.json', 0); check(e && n === 1, 'a file that is not there is not asked for again', e?.message); }
 { const L = new THREE.FileLoader(), [, e, n] = await get('gone.json', 0, (u) => L.loadAsync(u)); check(e && n === 1, "the same through three's loader", n + ' request'); }
 server.close();
-console.error = () => {}; const { failed, NO3D } = await import('../site/js/startup.js'); await new Promise((r) => setTimeout(r, 1500)); // game.js itself cannot run here, so the page already says so
+console.error = () => {}; const { failed, NO3D } = await import('../site/js/app/startup.js'); await new Promise((r) => setTimeout(r, 1500)); // the game itself cannot run here, so the page already says so
 check(el('l-msg').textContent && !el('l-retry').hidden, 'game.js that does not start is reported', el('l-msg').textContent);
 failed(Object.assign(new Error('HTTP 503'), { file: 'img/shop.webp' }), NO3D); check(/没下载下来/.test(el('l-msg').textContent) && el('l-detail').textContent === 'img/shop.webp · HTTP 503', 'a failed download is not blamed on the browser', el('l-detail').textContent);
 failed(new Error('Error creating WebGL context.'), NO3D); check(el('l-msg').textContent === NO3D, 'no 3D is'); el('l-retry').onclick(); check(reloaded === 1, 'the button loads the page again');

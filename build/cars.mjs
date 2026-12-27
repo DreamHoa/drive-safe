@@ -5,7 +5,7 @@ import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer
 import sharp from 'sharp'; import fs from 'fs';
 await MeshoptDecoder.ready; await MeshoptEncoder.ready; await MeshoptSimplifier.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
-const SRC = '../vendor/fleet/src/', OUT = '../site/models/'; fs.mkdirSync(OUT, { recursive: true });
+const SRC = '../vendor/fleet/src/', OUT = '../site/models/cars/'; fs.mkdirSync(OUT, { recursive: true });
 const CARS = { sedan2: ['dz_kiri10', 4.55, 0], sedan3: ['dz_tozzo', 4.6, 0], hatch: ['dz_ace', 4.05, 0], wagon: ['dz_sigil', 4.5, 0], truck: ['dz_lct07', 9.6, 0], flatbed: ['dz_lct07', 9.6, 0] };
 const only = process.argv[2]; const meta = {}; // printed at the end: copy into "files" of site/models/fleet.json
 for (const [name, [src, LEN, target]] of Object.entries(CARS)) {
