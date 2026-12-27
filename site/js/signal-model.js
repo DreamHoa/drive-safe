@@ -89,7 +89,7 @@ function board(world, ph) {
 export function displayLink(world, S) {
   const signs = world.linkSigns ??= {};
   for (const g of Object.values(signs)) g.visible = false;
-  if (S.level !== 'natural' || S.env === 'city' || !Number.isFinite(S.linkAt)) return;
+  if (S.level !== 'natural' || S.env === 'city' || S.env === 'network' || !Number.isFinite(S.linkAt)) return;
   const d = S.linkAt - S.dist;
   if (d > 380 || d < 0) return;
   const key = S.country + S.side;
