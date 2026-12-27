@@ -1,6 +1,6 @@
 // Stills of the game's roads without a browser: the game's own World draws them, only the browser around it is replaced (dom.mjs).
 //   RIG=folder node test/still/still.mjs out-folder [names, comma separated | all]     SCENES='{"name":{...}}' for scenes by hand     WxH=1600x900
-// country cn|ph, env hwy|city|rural, look day|overcast|rain|dusk|night|fog, s metres along the road, cars [[kind, x, metres ahead, extra]], free [x, y, metres ahead, yaw, pitch, fov]
+// country cn|ph, env hwy|city|rural, look day|overcast|rain|dusk|night|fog, s metres along the road, cars [[kind, x, metres ahead, extra]], side L|R, free [x, y, metres ahead, yaw, pitch, fov]
 import { screen, save } from './dom.mjs'; import fs from 'fs'; import path from 'path'; import * as THREE from '../../site/lib/three.module.js';
 const { World } = await import('../../site/js/world.js'), { reseed } = await import('../../site/js/tex.js'), [W, H] = (process.env.WxH || '1600x900').split('x').map(Number), out = process.argv[2] || '/tmp/still', only = process.argv[3] && process.argv[3] !== 'all' ? process.argv[3].split(',') : null; fs.mkdirSync(out, { recursive: true });
 globalThis.innerWidth = W; globalThis.innerHeight = H;
@@ -17,7 +17,7 @@ export async function shot(name, o) {
   const env = o.env || 'rural', look = o.look || 'day', cty = o.country || 'cn'; if (cty !== 'cn') await w.loadCountry(cty, () => {});
   const s0 = o.s ?? 2130, ego = { s: s0, x: o.x || 0, v: o.v ?? 16, psi: 0, st: 0, p: 0, a: 0, ay: 0, skid: 0 };
   const actors = (o.cars || []).map(([kind, x, ds, more], i) => ({ id: ++id, kind, x, y: 0, s: s0 + ds, u: 14, h: 0, sway: 0, l: L[kind] || 1, w: 1.85, color: COL[i % COL.length], brake: false, ind: 0, hazard: false, role: 'traffic', ...more }));
-  const S = { env, look, side: 'R', ego, actors, t: 20, hit: null }; w.mirrorOn = o.mirror !== false; w.calm = true; w.resize(W, H); reseed(env.length * 1000 + 7); w.setScene(env, look, 'R', cty); w.headTarget = o.head || 0;
+  const S = { env, look, side: o.side || 'R', ego, actors, t: 20, hit: null }; w.mirrorOn = o.mirror !== false; w.calm = true; w.resize(W, H); reseed(env.length * 1000 + 7); w.setScene(env, look, o.side || 'R', cty); w.headTarget = o.head || 0;
   for (let k = 0; k < 40; k++) w.sync(S, 1 / 60, 20 + k / 60); let calls = [], tris = [];
   if (o.free) { const [x, y, a, yaw = 0, pitch = 0, fov = 50] = o.free, C = w.cam; w.render(); w.sync(S, 1 / 60, 21); w.mirrorOn = false; C.position.set(x, y, -s0 - a); C.rotation.set(pitch, yaw, 0); C.fov = fov; C.updateProjectionMatrix(); w.carG.scale.setScalar(0.0001); w.fx.uReflOn.value = 0; w.draw(C, w.rt, 0); w.shade?.(true); w.r.setRenderTarget(null); w.r.render(w.pscene, w.pcam); w.carG.scale.setScalar(1); }
   else for (let k = 0; k < (o.frames || 3); k++) { w.render(); calls.push(w.r.info.render.calls); tris.push(w.r.info.render.triangles); }
