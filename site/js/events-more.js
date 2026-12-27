@@ -21,7 +21,7 @@ const plain = (a) => a.role === 'traffic' && !a.script && !a.lat && dirOf(a) > 0
 const near = { day: 1, overcast: 1, dusk: 0.9, rain: 0.8, night: 0.6, fog: 0.52 }; // how far off something flat on the road is noticed
 // On a motorway in the dark or in rain a hole or a rock shows only when it is too late to stop from the speed limit. As in life,
 // somebody has hit it already: they stand on the hard shoulder with the hazard lights on, their triangle by the line further back.
-export const victim = (S, E, x, s) => { if (S.env !== 'hwy' || ['day', 'overcast'].includes(S.look)) return; put(S, pick(S, CARS), 7.5, s + range(S, 14, 30), { solid: true, hazard: true, brake: false }); put(S, 'triangle', x + 1.62, s - 95); if (S.look !== 'fog') E.lit = 165; };
+export const victim = (S, E, x, s) => { if (S.env !== 'hwy' || ['day', 'overcast'].includes(S.look)) return; put(S, pick(S, CARS), 7.5, s + range(S, 14, 30), { solid: true, hazard: true, brake: false }); put(S, 'triangle', x + 1.62, s - 95); if (S.look !== 'fog') E.lit = S.look === 'rain' ? 125 : 165; };
 // Not over before the player is past it or down to walking pace.
 const until = (S, E, a) => { if (E.onset !== null && gapTo(S, a) > -2 && S.ego.v > 6) E.calm = 0; };
 // Gap a driver needs when a slower vehicle moves in ahead: time to react to the closing speed, slowing to its speed, a bit over.
@@ -400,11 +400,11 @@ export const MORE = [
     tip: '路面发亮、映出天空，就是积水。提前松油门，握直方向慢慢过，水里不要刹车打方向。看到落石标志就降速，石头后面可能还有。',
     arm(S, E) {
       const e = S.ego, f = leader(S), x = laneOf(S, e.x), hw = S.env === 'hwy', wet = S.look === 'rain' ? rnd(S) < 0.75 : S.look === 'overcast' ? rnd(S) < 0.4 : false; if (e.v < 9 || (f && f.gap < 60 && wet)) return false; const s = e.s + 250, sx = hw ? 9.7 : 4.7; if (S.actors.some((a) => ['water', 'rock'].includes(a.kind) && a.s > e.s)) return false; if (!wet && !openLane(S, x, 125)) return false; E.wet = wet;
-      if (wet) { E.a = put(S, 'water', x + 0.2, s, { l: range(S, 14, 22), fx: 'water' }).id; put(S, 'sign', sx, s - 75, { sign: 'water' }); return; }
+      if (wet) { const l = range(S, 14, 22); E.a = put(S, 'water', x + 0.2, s, { l, fx: 'water' }).id; put(S, 'sign', sx, s - 75, { sign: 'water' }); if (hw) victim(S, E, x, s); else if (S.look === 'rain') put(S, 'cones', x + 1.5, s - l / 2 - 2, { list: [[0, 0], [-0.1, 4]], down: {}, l: 6, fx: 'cones', one: 1 }); return; } // in the rain the whole road shines: a car that slid off it, or cones at its edge, show where the deep water is
       S.hold = { x }; const k = hw ? range(S, -0.5, 0.6) : range(S, -0.7, 0.1); // on a narrow road there is room to pass on the right
       E.a = put(S, 'rock', x + k, s, { solid: true, role: 'debris', size: 1 }).id; put(S, 'rock', x + k + 1.35, s + 2.2, { solid: true, role: 'debris', size: 0.6, l: 0.55, w: 0.55 }); put(S, 'rubble', x + 1.5, s + 1, {}); put(S, 'sign', sx, s - 80, { sign: 'rocks' }); victim(S, E, x, s);
     },
-    tick(S, E) { const a = byID(S, E.a); if (!a) return cancel(S); until(S, E, a); if (E.onset === null && gapTo(S, a) < (E.lit || Math.min(room(S, E, 1.1), (E.wet ? 80 : 115) * near[S.look]))) { if (mine(S, a, 2.5)) live(S, E, a); else cancel(S); } },
+    tick(S, E) { const a = byID(S, E.a); if (!a) return cancel(S); until(S, E, a); if (E.onset === null && gapTo(S, a) < (E.lit || Math.min(room(S, E, 1.1), (E.wet ? (S.look === 'rain' ? 50 : 75) : 115 * near[S.look])))) { if (mine(S, a, 2.5)) live(S, E, a); else cancel(S); } },
   },
 ];
 
