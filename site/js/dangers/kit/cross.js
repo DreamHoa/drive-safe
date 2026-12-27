@@ -24,6 +24,8 @@ export const moveUp = (S, s, ok) => { for (const a of S.actors) if (a.role === '
 export function when(S, E, g, R, R0, ok) { if (S.env !== 'hwy') moveUp(S, S.ego.s + g + 2, (a) => Math.abs(a.x - S.ego.x) < 1.9); if (g >= R && (E.fake || g > R0 * 1.4 || rnd(S) > (g < R0 * 1.15 ? 0.1 : 0.02))) return 0; if (E.fake || ok()) return 1; return g < R0 * 0.96 * late(S) ? -1 : 0; }
 // The same for whoever stands at the roadside, and only once the player can see this spot. R: room(S, E, …) of this danger.
 export const ready = (S, E, a, R, u, to) => when(S, E, gapTo(S, a), R, R / E.vary, () => inSight(S, a) && !clash(S, a.s, a.x - a.l / 2, u, to));
+// About to step out in front of the player from behind a car in the next lane, unseen until then, and too near to stop for: whoever walks looks first and stays there.
+export const tooLate = (S, a) => a.x < S.ego.x + 2.7 && gapTo(S, a) < halt(S.ego.v, S.mu * 0.95) && !inSight(S, a);
 // Everybody else brakes for someone on the way into their lane, not only for who is in it already.
 export function heed(S) {
   const l = S.actors.filter((a) => (a.role === 'crosser' || (a.role === 'rider' && a.script)) && a.solid && !a.hidden && Math.abs(Math.sin(a.h)) > 0.5 && a.kind !== 'door');
