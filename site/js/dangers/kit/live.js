@@ -8,7 +8,7 @@ export function live(S, E, ...as) {
 }
 export function cancel(S) {
   const E = S.ev; if (E) for (const a of S.actors) {
-    if (![E.a, E.b].includes(a.id)) continue;
+    if (![E.a, E.b].includes(a.id) && !(a.role === 'debris' && a.pal !== undefined && [E.a, E.b].includes(a.pal))) continue; // pal: the second piece of the same load, or it would block the road for good
     if (a.role === 'traffic' && E.onset === null) { a.script = 0; a.force = undefined; a.wob = 0; a.blind = undefined; if (!a.lat) a.ind = 0; }
     if (a.role === 'static' || a.role === 'debris') a.leave = S.t + 0.5;
   }

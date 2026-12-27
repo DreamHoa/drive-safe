@@ -17,6 +17,6 @@ export function ready(S, E, a, R, u, to) { const g = gapTo(S, a), R0 = R / E.var
 export function heed(S) {
   const l = S.actors.filter((a) => (a.role === 'crosser' || (a.role === 'rider' && a.script)) && a.solid && !a.hidden && Math.abs(Math.sin(a.h)) > 0.5 && a.kind !== 'door');
   for (const b of S.actors) { if (b.role !== 'traffic' || (b.script && !b.heed) || (b.force !== undefined && !b.heed)) continue; let need = 0;
-    if (l.length && b.u > 0.3 && !lane(S, b)) for (const a of l) { const d = (a.s - b.s) * dirOf(b) - b.l / 2 - a.w / 2; if (d < 0.5 || d > 70) continue; const dx = (b.x - a.x) * Math.sign(Math.sin(a.h)); if (dx < -(b.w / 2 + 0.6) || dx > (a.u > 0.3 ? 4.6 : b.w / 2 + 0.6)) continue; need = Math.max(need, (b.u * b.u) / (2 * Math.max(d - 3.2, 0.4))); }
+    if (l.length && b.u > 0.3 && !lane(S, b)) for (const a of l) { const d = (a.s - b.s) * dirOf(b) - b.l / 2 - a.w / 2; if (d < 0.5 || d > 70) continue; const dx = (b.x - a.x) * Math.sign(Math.sin(a.h)), r = b.w / 2 + Math.max(0.6, a.l / 2 + 0.3); if (dx < -r || dx > (a.u > 0.3 ? Math.max(4.6, r) : r)) continue; need = Math.max(need, (b.u * b.u) / (2 * Math.max(d - 3.2, 0.4))); }
     if (need > 1.6) { b.heed = 1; b.force = -Math.min(7, need * 1.15); } else if (b.heed) { b.heed = 0; b.force = undefined; } }
 }
