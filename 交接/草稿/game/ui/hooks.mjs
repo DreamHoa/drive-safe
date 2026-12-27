@@ -1,0 +1,1 @@
+export async function resolve(s,c,n){ if(s.endsWith('/world.js'))return{url:'file:///home/claude/drive-safe/交接/草稿/game/ui/world.mjs',shortCircuit:true}; if(s.endsWith('/sound.js'))return{url:'file:///home/claude/drive-safe/交接/草稿/game/ui/sound.mjs',shortCircuit:true}; return n(s,c);}

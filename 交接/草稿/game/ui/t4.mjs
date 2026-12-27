@@ -1,0 +1,5 @@
+import fs from 'node:fs';import {boot,els} from './dom.mjs';const d=await boot('/home/claude/drive-safe/site/js/game.js');globalThis.window=globalThis;
+const src=fs.readFileSync('/home/claude/drive-safe/test/play.cjs','utf8');await (0,eval)(src.match(/const HELP = `([\s\S]*?)`;/)[1].replaceAll("import('./js/","import('/home/claude/drive-safe/site/js/"));
+d.startTrip();atBend(90,1.2,'day',1,130);run(7,S=>({steer:hold(S),analog:true}),()=>{d.hud(1/60);return els.hint.textContent.includes('弯前先减速')});console.log('hint',els.hint.textContent,d.S.t.toFixed(1));
+const b=atBend(70,1.3,'day',1,50);car('sedan',0,50+(b.end-b.s)*.7,0,{role:'static'});run(9,S=>({steer:hold(S),thr:.2,analog:true}));console.log(d.S.hit?.kind,'r',b.r);d.crashed();els['d-re-play'].onclick();
+for(const[back,v]of[[3.5,'seat'],[1,'seat'],[1.5,'above'],[3.5,'above']]){els['rp-'+v].onclick();d.rp.on=false;d.rp.t=d.rp.c.marks.find(m=>m.kind==='hit').t-back;d.rp.dirty=true;d.play(0);console.log(v,back,els['rp-tag'].hidden?'no label':els['rp-tag'].style.transform)}
