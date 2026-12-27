@@ -25,6 +25,8 @@ function overtakers(S) {
   // some of them settle in alongside for a while, right where the mirrors do not reach
   add(S, { kind: quick ? fastKind(S) : carKind(S), x, lane: x, s: far, u: calm(S, x, far, 1, v), v0: v, T: quick ? 0.6 : range(S, 0.7, 1.3), quick, close: rnd(S) < 0.35, pace: quick ? 0 : rnd(S) < 0.9 ? range(S, 6, 14) : undefined, role: 'traffic', think: range(S, 0, 2) });
 }
+// Where on the pavement somebody walks who goes that way (h: 0 with the traffic, π against it): the side away from the road or the one next to it.
+export const walkAt = (S, h) => { const [a, b] = ENVS[S.env].walk, m = Math.max(0, Math.min(0.25, (b - a - 0.5) / 2)), c = (a + b) / 2; return Math.cos(h) > 0 ? range(S, c + m, b) : range(S, a, c - m); };
 export function populate(S, first) {
   const e = S.ego, F = FAR[S.env], B = BACK[S.env];
   for (const L of LANES[S.env]) {
@@ -37,7 +39,7 @@ export function populate(S, first) {
   }
   if (!first) overtakers(S);
   if (S.env === 'city') {
-    const K = ENVS.city.park, W = ENVS.city.walk;
+    const K = ENVS.city.park;
     const end = e.s + F; S.pk ??= e.s + 25;
     while (S.pk < end) {
       const c = Math.abs(S.pk - Math.round(S.pk / CROSS) * CROSS), r = rnd(S);
@@ -46,7 +48,8 @@ export function populate(S, first) {
       else if (c > 26 && r < K.share) add(S, { kind: carKind(S), x: K.x, s: S.pk, role: 'parked' });
       S.pk += range(S, 6.2, 11);
     }
-    if (S.actors.filter((a) => a.role === 'walker').length < 9) add(S, { kind: 'person', x: range(S, ...W), s: first ? e.s + range(S, 0, F) : end, u: 1.3, h: rnd(S) < 0.5 ? 0 : Math.PI, role: 'walker', solid: false });
+    if (S.actors.filter((a) => a.role === 'walker').length < 9) { // people on foot keep to the right of each other, and nobody turns up right beside somebody else
+      const h = rnd(S) < 0.5 ? 0 : Math.PI, x = walkAt(S, h), s = first ? e.s + range(S, 0, F) : end; if (!S.actors.some((a) => a.role === 'walker' && Math.abs(a.s - s) < 4 && Math.abs(a.x - x) < 0.6)) add(S, { kind: 'person', x, s, u: 1.3, h, role: 'walker', solid: false }); }
     if (S.actors.filter((a) => a.rider).length < 2 && S.t > (S.nextRider || 0)) { S.nextRider = S.t + range(S, 6, 14); add(S, { kind: kindOf(S, 'bike') || 'scooter', x: ENVS.city.rider, lane: 99, s: first ? e.s + 140 : end, u: range(S, 5.2, 7.2), role: 'rider', rider: 1 }); }
   }
 }

@@ -9,7 +9,7 @@ export default {
   // mean spacing (m), share of lorries and, where they are common, of slow vehicles (tricycles, tired old cars).
   road: {
     hwy: { name: '高速公路', width: 3.75, lanes: [-3.75, 0, 3.75], opp: [], mid: null, edges: [-5.625, 5.625], shoulder: 7.6, park: null, rider: null, walk: null, verge: 8.4, minX: -6.7, maxX: 9.0, edge: '护栏' },
-    city: { name: '市区街道', width: 3.0, lanes: [0], opp: [-3.0], mid: -1.5, edges: [-4.5, 1.5], shoulder: null, park: { x: 2.42, share: 0.75, zone: true }, rider: 1.0, walk: [3.8, 4.9], verge: 3.7, minX: -4.65, maxX: 3.4, edge: '路沿' },
+    city: { name: '市区街道', width: 3.0, lanes: [0], opp: [-3.0], mid: -1.5, edges: [-4.5, 1.5], shoulder: null, park: { x: 2.42, share: 0.75, zone: true }, rider: 1.0, walk: [4.35, 4.8], verge: 3.7, minX: -4.65, maxX: 3.4, edge: '路沿' },
     rural: { name: '省道', width: 3.05, lanes: [0], opp: [-3.05], mid: -1.525, edges: [-4.575, 1.525], shoulder: 2.7, park: null, rider: null, walk: null, verge: 3.3, minX: -7.0, maxX: 4.0, edge: '路边的墙和树' },
   },
   limit: { hwy: 100, city: 40, rural: 60 }, start: { hwy: 90, city: 30, rural: 50 }, hurry: [130, 150], rush: [130, 150],
