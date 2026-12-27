@@ -78,7 +78,7 @@ const wait = () => new Promise((r) => setTimeout(r, 30));
 async function boot() {
   let why;
   try {
-    paintOpts(); await wait(); why = NO3D; game.world = new World($('c')); why = undefined; game.world.calm = matchMedia('(prefers-reduced-motion:reduce)').matches; await game.world.load((k) => bar(4 + k * 70)); setLite(); if (!lands()) opt.country = 'cn'; else if (opt.country !== 'cn') { $('l-msg').textContent = `正在下载${LANDS[opt.country]}的道路…`; try { await fetchLand(opt.country, (k) => bar(k * 100)); } catch (e) { console.warn('country', e); opt.country = 'cn'; } } paintOpts();
+    paintOpts(); await wait(); why = NO3D; game.world = new World($('c')); why = undefined; game.world.calm = matchMedia('(prefers-reduced-motion:reduce)').matches; await game.world.load((k) => bar(4 + k * 70)); setLite(); if (!lands()) opt.country = 'cn'; else if (opt.country !== 'cn') { $('l-msg').textContent = `正在下载${LANDS[opt.country]}的道路…`; try { await fetchLand(opt.country, (k) => bar(74 + k * 7)); } catch (e) { console.warn('country', e); opt.country = 'cn'; } } paintOpts();
     $('l-msg').textContent = '正在铺设道路…'; for (const [e, p] of [['city', 82], ['rural', 90], ['hwy', 97]]) { await wait(); scene(e, 'day', 'R'); bar(p); }
     if (game.world.r.getContext().isContextLost()) { why = NO3D; throw new Error('WebGL context lost'); }
     menu(); requestAnimationFrame(frame);
