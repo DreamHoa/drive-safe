@@ -2,4 +2,4 @@
 import { person } from './body.js';
 import { vest } from './vest.js';
 
-export default (a) => (a.vest ? vest(person({ who: ['m1', 'm4'][a.id % 2] })) : person({ dark: a.dark }));
+export default (a) => (a.vest ? vest(person({ who: ['m1', 'm2'][a.id % 2] })) : person({ dark: a.dark }));
