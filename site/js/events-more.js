@@ -70,6 +70,7 @@ const FX = {
     const on = Math.abs(a.s - e.s) < a.l / 2 && Math.abs(a.x - e.x) < a.w / 2 + 0.6;
     if (on) { a.in = 1; const k = clamp((e.v - 13) / 12, 0, 1); S.mu = LOOKS[S.look].mu * (1 - 0.8 * k); e.v = Math.max(0, e.v - (1.2 + 3.5 * k) * dt * Math.min(1, e.v / 10)); e.r += clamp(a.x - e.x, -0.5, 0.5) * 0.5 * k * dt; S.spray = S.t; }
     else if (a.in) { a.in = 0; S.mu = LOOKS[S.look].mu; }
+    a.sp = undefined; for (const b of S.actors) if (b.role === 'traffic' && b.u > 6 && Math.abs(b.s - a.s) < a.l / 2 && Math.abs(b.x - a.x) < (a.w + b.w) / 2 - 0.3) { a.sp = { x: b.x - a.x, ds: b.s - a.s, w: b.w, v: b.u }; break; } // whoever goes through throws it up: seen from far off
   },
   cones(S, a, dt, e) {
     const l = ENVS[S.env].lanes, stop = a.s + 26; // the closed lane comes to an end about here

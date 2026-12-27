@@ -9,12 +9,16 @@ RK=lambda d,x=-.3:[["rock",x,d,{"size":1}],["rock",x+1.35,d+2.2,{"size":.6}],["r
 PP=lambda d:[['person',1.05,d,{'dark':True,'u':1.3,'role':'crosser'}],['sedan',-3.5,d+70,{'h':3.14159,'u':16}]]
 PC=lambda d:PR(d)+[['cones',0.5,d-1.5,{'list':[[0,0],[-.5,3.6]],'down':{}}],['sign',4.7,d-55,{'sign':'bump'}]]
 WT=lambda d,x=.2:[['water',x,d,{'l':18}],['sign',4.7,d-75,{'sign':'water'}]]
+W2=lambda d,**k:[['water',.2,d,{'l':18,**k}]]
+SP=dict(sp={'x':0,'ds':0,'w':1.8,'v':18})
 sets={
+ 'w3':rur('rain',[W2(75),W2(50)])+hw('rain',[W2(75),W2(50)])+rur('rain',[W2(16)],[400,400,800,450])+rur('night',[W2(40)]),
+ 'wt':rur('rain',[W2(75),W2(35)+[['suv',0,75]]])+hw('rain',[W2(60,**SP)+[['suv',.2,60,{'u':18}]],W2(28)])+rur('rain',[W2(16)],[400,400,800,450])+rur('overcast',[W2(60)]),
  'rk':rur('day',[RK(115)])+hw('dusk',[RK(103,0)+V(103,0)[:2]])+rur('rain',[WT(100),RK(70)])+rur('dusk',[RK(80),PC(65)]),
  'c2':rur('day',[PR(13)],[500,420,500,281])+hw('day',[V(95,0)])+rur('night',[PC(43),PC(60)])+rur('fog',[PC(37),PC(45)]),
  'cl':rur('day',[PR(14)],[400,400,800,450])+hw('day',[V(95,0)])+rur('day',[PR(72)])+rur('night',[PR(43),PR(30)])+rur('fog',[PR(37)]),
  'pd':rur('day',[PR(72),PR(50)])+rur('night',[PR(36),PR(28)])+rur('fog',[PR(30)])+hw('day',[V(95,0)])+hw('night',[V(45,0),V(35,0)]),
- 'pn':rur('night',[PP(55),PP(45),PP(36)]),
+ 'pn':rur('night',[PP(55),PP(42)])+rur('rain',[WT(60),WT(35)])+hw('rain',[[['water',.2,60,{'l':18}]],[['water',.2,30,{'l':18}]]]),
 
  'nh':hw('night',[V(165,0),V(130,0),V(95,0),V(60,0)]),
  'nr':rur('night',[PR(43),RK(64),RK(45),[["person",1.05,55,{"dark":True,"u":1.3,"role":"crosser"}],["sedan",-3.5,120,{"h":3.14159,"u":16}]],[["moto",.75,55,{"dark":True,"lamp":0,"u":7}],["sedan",-3.5,120,{"h":3.14159,"u":16}]],[["moto",.75,55,{"dark":True,"lamp":0,"u":7}]]]),
