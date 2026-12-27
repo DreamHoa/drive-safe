@@ -22,7 +22,7 @@ export function clash(S, s, x0, u, to = -99) {
 const halt = (v, mu) => v * 1.4 + (v * v) / (2 * mu * G) + 3, late = (S) => Math.max(0.65, Math.min(1, halt(S.ego.v * 1.1 + 0.5, S.mu * 0.95) / halt(ENVS[S.env].limit * KMH, 0.95)));
 // Meanwhile the cars in front of the player move on a little faster, to be past the spot by then, and whoever drives in front of those as well.
 export const moveUp = (S, s, ok) => { for (const a of S.actors) if (a.role === 'traffic' && !a.script && !a.lat && dirOf(a) > 0 && a.s > S.ego.s && a.s < s + 90 && ok(a)) coax(S, a, Math.max(a.vk ?? a.v0, Math.min(S.ego.v + 4.5, ENVS[S.env].limit * KMH * 1.2))); };
-export function when(S, E, g, R, R0, ok) { if (S.env !== 'hwy') moveUp(S, S.ego.s + g + 2, (a) => Math.abs(a.x - S.ego.x) < 1.9); if (g >= R && (E.fake || g > R0 * 1.4 || rnd(S) > (g < R0 * 1.15 ? 0.1 : 0.02))) return 0; if (E.fake || ok()) return 1; return g < R0 * 0.96 * late(S) ? -1 : 0; }
+export function when(S, E, g, R, R0, ok) { if (S.env !== 'hwy') moveUp(S, S.ego.s + g + 2, (a) => Math.abs(a.x - S.ego.x) < 1.9); if (g >= R && (E.fake || g > R0 * 1.4 || rnd(S) > (g < R0 * 1.12 ? 0.03 : 0.005))) return 0; if (E.fake || ok()) return 1; return g < R0 * 0.96 * late(S) ? -1 : 0; }
 // The same for whoever stands at the roadside, and only once the player can see this spot. R: room(S, E, …) of this danger.
 export const ready = (S, E, a, R, u, to) => when(S, E, gapTo(S, a), R, R / E.vary, () => inSight(S, a) && !clash(S, a.s, a.x - a.l / 2, u, to));
 // Whoever runs may set off while a car still hides them (E.go): it counts from when they can be seen, and they stop short if that is too late.
