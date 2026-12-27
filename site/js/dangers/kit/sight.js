@@ -6,14 +6,18 @@ import { ENVS } from '../../sim/rules.js';
 
 // ---- bends: what can be seen from where -------------------------------------
 // From how far back along the road the point s, x stays in view all the way (houses, trees and banks in the way, not weather).
+// Leaves, stalls and fences reach further towards the road than the walls that sight() reckons with. Measured in the picture
+// (vis in test/props.html): only this many metres clear of the wall does half a car or a person really show.
+const LEAVES = { cn: { rural: 1.1, city: 0.6 }, ph: { rural: 1.1, city: 1.1 } };
+const clear = (P, s, x) => { const m = LEAVES[P.country || 'cn']?.[P.env] || 0, q = { env: P.env, country: P.country, ego: { s: P.ego.s, x: 0 } }; for (const d of m ? [-m, m] : [0]) { q.ego.x = P.ego.x + d; if (!sight(q, s, x + d)) return false; } return true; };
 const known = {};
 export function reveal(S, s, x = 0, far = 200) {
   const m = Math.round((((s % 16800) + 16800) % 16800) / 4) * 4, k = `${S.env}${S.country}${m}/${Math.round(x)}/${far}`; if (known[k]) return known[k];
-  const P = { env: S.env, country: S.country, ego: { s: 0, x: 0 } }; let d = 8; while (d < far) { P.ego.s = m - d - 6; if (!sight(P, m, x)) break; d += 6; } return (known[k] = d);
+  const P = { env: S.env, country: S.country, ego: { s: 0, x: 0 } }; let d = 8; while (d < far) { P.ego.s = m - d - 6; if (!clear(P, m, x)) break; d += 6; } return (known[k] = d);
 }
 // Metres ahead, `d` or a little more, where something lying or waiting there shows from at least `need` metres (default: enough to stop from the speed limit).
 export function inView(S, d, need = 0, x = 0) { const v = ENVS[S.env].limit * KMH, n = need || ((v * 1.4 + (v * v) / (1.9 * G) + 3) * 1.35 + 4); for (let k = 0; k < 14; k++) if (reveal(S, S.ego.s + d + k * 10, x) >= n) return d + k * 10; return d; }
-export const inSight = (S, a) => sight(S, a.s - (a.l / 2) * Math.sign(a.s - S.ego.s), a.x) && !behind(S, a);
+export const inSight = (S, a) => clear(S, a.s - (a.l / 2) * Math.sign(a.s - S.ego.s), a.x) && !behind(S, a);
 // Parked and moving vehicles hide what is behind them, in a bend above all. True while more than a third of a is still covered.
 const TALL = ['truck', 'flatbed', 'bus', 'jeepney', 'ambulance'];
 export function behind(S, a) {
