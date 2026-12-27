@@ -21,7 +21,7 @@ export function drive(o) {
       const n = Math.max(close ** 2 / (2 * Math.max(f.gap - stand, 0.4)), f.a.a < -2 && close > 0 ? e.v ** 2 / (2 * Math.max(f.gap - 2.5 + f.a.u ** 2 / (2 * -f.a.a), 0.5)) - 2 : 0); // its brake lights count as well as its speed
       if (n > 1.2 || f.gap < 5) soft = Math.max(soft, n * 1.2, f.gap < 4 && e.v > 0.5 ? 3 : 0);
     }
-    if (on && !seen) { soft = Math.min(soft, 0.5); thr = 0; } // has not taken it in yet
+    if (on && !seen) { if (!f || !['static', 'debris', 'works'].includes(f.a.role)) soft = Math.min(soft, 0.5); thr = 0; } // has not taken it in yet, but goes on braking for what already lay there
     let still = null;
     if (seen) for (const id of E.haz) {
       const a = S.actors.find((q) => q.id === id); if (!a || a.hidden || E.rear) continue; const d = gapTo(S, a); if (d < -1) continue;
@@ -41,7 +41,7 @@ export function drive(o) {
         const mess = S.actors.filter((a) => a.solid && !a.hidden && a.u < 1 && ['static', 'debris'].includes(a.role) && a.s > e.s && a.s < still.s + 12); // everything lying there, not just the first piece
         if (shoulder && mess.some((a) => a.x + a.w / 2 > shoulder - 1.45)) { // no room on the right: out over the middle line, once nobody is coming
           if (e.v < 6 && gapTo(S, still) > 3 && !S.actors.some((a) => a.solid && !a.hidden && a !== still && a.x < still.x - 0.5 && a.x > -5 && a.s > e.s - 6 && a.s - e.s < 45 + a.u * 9 && a.role !== 'parked')) turn(Math.min(...mess.map((a) => a.x - a.w / 2)) - 1.37);
-        } else if (shoulder) { if (e.v < 11 && gapTo(S, still) > Math.max(5, e.v * 2)) turn(shoulder); } else if (gapTo(S, still) > 2.5) turn(side(12, 5));
+        } else if (shoulder) { if (e.v < 11 && !S.actors.some((a) => a.solid && !a.hidden && a.role !== 'walker' && Math.abs(a.x - shoulder) < 1.9 && a.s > e.s - 8 - a.u && a.s < e.s + 12) && gapTo(S, still) > Math.max(5, e.v * 2)) turn(shoulder); } else if (gapTo(S, still) > 2.5) turn(side(12, 5));
       } else if (seen && !o.straight && need > g * 0.8) turn(side(6, 4));
     }
     if (!on && S.t > M.moveT) { // ordinary driving: past slow cars when there is room, back off the shoulder afterwards
