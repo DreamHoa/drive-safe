@@ -1,1 +1,1 @@
-export PHTEX=/tmp/claude-0/s/030704002320/scratchpad/ph/dl/tex PHOUT=/tmp/claude-0/s/030704002320/scratchpad/ph/work PY=/tmp/claude-0/s/030704002320/scratchpad/bv/bin/python; cd /home/user/drive-safe/build/ph
+export PHTEX=/tmp/claude-0/s/030704002320/scratchpad/ph/w/tex PHOUT=/tmp/claude-0/s/030704002320/scratchpad/ph/w/raw PY=/tmp/claude-0/s/030704002320/scratchpad/bv/bin/python; cd /home/user/drive-safe/build/ph
