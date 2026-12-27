@@ -1,6 +1,6 @@
 # Which files belong to which agent (sourced by step.sh and autosave.sh)
 declare -A P=(
- [world]="site/js/world.js test/mirrors.html test/mirrors.cjs"
+ [world]="site/js/world.js site/js/cabin.js site/js/reflect.js site/img test/mirrors.html test/mirrors.cjs :(exclude)site/img/ph"
  [sim]="site/js/sim.js site/js/traffic.js site/js/events.js site/js/ego.js test/fair.mjs test/cover.mjs test/driver.mjs test/sim.test.mjs"
  [game]="site/js/game.js site/js/sound.js site/index.html test/play.cjs"
  [dangers]="site/js/events-more.js site/js/props.js test/more.mjs test/props.html test/props.cjs"
