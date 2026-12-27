@@ -30,3 +30,4 @@ const once = {}, keep = (k, f) => (once[k] ??= f());
 export const flat = (o) => std({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, roughness: 0.95, ...o });
 export const painted = (o = {}) => std({ vertexColors: true, roughness: 0.6, ...o });
 export { keep };
+export const aim = (o, f) => { o.material.defines = { FACING: f }; return o; }; // a lamp that shines one way only: '1.0' backwards, '-1.0' forwards

@@ -1,3 +1,4 @@
+// 后方快车高速冲上来
 import { laneOf, gapBehind, add, dirOf, freeSide, shift, byID } from '../../sim/around.js';
 import { KMH, EGO, G } from '../../sim/ego.js';
 import { range, pick, clamp } from '../../sim/random.js';

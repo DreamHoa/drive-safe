@@ -1,3 +1,4 @@
+// Falling rain, splashes, and the pools that spray and headlights are drawn from.
 import * as THREE from '../../lib/three.module.js';
 import { col } from '../models/kit/colour.js';
 import { V3 } from '../models/kit/shape.js';

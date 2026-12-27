@@ -1,3 +1,4 @@
+// Paints a tree from two sides, for the pictures that stand further off.
 import * as THREE from '../../../lib/three.module.js';
 import { col } from '../kit/colour.js';
 

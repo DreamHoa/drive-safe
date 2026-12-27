@@ -6,7 +6,7 @@ import { rb, mesh } from '../kit/shape.js';
 import * as T from '../kit/tex.js';
 import { canvasTex, zh } from '../kit/tex.js';
 import { person, WHO } from '../people/body.js';
-import { wheel } from './parts.js';
+import { wheel } from '../kit/wheel.js';
 
 export const deliveryBox = () => canvasTex(128, 128, (g) => { g.fillStyle = '#e2b400'; g.fillRect(0, 0, 128, 128); g.fillStyle = 'rgba(20,20,20,.85)'; g.fillRect(0, 100, 128, 9); g.font = `700 30px ${zh}`; g.textAlign = 'center'; g.fillText('外卖', 64, 66); });
 export default function scooter() {

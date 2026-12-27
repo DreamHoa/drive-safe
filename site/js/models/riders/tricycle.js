@@ -3,7 +3,7 @@ import * as THREE from '../../../lib/three.module.js';
 import { std, M, blob } from '../kit/materials.js';
 import { rb, mesh } from '../kit/shape.js';
 import { person } from '../people/body.js';
-import { wheel } from './parts.js';
+import { wheel } from '../kit/wheel.js';
 
 export default function tricycle() {
   const g = new THREE.Group(), c = std({ color: 0x8e2620, roughness: 0.6, metalness: 0.2 }), P = (geo, m, x, y, z, rx = 0) => { const q = mesh(geo, m, x, y, z); q.rotation.x = rx; g.add(q); return q; };

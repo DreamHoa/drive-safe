@@ -1,3 +1,4 @@
+// 前车错过出口，急刹横切
 import { laneOf, gapTo, byID, shift } from '../../sim/around.js';
 import { clamp, rnd } from '../../sim/random.js';
 import { SIZE } from '../../sim/rules.js';

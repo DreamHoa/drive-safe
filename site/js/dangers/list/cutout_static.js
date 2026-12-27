@@ -1,3 +1,4 @@
+// 前车突然变道，露出停着的故障车
 import { freeSide, gapTo, laneOf, add, byID, ahead, shift } from '../../sim/around.js';
 import { seen, carKind } from '../../sim/rules.js';
 import { findLeader, roomBeside, follow, clearLane, scripted, room, inLane } from '../kit/basic.js';

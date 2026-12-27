@@ -1,3 +1,4 @@
+// What makes a picture look like asphalt, ground or a house front: tyre tracks, stains, water, lit windows.
 import * as THREE from '../../../lib/three.module.js';
 
 // ---- surfaces

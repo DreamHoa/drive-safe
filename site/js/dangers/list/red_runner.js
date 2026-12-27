@@ -1,3 +1,4 @@
+// 横向车辆闯红灯
 import { add, byID } from '../../sim/around.js';
 import { EGO } from '../../sim/ego.js';
 import { range } from '../../sim/random.js';

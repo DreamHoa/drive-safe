@@ -1,3 +1,4 @@
+// The light other cars throw on the road in front of them.
 import * as THREE from '../../lib/three.module.js';
 import { placeAt } from './course.js';
 

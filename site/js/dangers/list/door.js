@@ -1,3 +1,4 @@
+// 路边车突然开门
 import { gapTo, byID, add } from '../../sim/around.js';
 import { clamp } from '../../sim/random.js';
 import { onRoad, nearest, fake, room, way } from '../kit/basic.js';

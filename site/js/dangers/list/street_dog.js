@@ -1,3 +1,4 @@
+// 路边的狗突然跑过街
 import { add, byID, gapTo } from '../../sim/around.js';
 import { range, rnd } from '../../sim/random.js';
 import { cancel, live } from '../kit/live.js';

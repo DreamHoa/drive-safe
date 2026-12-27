@@ -1,3 +1,4 @@
+// Rice.
 import { Strips, V } from '../kit.js';
 import { LEFT } from './parts.js';
 

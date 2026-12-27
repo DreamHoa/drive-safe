@@ -1,3 +1,4 @@
+// Signs before sharp bends, the arrows on their outer side and the thick growth on the inner one. Where the bends are: sim/countries/.
 import * as THREE from '../../../lib/three.module.js';
 import { mergeG } from '../../models/kit/shape.js';
 import * as T from '../../models/kit/tex.js';

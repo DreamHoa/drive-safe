@@ -1,3 +1,4 @@
+// Traffic on the other side of the motorway. Only to be seen, the simulation does not know it.
 import { build } from '../models/index.js';
 import * as T from '../models/kit/tex.js';
 import { loose } from './course.js';

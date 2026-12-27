@@ -1,3 +1,4 @@
+// The three mirrors: where they sit, their glass and shells, and when each is drawn.
 import * as THREE from '../../lib/three.module.js';
 import { col } from '../models/kit/colour.js';
 import { mesh as part, bar, V3 } from '../models/kit/shape.js';

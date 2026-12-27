@@ -1,3 +1,4 @@
+// Materials that several places use (view.m), house fronts (view.fac) and shops (view.shop). Change one here only if it is meant for all.
 import * as THREE from '../../../lib/three.module.js';
 import { col } from '../../models/kit/colour.js';
 import * as T from '../../models/kit/tex.js';

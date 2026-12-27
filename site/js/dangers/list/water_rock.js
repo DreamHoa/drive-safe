@@ -1,3 +1,4 @@
+// 积水或落石挡在路上
 import { leader, laneOf, byID, gapTo } from '../../sim/around.js';
 import { rnd, range } from '../../sim/random.js';
 import { cancel, live } from '../kit/live.js';

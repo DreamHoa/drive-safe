@@ -1,13 +1,8 @@
 // Standing water that mirrors what is above it, and the spray when a wheel goes through.
 import * as THREE from '../../../lib/three.module.js';
-import { keep, flat, std, M } from '../kit/materials.js';
+import { keep, std, M } from '../kit/materials.js';
 import { mesh } from '../kit/shape.js';
-import * as T from '../kit/tex.js';
-import { px } from '../kit/tex.js';
-import { pondAlpha } from './pond.js';
 
-const ripple = () => keep('ripple', () => { const n = 256, a = T.tileNoise(n, 16), b = T.tileNoise(n, 41), h = (i) => a[i] * 0.7 + b[i] * 0.3; return T.canvasTex(n, n, (g) => px(g, n, (x, y, i) => { const X = i % n, r = i - X + ((X + 1) % n), d = (i + n) % (n * n); return [128 + (h(i) - h(r)) * 260, 128 + (h(i) - h(d)) * 260, 255, 255]; }), { srgb: false, repeat: true }); });
-export const pond = () => keep('pond', () => flat({ color: 0x15191b, roughness: 0.03, metalness: 0.35, envMapIntensity: 0.58, alphaMap: pondAlpha(), normalMap: ripple(), normalScale: new THREE.Vector2(0.22, 0.22), opacity: 0.9, polygonOffsetFactor: -4 }));
 // Water standing in a dip. It is a mirror: seen from a car, low over it, the far part is as bright as the sky and shows trees and
 // lamps upside down; close by one looks down into it, and it is dark and a little brown. No raised edge: it thins out into wet
 // asphalt, further along the wheel ruts and on the low (kerb) side. Rain makes rings on it, wind small ripples. Whoever drives

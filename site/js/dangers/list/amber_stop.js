@@ -1,3 +1,4 @@
+// 绿灯变黄，前车突然停下
 import { byID } from '../../sim/around.js';
 import { rnd, range } from '../../sim/random.js';
 import { CROSS } from '../../sim/road.js';

@@ -1,3 +1,4 @@
+// All plants of this country (PLANT), and the detailed ones close to the car.
 import * as THREE from '../../../../lib/three.module.js';
 import { GLOW } from '../stock.js';
 import { bamboo } from './bamboo.js';

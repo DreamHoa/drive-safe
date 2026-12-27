@@ -1,3 +1,4 @@
+// 超车时大货车压过来
 import { gapTo, byID, shift } from '../../sim/around.js';
 import { range } from '../../sim/random.js';
 import { wantTruck, onRoad, scripted, fake, near } from '../kit/basic.js';

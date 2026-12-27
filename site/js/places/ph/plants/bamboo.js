@@ -1,3 +1,4 @@
+// Bamboo.
 import { Strips, merge, rr, V, TAU } from '../kit.js';
 import { LEFT, trunk } from './parts.js';
 

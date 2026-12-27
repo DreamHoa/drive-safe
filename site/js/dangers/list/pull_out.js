@@ -1,3 +1,4 @@
+// 路边车突然起步并线
 import { gapTo, byID, shift } from '../../sim/around.js';
 import { rnd } from '../../sim/random.js';
 import { onRoad, nearest, fake, room } from '../kit/basic.js';

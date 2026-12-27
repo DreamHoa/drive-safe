@@ -1,3 +1,4 @@
+// 跟车时前车突然急刹
 import { byID } from '../../sim/around.js';
 import { G } from '../../sim/ego.js';
 import { rnd, range } from '../../sim/random.js';

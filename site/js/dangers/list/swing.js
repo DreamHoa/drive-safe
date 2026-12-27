@@ -1,3 +1,4 @@
+// 对向车绕开路边停车，压到你这边
 import { leader, add, dirOf, byID, gapTo, shift } from '../../sim/around.js';
 import { range, rnd, pick, clamp } from '../../sim/random.js';
 import { seen, SIZE, CARS } from '../../sim/rules.js';

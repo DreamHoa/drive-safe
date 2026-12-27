@@ -1,3 +1,4 @@
+// The land beside the road and its hills.
 import * as THREE from '../../../lib/three.module.js';
 import { piece } from './ground.js';
 

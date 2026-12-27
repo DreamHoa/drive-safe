@@ -1,3 +1,4 @@
+// 摩托车从两侧车缝穿过
 import { laneOf, byID, gapBehind } from '../../sim/around.js';
 import { rnd, range } from '../../sim/random.js';
 import { cancel, live } from '../kit/live.js';

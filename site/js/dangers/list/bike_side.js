@@ -1,3 +1,4 @@
+// 刚超过的自行车又从右侧上来
 import { leader, byID } from '../../sim/around.js';
 import { G } from '../../sim/ego.js';
 import { range, rnd } from '../../sim/random.js';

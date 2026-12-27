@@ -1,3 +1,4 @@
+// 救护车从后方赶来
 import { laneOf, add, byID, gapBehind, freeSide, laneFree, gapTo, shift } from '../../sim/around.js';
 import { rnd, pick, range } from '../../sim/random.js';
 import { ENVS } from '../../sim/rules.js';

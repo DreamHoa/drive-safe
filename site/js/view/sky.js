@@ -1,3 +1,4 @@
+// The sky and the light that comes from it. Photographs of four skies: site/img/sky_*.webp; how they are used: looks.js.
 import * as THREE from '../../lib/three.module.js';
 import { col } from '../models/kit/colour.js';
 import { picture } from '../models/kit/files.js';
@@ -5,7 +6,6 @@ import { V3 } from '../models/kit/shape.js';
 import { COL } from './looks.js';
 import { Surround } from './reflect.js';
 
-// The sky and the light that comes from it. Photographs of four skies: site/img/sky_*.webp; how they are used: looks.js.
 const PICS = ['day', 'overcast', 'rain', 'dusk'];
 export const FILES = PICS.length;
 export const loadSkies = (tx, tick) => PICS.map(async (k) => { const t = (tx['sky_' + k] = await picture('img/sky_' + k, { srgb: false, repeat: false, aniso: 1 })); t.wrapS = THREE.RepeatWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; tick(); });

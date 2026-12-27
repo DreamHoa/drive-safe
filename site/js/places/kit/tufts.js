@@ -1,3 +1,4 @@
+// Tufts of grass beside the road.
 import * as THREE from '../../../lib/three.module.js';
 import { mergeG } from '../../models/kit/shape.js';
 import * as T from '../../models/kit/tex.js';

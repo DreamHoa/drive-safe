@@ -1,3 +1,4 @@
+// 公交车前突然有人冲出（鬼探头）
 import { add, byID, gapTo } from '../../sim/around.js';
 import { range } from '../../sim/random.js';
 import { onRoad, nearest, way, fake, startle, room } from '../kit/basic.js';

@@ -1,3 +1,4 @@
+// Makes a tree out of its file: the full model for close by, finer leaves, light in the crown, and two crossed pictures for further off.
 import * as THREE from '../../../lib/three.module.js';
 import { col } from '../kit/colour.js';
 import { mergeG, V3 } from '../kit/shape.js';

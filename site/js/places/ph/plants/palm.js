@@ -1,3 +1,4 @@
+// Coconut palms.
 import * as THREE from '../../../../lib/three.module.js';
 import { Strips, rr, merge, V } from '../kit.js';
 import { LEFT, trunk, frond, COCO, DRY } from './parts.js';

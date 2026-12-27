@@ -1,3 +1,4 @@
+// 弯道后面停着车或慢车
 import { leader, add, byID, gapTo } from '../../sim/around.js';
 import { rnd, pick, range } from '../../sim/random.js';
 import { CARS } from '../../sim/rules.js';

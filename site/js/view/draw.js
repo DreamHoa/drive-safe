@@ -1,12 +1,6 @@
+// One picture: for the eyes, for the wet road or for a mirror, without what this camera cannot see.
 import { spots, LIFT } from './course.js';
 
-// ---- Road alignment -------------------------------------------------------
-// Everything is modelled along a straight axis (x across, z = -s) and turned onto the real centre line of road.js by the vertex
-// shader: place, direction and normals. The picture's origin is the player's spot on that line, looking along the road there, so
-// nothing near the car moves and all cameras, lamps and shadows share one space. The line is handed over as NODES points
-// around the player: x, z (relative), heading, and packed the reach of the land to the right and to the left.
-// Three kinds of object: scenery is bent point by point; what carries the attribute pin (x, z, half its length) is turned as one
-// stiff piece about that spot (houses); what stands LIFT metres up has been put in its true place by World.put() (traffic).
 const WIDE = [-120, -60, -24, 0, 24, 60, 120]; // m to the side: where scenery is tested for being in the picture
 // One picture. kind: 0 the driver's eyes, 1 the wet-road reflection, 2 a mirror. Objects are not culled by three.js because
 // the road is bent in the vertex shader, so everything this camera cannot see is left out here.

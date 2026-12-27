@@ -1,3 +1,4 @@
+// 前车突然变道，前前车正在急刹
 import { ahead, freeSide, byID, shift, gapTo } from '../../sim/around.js';
 import { G } from '../../sim/ego.js';
 import { rnd, range } from '../../sim/random.js';

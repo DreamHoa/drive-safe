@@ -1,3 +1,4 @@
+// 公交或载客车突然靠边、离站
 import { gapTo, byID, shift } from '../../sim/around.js';
 import { rnd, range } from '../../sim/random.js';
 import { CROSS } from '../../sim/road.js';

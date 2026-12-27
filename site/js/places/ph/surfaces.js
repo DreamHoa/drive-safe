@@ -1,3 +1,4 @@
+// Road surface, painted walls, cables and kerbs of this country.
 import * as THREE from '../../../lib/three.module.js';
 import * as T from '../../models/kit/tex.js';
 import { surface } from '../kit/surfaces.js';

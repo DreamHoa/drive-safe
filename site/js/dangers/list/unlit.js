@@ -1,3 +1,4 @@
+// 夜里没开灯的摩托车或行人
 import { leader, add, dirOf, byID, gapTo } from '../../sim/around.js';
 import { rnd, range, pick } from '../../sim/random.js';
 import { CARS } from '../../sim/rules.js';

@@ -1,3 +1,4 @@
+// The car around the driver: bonnet, cabin, mirrors, and the instruments that move.
 import * as THREE from '../../lib/three.module.js';
 import { egoHood } from '../models/cabin/hood.js';
 import { buildCabin } from '../models/cabin/index.js';

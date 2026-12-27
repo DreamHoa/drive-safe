@@ -1,3 +1,4 @@
+// 前方突然堵死
 import { add, leader, byID, gapTo } from '../../sim/around.js';
 import { range, rnd } from '../../sim/random.js';
 import { ENVS, carKind } from '../../sim/rules.js';

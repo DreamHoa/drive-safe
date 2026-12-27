@@ -1,3 +1,4 @@
+// 路变窄，对面正好来车
 import { leader, add, byID, dirOf, gapTo, shift } from '../../sim/around.js';
 import { rnd, pick, range, clamp } from '../../sim/random.js';
 import { CARS } from '../../sim/rules.js';

@@ -1,3 +1,4 @@
+// 弯道上对向车压线过来
 import { add, byID, gapTo, shift } from '../../sim/around.js';
 import { range, pick, rnd } from '../../sim/random.js';
 import { curve } from '../../sim/road.js';

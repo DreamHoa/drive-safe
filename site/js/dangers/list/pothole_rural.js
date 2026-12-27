@@ -1,3 +1,4 @@
+// 乡村路上的坑洼和塌陷
 import { byID, gapTo } from '../../sim/around.js';
 import { pick, rnd } from '../../sim/random.js';
 import { holes } from '../kit/holes.js';

@@ -1,3 +1,4 @@
+// Signs before bends.
 import * as THREE from '../../../lib/three.module.js';
 import { WRAP, bends } from '../../sim/road.js';
 import { post } from './street.js';

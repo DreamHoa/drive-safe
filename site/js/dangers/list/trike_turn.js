@@ -1,3 +1,4 @@
+// 路边三轮车突然横着掉头
 import { add, byID, gapTo, dirOf } from '../../sim/around.js';
 import { rnd, range } from '../../sim/random.js';
 import { seen } from '../../sim/rules.js';

@@ -1,3 +1,4 @@
+// 后车紧贴时，前车刹车
 import { chaser, laneOf, add, byID, gapBehind, laneFree, shift } from '../../sim/around.js';
 import { G } from '../../sim/ego.js';
 import { range, rnd, pick } from '../../sim/random.js';

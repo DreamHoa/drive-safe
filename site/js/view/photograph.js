@@ -1,3 +1,4 @@
+// The surroundings that shiny things reflect: when they are photographed, and how far off the walls are.
 import * as THREE from '../../lib/three.module.js';
 import { growNear } from '../places/kit/plants.js';
 import { layCourse } from './course.js';

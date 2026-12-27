@@ -1,5 +1,13 @@
+// Where the simulation's s and x are in the picture, and the line of the road for the shaders.
 import * as ROAD from '../sim/road.js';
 
+// ---- Road alignment -------------------------------------------------------
+// Everything is modelled along a straight axis (x across, z = -s) and turned onto the real centre line of sim/road.js by the vertex
+// shader: place, direction and normals. The picture's origin is the player's spot on that line, looking along the road there, so
+// nothing near the car moves and all cameras, lamps and shadows share one space. The line is handed over as NODES points
+// around the player: x, z (relative), heading, and packed the reach of the land to the right and to the left.
+// Three kinds of object: scenery is bent point by point; what carries the attribute pin (x, z, half its length) is turned as one
+// stiff piece about that spot (houses); what stands LIFT metres up has been put in its true place by putAt() (traffic).
 export const NODES = 96, LIFT = 200, LAND = 170; // LAND: how far out the scenery goes
 export const LINE = new Float32Array(NODES * 4), LINE0 = { x: 0, y: 0, z: 0, w: 0 }; // LINE0: s of the player, s of node 0, 1 / spacing (0 = leave everything straight), height of the crests
 export const STREET = { x: 0, y: 1, z: 0, w: 0 };

@@ -3,8 +3,8 @@ import * as THREE from '../../../lib/three.module.js';
 import { keep, std, blob, painted, sprite } from '../kit/materials.js';
 import { mesh, join, box } from '../kit/shape.js';
 import * as T from '../kit/tex.js';
-import { wheel } from '../riders/parts.js';
 import { hot } from './parts.js';
+import { wheel } from '../kit/wheel.js';
 
 const ledArrow = (dir) => keep('led' + dir, () => T.canvasTex(512, 256, (g, w, h) => { g.fillStyle = '#060606'; g.fillRect(0, 0, w, h); const p = []; const arrow = (s) => { for (let i = 0; i < 9; i++) p.push([256 + s * (190 - i * 36), 128]); for (let i = 1; i < 4; i++) p.push([256 + s * (190 - i * 30), 128 - i * 28], [256 + s * (190 - i * 30), 128 + i * 28]); }; if (dir === 2) { arrow(-1); arrow(1); } else arrow(dir); for (const [x, y] of p) { const r = g.createRadialGradient(x, y, 2, x, y, 15); r.addColorStop(0, '#ffe2a0'); r.addColorStop(0.5, '#ffa51e'); r.addColorStop(1, 'rgba(70,30,0,0)'); g.fillStyle = r; g.beginPath(); g.arc(x, y, 15, 0, 7); g.fill(); } }));
 export default function board(a) { // arrow board on a towed trailer, a.dir: -1 left, 1 right, 2 both ways

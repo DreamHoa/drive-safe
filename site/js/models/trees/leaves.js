@@ -1,3 +1,4 @@
+// What makes a material look like leaves: light shines through, edges are soft.
 import * as THREE from '../../../lib/three.module.js';
 
 // Light both faces of a leaf alike and let some sun through, most when looking towards the sun. bumps: picture of which way each spot faces (portrait).

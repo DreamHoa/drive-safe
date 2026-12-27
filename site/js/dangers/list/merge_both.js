@@ -1,3 +1,4 @@
+// 两辆车同时抢进一条车道
 import { laneOf, chaser, laneFree, byID, shift } from '../../sim/around.js';
 import { clamp, range, rnd } from '../../sim/random.js';
 import { ENVS } from '../../sim/rules.js';

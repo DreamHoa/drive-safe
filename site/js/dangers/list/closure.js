@@ -1,3 +1,4 @@
+// 前方封道，车辆都在并线
 import { laneOf, byID, gapTo } from '../../sim/around.js';
 import { range } from '../../sim/random.js';
 import { cancel, live } from '../kit/live.js';

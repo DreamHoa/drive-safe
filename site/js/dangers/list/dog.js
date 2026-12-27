@@ -1,3 +1,4 @@
+// 动物窜上公路
 import { add, byID, gapTo } from '../../sim/around.js';
 import { range } from '../../sim/random.js';
 import { onRoad, way, out, fake, startle, room } from '../kit/basic.js';

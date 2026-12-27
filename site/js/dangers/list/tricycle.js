@@ -1,3 +1,4 @@
+// 三轮车从岔路突然驶出
 import { add, byID, gapTo } from '../../sim/around.js';
 import { onRoad, way, out, fake, room } from '../kit/basic.js';
 import { cancel, live } from '../kit/live.js';

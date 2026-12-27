@@ -1,3 +1,4 @@
+// Applies a look, and drifts from one to the next.
 import { col } from '../models/kit/colour.js';
 import { STREET } from './course.js';
 import { params, LOOK, NUM, COL } from './looks.js';

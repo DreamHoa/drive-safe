@@ -1,3 +1,4 @@
+// 电动车突然横穿
 import { add, gapTo, byID } from '../../sim/around.js';
 import { range } from '../../sim/random.js';
 import { seen } from '../../sim/rules.js';

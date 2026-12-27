@@ -1,3 +1,4 @@
+// Tools for this country: strips, joined shapes, kerbs, blocks of ground, a bag that hands out everything once before anything twice.
 import * as THREE from '../../../lib/three.module.js';
 import * as T from '../../models/kit/tex.js';
 import { setCountry, ENVS } from '../../sim/index.js';

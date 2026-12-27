@@ -1,3 +1,4 @@
+// 路面突然出现遗撒物
 import { laneOf, add, byID, gapTo } from '../../sim/around.js';
 import { onRoad, clearLane, out, swerver, swerve, room, inLane } from '../kit/basic.js';
 import { cancel, live } from '../kit/live.js';

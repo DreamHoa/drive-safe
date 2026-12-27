@@ -1,3 +1,4 @@
+// Spray behind everything that rolls fast on a wet road.
 import * as THREE from '../../lib/three.module.js';
 import { placeAt } from './course.js';
 

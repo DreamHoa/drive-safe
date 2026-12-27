@@ -1,3 +1,4 @@
+// The provincial road: rice fields between villages. Which plot lies where: sim/countries/ph-plots.js
 import * as THREE from '../../../lib/three.module.js';
 import * as T from '../../models/kit/tex.js';
 import { LAID } from '../../sim/countries/ph-plots.js';

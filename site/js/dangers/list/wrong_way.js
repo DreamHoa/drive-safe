@@ -1,3 +1,4 @@
+// 有车逆行迎面冲来
 import { laneOf, add, byID, gapTo, shift, laneFree, me } from '../../sim/around.js';
 import { fastKind, ENVS } from '../../sim/rules.js';
 import { clearLane, inLane, way } from '../kit/basic.js';

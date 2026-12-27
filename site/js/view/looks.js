@@ -1,3 +1,4 @@
+// Light and weather, as numbers: one line per look.
 import * as THREE from '../../lib/three.module.js';
 import { col } from '../models/kit/colour.js';
 import { V3 } from '../models/kit/shape.js';

@@ -1,3 +1,4 @@
+// Bushes, with and without flowers.
 import { Strips, rr, V } from '../kit.js';
 import { LEFT } from './parts.js';
 

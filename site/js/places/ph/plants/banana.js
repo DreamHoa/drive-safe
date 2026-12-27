@@ -1,3 +1,4 @@
+// Banana plants.
 import { Strips, merge, rr, V } from '../kit.js';
 import { LEFT, trunk, frond, BANA } from './parts.js';
 

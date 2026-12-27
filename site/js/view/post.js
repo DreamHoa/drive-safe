@@ -1,3 +1,4 @@
+// The final picture: rain on the windscreen, wiper, glow around lights, film response.
 import * as THREE from '../../lib/three.module.js';
 
 // ---- final image: water on the windscreen, wiper, glow around lights, film response

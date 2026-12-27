@@ -1,3 +1,4 @@
+// 旁车突然加塞
 import { gapTo, leader, dirOf, byID, shift, laneOf } from '../../sim/around.js';
 import { G } from '../../sim/ego.js';
 import { range, rnd } from '../../sim/random.js';

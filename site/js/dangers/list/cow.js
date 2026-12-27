@@ -1,3 +1,4 @@
+// 牛从路边走上公路
 import { add, byID, gapTo } from '../../sim/around.js';
 import { onRoad, out, way, fake, room } from '../kit/basic.js';
 import { cancel, live } from '../kit/live.js';

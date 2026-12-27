@@ -1,3 +1,4 @@
+// 行人突然横穿公路
 import { add, byID, gapTo } from '../../sim/around.js';
 import { rnd, range } from '../../sim/random.js';
 import { carKind } from '../../sim/rules.js';

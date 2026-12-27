@@ -1,3 +1,4 @@
+// Strips of road, dashed lines, boxes; piece() puts one into a tile, small() marks what only the driver sees, pinAt() what turns as a stiff whole on a bend.
 import * as THREE from '../../../lib/three.module.js';
 import { M } from '../../models/kit/materials.js';
 

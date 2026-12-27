@@ -1,3 +1,4 @@
+// 前面被停车占住，对面正好来车
 import { leader, add, dirOf, byID, gapTo } from '../../sim/around.js';
 import { pick, range, clamp } from '../../sim/random.js';
 import { seen, SIZE, CARS } from '../../sim/rules.js';

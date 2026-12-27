@@ -1,3 +1,4 @@
+// Fetches everything the Philippine roads need, and gives it all back.
 import { GLTFLoader } from '../../../lib/GLTFLoader.js';
 import { MeshoptDecoder } from '../../../lib/meshopt_decoder.module.js';
 import * as THREE from '../../../lib/three.module.js';

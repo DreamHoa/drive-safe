@@ -1,3 +1,4 @@
+// 匝道车辆强行汇入
 import { laneOf, leader, add, byID, gapTo, shift, laneFree } from '../../sim/around.js';
 import { EGO } from '../../sim/ego.js';
 import { rnd, pick, clamp } from '../../sim/random.js';

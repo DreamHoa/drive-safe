@@ -4,7 +4,7 @@ import { keep, flat } from '../kit/materials.js';
 import { lay } from '../kit/shape.js';
 import * as T from '../kit/tex.js';
 import { px, sm, mix } from '../kit/tex.js';
-import { pond } from './water.js';
+import { pond } from './pond.js';
 
 // ---- road surface -------------------------------------------------------
 // A hole seen from a driver's height: near edge in shade, the far wall catching the light, loose stones round it.

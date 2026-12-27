@@ -1,3 +1,4 @@
+// The course of the road: bends, sight, where the land ends.
 import { COUNTRIES } from './countries/index.js';
 
 export const WRAP = 16800;

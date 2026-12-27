@@ -1,3 +1,4 @@
+// A street in Manila. ROWS says which house stands where.
 import * as THREE from '../../../lib/three.module.js';
 import * as T from '../../models/kit/tex.js';
 import { small, box } from '../kit/ground.js';

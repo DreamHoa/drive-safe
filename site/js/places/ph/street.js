@@ -1,3 +1,4 @@
+// Pieces the three roads share: houses with their signs, poles and cables, bunting, posts.
 import * as THREE from '../../../lib/three.module.js';
 import * as T from '../../models/kit/tex.js';
 import { small, box, piece } from '../kit/ground.js';

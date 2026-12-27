@@ -1,3 +1,4 @@
+// Puts trees into a tile, and swaps in the full models close to the car.
 import * as THREE from '../../../lib/three.module.js';
 import { NEAR_X } from '../../models/trees/grow.js';
 import * as ROAD from '../../sim/road.js';

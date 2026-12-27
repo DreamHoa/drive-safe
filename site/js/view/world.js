@@ -1,3 +1,4 @@
+// The picture as a whole: loads everything, sets up a scene, and in every frame calls the parts in their order.
 import * as THREE from '../../lib/three.module.js';
 import { setPlates } from '../models/cars/vehicle.js';
 import { FILES as MODELS, loadModels } from '../models/index.js';

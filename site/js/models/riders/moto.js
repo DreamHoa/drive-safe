@@ -1,10 +1,10 @@
 // Motorcycle with a rider.
 import * as THREE from '../../../lib/three.module.js';
-import { M, keep, blob, std, sprite } from '../kit/materials.js';
+import { M, keep, blob, std, sprite, aim } from '../kit/materials.js';
 import { paint } from '../kit/paint.js';
 import { rb, tube, V3, mesh, box } from '../kit/shape.js';
 import { person } from '../people/body.js';
-import { thinWheel, helmet, aim } from './parts.js';
+import { thinWheel, helmet } from './parts.js';
 
 export default function moto(a) {
   const g = new THREE.Group(), body = paint(a.dark ? 0x111214 : [0x8f1d1a, 0x1b1d20, 0x23508a, 0xc4c8ca][a.id % 4]), W = [thinWheel(g, -0.68, 0.3, 0.1), thinWheel(g, 0.62, 0.3, 0.12)], P = (geo, m, x, y, z, rx = 0) => { const q = mesh(geo, m, x, y, z); q.rotation.x = rx; g.add(q); return q; };

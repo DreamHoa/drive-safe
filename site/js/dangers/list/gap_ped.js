@@ -1,3 +1,4 @@
+// 停着的车之间走出行人
 import { add, byID, gapTo } from '../../sim/around.js';
 import { KMH } from '../../sim/ego.js';
 import { range, rnd } from '../../sim/random.js';

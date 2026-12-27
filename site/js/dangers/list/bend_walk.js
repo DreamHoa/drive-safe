@@ -1,3 +1,4 @@
+// 弯道后面有人在路上走
 import { leader, byID, gapTo } from '../../sim/around.js';
 import { range, rnd } from '../../sim/random.js';
 import { cancel, live } from '../kit/live.js';

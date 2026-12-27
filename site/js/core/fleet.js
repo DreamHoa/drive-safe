@@ -1,3 +1,4 @@
+// Vehicles: reads models/fleet.json. Which kinds there are, how many of each drive where, which file and colour one car gets.
 import { readTable } from './table.js';
 
 export const FLEET = await readTable('fleet.json'), KINDS = FLEET.kinds, FILES = FLEET.files;

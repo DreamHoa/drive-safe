@@ -1,3 +1,4 @@
+// Mango and rain trees.
 import * as T from '../../../models/kit/tex.js';
 import { Strips, rr, V, merge, TAU, sm } from '../kit.js';
 import { RIGHT, trunk, WOOD } from './parts.js';

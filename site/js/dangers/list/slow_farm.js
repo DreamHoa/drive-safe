@@ -1,3 +1,4 @@
+// 前面有慢吞吞的农用车
 import { leader, add, byID, gapTo } from '../../sim/around.js';
 import { rnd, range } from '../../sim/random.js';
 import { cancel, live } from '../kit/live.js';

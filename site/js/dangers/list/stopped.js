@@ -1,3 +1,4 @@
+// 看不清的前方停着一辆车
 import { laneOf, add, byID, gapTo } from '../../sim/around.js';
 import { range, rnd } from '../../sim/random.js';
 import { carKind } from '../../sim/rules.js';

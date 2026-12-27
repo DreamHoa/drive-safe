@@ -1,3 +1,4 @@
+// 前车变慢，旁边盲区里正好有车
 import { laneOf, add, byID } from '../../sim/around.js';
 import { G } from '../../sim/ego.js';
 import { rnd, pick, range, clamp } from '../../sim/random.js';

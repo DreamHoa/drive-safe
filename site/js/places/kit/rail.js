@@ -1,3 +1,4 @@
+// Guard rail.
 import * as THREE from '../../../lib/three.module.js';
 import { mergeG } from '../../models/kit/shape.js';
 import { piece, small, box } from './ground.js';

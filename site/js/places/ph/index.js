@@ -1,3 +1,9 @@
+// The Philippines: expressway near Metro Manila, a Manila street, a provincial road. What is handed over: ../index.js
+// Metres; forward is -z (z = -s), x to the right, 0 = middle of the default lane; lanes, kerbs, barriers and the junctions every 240 m
+// are exactly where the simulation expects them. One tile is 420 m (hwy) or 240 m (city, rural). There are two different tiles, A and
+// B, laid alternately, so the view repeats after 840 or 480 m; both divide the distances after which the simulation wraps around.
+// Models are drawn as instances. Their pictures carry baked corner shading and dirt; the alpha channel marks paint that may be
+// recoloured, so the same building can be cream here and mint there.
 import * as THREE from '../../../lib/three.module.js';
 import { bendMarks } from './bends.js';
 import { cityTile } from './city.js';

@@ -1,3 +1,4 @@
+// 前方货车掉落货物
 import { laneOf, gapTo, dirOf, byID, add } from '../../sim/around.js';
 import { G } from '../../sim/ego.js';
 import { range } from '../../sim/random.js';

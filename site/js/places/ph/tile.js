@@ -1,3 +1,4 @@
+// One stretch of road that is being filled: put a thing, grow a plant, hang a sign or a cable; done() joins everything.
 import * as THREE from '../../../lib/three.module.js';
 import * as T from '../../models/kit/tex.js';
 import { piece } from '../kit/ground.js';

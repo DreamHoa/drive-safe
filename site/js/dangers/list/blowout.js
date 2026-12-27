@@ -1,3 +1,4 @@
+// 前面或旁边的车爆胎
 import { gapTo, byID, shift } from '../../sim/around.js';
 import { range, rnd } from '../../sim/random.js';
 import { cancel, live } from '../kit/live.js';

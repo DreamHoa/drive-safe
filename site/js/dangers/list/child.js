@@ -1,3 +1,4 @@
+// 皮球滚出，孩子从车缝里追出来
 import { add, byID, gapTo } from '../../sim/around.js';
 import { onRoad, nearest, way, startle, room } from '../kit/basic.js';
 import { cancel, live } from '../kit/live.js';

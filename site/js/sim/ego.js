@@ -1,3 +1,4 @@
+// The player's car: engine, brakes, tyres, steering.
 import { curve } from './road.js';
 
 export const G = 9.81;

@@ -1,3 +1,4 @@
+// Changes three.js itself: bends, headlights, street lamps, haze.
 import * as THREE from '../../lib/three.module.js';
 import { NODES, LAND, LIFT, LINE, LINE0, STREET } from './course.js';
 
