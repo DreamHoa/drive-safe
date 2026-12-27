@@ -44,7 +44,7 @@ vec3 roadPlace(vec3 p){
   if (modelMatrix[3].y > ${LIFT / 2}.) return p - vec3(0., ${LIFT}., 0.);
   vec3 pn = ROAD_PIN; if (pn.z > 0. && uRoad0.z > 0.) {
     vec3 q = (modelMatrix * vec4(pn.x, 0., pn.y, 1.)).xyz; vec2 c, h, lim, c1, h1, l1; roadLine(-q.z, c, h, lim); float x = roadSide(q.x, lim);
-    if (pn.z > .5) { roadLine(-q.z + 6., c1, h1, l1); float k = (h1.x * h.y - h1.y * h.x) / 6.; if (pn.z < 8. && k * x > .5) return vec3(0., -900., 0.); x += sign(x) * max(0., k * sign(x)) * pn.z * pn.z * .5; } // where a bend is so tight that small houses on its inside would run into each other they are left out; inside a bend a long front stands back, or its ends would reach over the kerb
+    if (pn.z > .5) { roadLine(-q.z + 6., c1, h1, l1); float k = (h1.x * h.y - h1.y * h.x) / 6.; if (pn.z < 8. && k * x > .4) return vec3(0., -900., 0.); x += sign(x) * max(0., k * sign(x)) * pn.z * pn.z * .5; } // where a bend is so tight that small houses on its inside would run into each other they are left out; inside a bend a long front stands back, or its ends would reach over the kerb
     vec3 v = roadSpin(p - vec3(q.x, 0., q.z), h); return vec3(c.x + h.y * x + v.x, v.y + roadRise(-q.z), c.y + h.x * x - uRoad0.x + v.z);
   }
   return roadBend(p);

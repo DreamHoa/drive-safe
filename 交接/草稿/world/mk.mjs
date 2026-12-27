@@ -12,4 +12,5 @@ Object.assign(s,{hw:{s:10085,cars:hw},rw:{env:"rural",s:1935,cars:ru},cw:{env:"c
 Object.assign(s,{Lr3:{...s.r3,side:'L'},Lc3:{...s.c3,side:'L'},Lh3:{...s.h3,side:'L'},Lrw:{...s.rw,side:'L'}});
 for(const k of ['h3','r3','c3','p3','r3w'])s[k+'rep']={...s[k],rep:1,ego:{psi:s[k].env==='hwy'?0:.02}};
 for(const k of ['r2n','r3w'])s[k].big=1;
+Object.assign(s,{c1w:{...s.c1,look:'rain'}});delete s.r3w.big;
 fs.writeFileSync('sc.json',JSON.stringify(s));
