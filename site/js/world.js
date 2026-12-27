@@ -59,7 +59,7 @@ THREE.ShaderLib.sprite.fragmentShader = THREE.ShaderLib.sprite.fragmentShader.re
 // Headlamps: two real cones from the two lamps, fixed to the car body. Only two liberties: what faces the lamps from close by would
 // blind a camera, so its light is held back softly (a pale car at 7 m keeps its shape), and road paint throws light back.
 THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace('getSpotLightInfo( spotLight, geometryPosition, directLight );', `getSpotLightInfo( spotLight, geometryPosition, directLight );
-    { float e = max(directLight.color.r, .001); directLight.color *= mix(1., 1. / (1. + e / 1.7), smoothstep(.12, .5, dot(geometryNormal, directLight.direction)));
+    { float e = directLight.color.r * dot(diffuseColor.rgb, vec3(.3, .6, .1)); directLight.color *= 1.12 * mix(1., 1. / (1. + e * .8), smoothstep(.12, .5, dot(geometryNormal, directLight.direction)));
     #ifdef RETRO
       directLight.color *= 2.2; // glass beads in the paint
     #endif
@@ -68,7 +68,7 @@ THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begi
   if (uStreet.x > 0.) { // street lamps every 30 m on both kerbs, and the light that falls out of the shops: x lamps, y side of the road, z shops
     vec3 at = cameraPosition + geometryPosition * mat3(viewMatrix); IncidentLight lamp; lamp.visible = true; float dz = (fract(at.z / 30.) - .5) * 30.;
     for (int i = 0; i < 2; i++) { vec3 l = vec3((i == 0 ? 2.5 : -12.4) * uStreet.y - at.x, 8.5 - at.y, -dz); float d = length(l), fade = 1. - abs(dz * dz * dz) / 3375.; l /= d;
-      lamp.color = vec3(1., .67, .37) * uStreet.x * smoothstep(-.15, .3, l.y) * (.25 + .75 * max(l.y, 0.) * max(l.y, 0.)) * 150. / (d * d + 8.) * fade; lamp.direction = normalize((viewMatrix * vec4(l, 0.)).xyz); RE_Direct( lamp, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); }
+      lamp.color = vec3(1., .67, .37) * uStreet.x * smoothstep(-.15, .3, l.y) * (.25 + .75 * max(l.y, 0.) * max(l.y, 0.)) * 270. / (d * d + 14.) * fade; lamp.direction = normalize((viewMatrix * vec4(l, 0.)).xyz); RE_Direct( lamp, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); }
     float x = at.x * uStreet.y, gap = x > -4.95 ? 11.4 - x : x + 21.3; if (gap > .15 && at.y < 3.) reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1., .9, .76) * uStreet.z * exp(-gap / 3.2) * (.55 + .45 * sin(at.z * .83) * sin(at.z * .31)) * max(.2, dot(geometryNormal, viewMatrix[1].xyz));
   }
   #endif`;
@@ -211,7 +211,7 @@ export class World {
   lightAt(z) { const d = this.P.sun; this.sun.target.position.set(0, 0, z - 32); this.sun.position.set(d.x * 120, d.y * 120, z - 32 + d.z * 120); }
   skyParams(p) { const u = this.skyU; for (const k of COL) u[k].value.copy(p[k]); u.sun.value.copy(p.sun); u.night.value = p.night; u.disc.value = p.disc; const T0 = (q) => (q.t?.isTexture ? q.t : this.tx[q.t] || this.tx.sky_day); u.ta.value = T0(p.pa); u.tb.value = T0(p.pb); u.va.value.copy(p.pa.v); u.vb.value.copy(p.pb.v); u.yaw.value.set(p.pa.yaw, p.pb.yaw); u.mx.value = p.mix; }
   buildLights() {
-    this.sun = new THREE.DirectionalLight(0xffffff, 3); this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); const c = this.sun.shadow.camera; c.left = -46; c.right = 46; c.top = 46; c.bottom = -46; c.near = 1; c.far = 260; this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.05; this.scene.add(this.sun, this.sun.target); this.town = new THREE.HemisphereLight(0xffd9ae, 0x8a7a68, 0); this.scene.add(this.town); this.scene.fog = new THREE.FogExp2(0xffffff, 0.001);
+    this.sun = new THREE.DirectionalLight(0xffffff, 3); this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); const c = this.sun.shadow.camera; c.left = -46; c.right = 46; c.top = 46; c.bottom = -46; c.near = 1; c.far = 260; this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.05; this.scene.add(this.sun, this.sun.target); this.town = new THREE.HemisphereLight(0xffd9ae, 0x8a7a68, 0); this.scene.add(this.town); this.scene.fog = new THREE.FogExp2(0xffffff, 0.001); this.scene.userData.fx = this.fx; /* props.js reads the wet-road reflection from here */
     this.heads = [-0.62, 0.62].map((x) => { const s = new THREE.SpotLight(0xfff0dc, 0, 170, 0.62, 0.9, 1.1); s.position.set(x, 0.72, -2.3); s.target.position.set(x * 1.4 + 0.5, -0.35, -36); return s; });
     this.headG = new THREE.Group(); for (const s of this.heads) this.headG.add(s, s.target); this.scene.add(this.headG); // apart from the car body: hiding a light would recompile every material
   }
