@@ -397,6 +397,7 @@ function details(w, cam, kind) { w.phM.near.value = kind === 0 ? 1 : 0; // befor
 }
 // give everything back. build() may be called again after another load().
 export function free(w) {
-  for (const n in PLANT) { const t = PLANT[n]; for (const q of t.inst || []) { w.scene.remove(q); q.dispose(); } t.near?.dispose(); t.far.dispose(); delete PLANT[n]; } if (w.phM) for (const n in w.phM) { const m = w.phM[n]; if (!m.isMaterial) continue; w.ground.delete(m); for (const f of ['map', 'normalMap']) if (!(m[f] && Object.values(TX).includes(m[f]))) m[f]?.dispose(); m.dispose(); } delete w.phM; for (const n in TX) { TX[n].dispose(); delete TX[n]; } for (const n in GEO) { GEO[n].dispose(); delete GEO[n]; } ready = null;
+  for (const n in PLANT) { const t = PLANT[n]; for (const q of t.inst || []) { w.scene.remove(q); q.dispose(); } t.near?.dispose(); t.far.dispose(); delete PLANT[n]; } if (w.phM) for (const n in w.phM) { const m = w.phM[n]; if (!m.isMaterial) continue; w.ground.delete(m); for (const f of ['map', 'normalMap']) if (!(m[f] && (Object.values(TX).includes(m[f]) || m[f] === w.m.tuft.map))) m[f]?.dispose(); // the grass picture belongs to world.js
+      m.dispose(); } delete w.phM; for (const n in TX) { TX[n].dispose(); delete TX[n]; } for (const n in GEO) { GEO[n].dispose(); delete GEO[n]; } ready = null;
 }
 export { loadPH as load };
