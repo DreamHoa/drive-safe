@@ -2,6 +2,7 @@
 import * as THREE from '../lib/three.module.js';
 
 let seed = 7;
+export const reseed = (n) => { seed = n; }; // for pictures that have to come out the same twice
 export const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 export const rr = (a, b) => a + (b - a) * rand();
 export const choose = (l) => l[Math.floor(rand() * l.length)];
