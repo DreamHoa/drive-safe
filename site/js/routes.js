@@ -49,6 +49,7 @@ export function approach(S) {
   if (S.env !== 'city') {
     if (S.dist < S.linkAt) return;
     if (dir && !S.ev && !S.hit && (S.env !== 'hwy' || Math.abs(e.x - 3.75) < 1.35)) S.exitTo = 'city';
+    if (dir && !S.exitTo) S.missedUntil = S.t + 2.5;
     S.linkAt += S.env === 'hwy' ? 2100 : 1200;
     S.route = 0;
     return;
@@ -58,7 +59,7 @@ export function approach(S) {
   const x = dir < 0 ? ENVS.city.lanes[0] : 0;
   const ph = S.country === 'ph', speed = ph && dir > 0 ? 3.8 : 5.3;
   const aligned = Math.abs(x - e.x) < 0.85 && Math.abs(e.psi) < 0.22;
-  if (d < 0 || S.ev) { S.route = 0; S.routeNote = ''; return; }
+  if (d < -0.1 || S.ev) { S.missedUntil = S.t + 2.5; S.route = 0; S.routeNote = ''; return; }
   if (!aligned) { S.routeNote = ph ? '请回到本车道' : '请进入转弯侧车道'; return; }
   const wait = phase(S, c).main !== 'green' ? '等绿灯' : priority(S, dir, c);
   const target = wait ? 0 : speed;

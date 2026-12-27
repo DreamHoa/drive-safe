@@ -5,7 +5,7 @@ import * as CARS from './models.js';
 import { buildCabin, mergeG, bar } from './cabin.js';
 import { Surround } from './reflect.js';
 import * as ROAD from './road.js';
-import { displayLights } from './signal-model.js';
+import { displayLights, displayLink } from './signal-model.js';
 import { BUS_STOP } from './street-sites.js';
 const { M, build, egoHood, loadModels, FILES, BASE, rb, mesh: part } = CARS;
 
@@ -604,7 +604,7 @@ export class World {
   sync(S, dt, time) {
     if (this.to) { this.k = Math.min(1, this.k + dt / this.secs); const k = this.k * this.k * (3 - 2 * this.k), a = this.from, b = this.to; for (const q of NUM) this.P[q] = a[q] + (b[q] - a[q]) * k; for (const q of COL) this.P[q].copy(a[q]).lerp(b[q], k); this.P.sun.copy(a.sun).lerp(b.sun, k).normalize(); this.P.pa = a.pa; this.P.pb = b.pa; this.P.mix = k; const sw = k > 0.5 && this.look !== this.next; if (sw) this.look = this.next; this.applyLook(sw); if (this.k >= 1) this.to = null; }
     if (S.side && S.side !== this.side) this.setSide(S.side); const sd = this.sd, e = S.ego; this.line(e.s); this.lightAt(-e.s); const z = -e.s, ex = e.x * sd, yaw = (e.psi + (e.beta || 0)) * sd, P = this.P, C = this.cam, b = (f, p) => Math.sin(time * f + p); this.time = time;
-    displayLights(this, S);
+    displayLights(this, S); displayLink(this, S);
     // Weight transfer of a well-damped saloon: the nose dips when braking (and rocks back once as the car stops), squats
     // when pulling away, leans out of a lane change. Only a faint slow float otherwise, no buzz.
     const soft = this.calm ? 0.35 : 1, rough = this.env === 'rural' ? 1.5 : 1, hy = this.calm ? 0 : (b(7.3, 0) + b(11.9, 1) * 0.5) * Math.min(1, e.v / 30) * 0.0009 * rough, pitch = (this.pitch = this.spring(this.sway.pitch, e.a * (e.a < 0 ? 0.0046 : 0.0044) * soft, 1.5, 0.62, dt)), roll = (this.roll = this.spring(this.sway.roll, e.ay * 0.0062 * soft, 1.7, 0.7, dt));

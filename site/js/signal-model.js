@@ -59,3 +59,43 @@ export function displayLights(world, S) {
     }));
   });
 }
+
+// A roadside destination board at the transition to the city. The text
+// faces the driver even in mirrored left-hand traffic.
+function board(world, ph) {
+  const g = new THREE.Group();
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.08, 3.6, 10), world.m.post);
+  pole.position.y = 1.6; g.add(pole);
+  const canvas = document.createElement('canvas');
+  canvas.width = 512; canvas.height = 192;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = ph ? '#086340' : '#11508a'; ctx.fillRect(0, 0, 512, 192);
+  ctx.strokeStyle = ctx.fillStyle = '#fff'; ctx.lineWidth = 7;
+  ctx.strokeRect(10, 10, 492, 172);
+  ctx.font = 'bold 90px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(ph ? 'CITY' : '城区', 184, 126);
+  ctx.save(); ctx.translate(396, 98); ctx.scale(world.sd, 1); ctx.lineWidth = 15;
+  ctx.beginPath(); ctx.moveTo(-40, 46); ctx.lineTo(40, -34);
+  ctx.moveTo(-20, -34); ctx.lineTo(40, -34); ctx.lineTo(40, 26);
+  ctx.stroke(); ctx.restore();
+  const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace;
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.2),
+    new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: 0x999999 }));
+  face.position.set(0, 3.12, 0.09); g.add(face);
+  world.scene.add(world.loose(g));
+  return g;
+}
+
+export function displayLink(world, S) {
+  const signs = world.linkSigns ??= {};
+  for (const g of Object.values(signs)) g.visible = false;
+  if (S.level !== 'natural' || S.env === 'city' || !Number.isFinite(S.linkAt)) return;
+  const d = S.linkAt - S.dist;
+  if (d > 380 || d < 0) return;
+  const key = S.country + S.side;
+  const g = signs[key] ??= board(world, S.country === 'ph');
+  g.visible = true;
+  const hwy = S.env === 'hwy';
+  g.scale.setScalar(hwy ? 1.4 : 0.86);
+  world.put(g, S.ego.s + d - 20, hwy ? 9.55 : S.country === 'ph' ? 3.55 : 4.5, 0, 0);
+}

@@ -279,7 +279,7 @@ const film = [], RATE = 0.05, FILM = 15, CLIPS = 10, LIVE = ['s', 'x', 'y', 'h',
 let filmT = 0, rp = null;
 function roll() { // whatever has not changed since the last snapshot is shared with it
   const e = S.ego, m = new Map(), old = film.at(-1)?.m; for (const a of S.actors) { if (a.hidden || a.s - e.s > 420 || a.s - e.s < -160) continue; const p = old?.get(a.id); m.set(a.id, p && LIVE.every((k) => p[k] === a[k]) ? p : { ...a }); }
-  film.push({ t: S.t, m, ego: { ...e }, set: S.set, scrape: S.scrape, spray: S.spray, look: inp.look || 0 }); while (film[0].t < S.t - FILM) film.shift();
+  film.push({ t: S.t, dist: S.dist, linkAt: S.linkAt, m, ego: { ...e }, set: S.set, scrape: S.scrape, spray: S.spray, look: inp.look || 0 }); while (film[0].t < S.t - FILM) film.shift();
 }
 function keep(r) { // cut the seconds around this danger out of the film
   if (r.id && !r.rear && snap && !(r.how === 'crash' && S.hit.rear)) study(r); const k = kept.get(r) ?? {}; kept.set(r, k); if (k.clip) return;
@@ -295,7 +295,7 @@ const mix = (a, b, k) => a + (b - a) * k, TWO = Math.PI * 2, bend = (a, b, k) =>
 function between(A, B, k) { // the drive at a moment between two snapshots
   const d = B.ego.s - A.ego.s, j = Math.abs(d) > 100 ? Math.round(d - A.ego.v * (B.t - A.t)) : 0, ego = { ...A.ego }; for (const q of ['x', 'v', 'psi', 'vy', 'beta', 'st', 'p', 'th', 'a', 'ay', 'rpm']) ego[q] = mix(A.ego[q], B.ego[q], k); ego.s = mix(A.ego.s, B.ego.s - j, k);
   const actors = []; for (const [id, a] of A.m) { const b = B.m.get(id); if (!b || a === b) { actors.push(a); continue; } const o = { ...a }; for (const q of ['x', 'y', 'u', 'sway', 'open', 'spin']) if (typeof a[q] === 'number' && typeof b[q] === 'number') o[q] = mix(a[q], b[q], k); o.s = mix(a.s, b.s - j, k); o.h = bend(a.h, b.h, k); actors.push(o); }
-  return { t: mix(A.t, B.t, k), env: rp.c.env, country: rp.c.country, level: rp.c.level, lightOffset: rp.c.lightOffset, look: rp.c.look, side: S.side, ego, actors, set: A.set, scrape: A.scrape, spray: A.spray, ev: null, hit: null };
+  return { t: mix(A.t, B.t, k), linkAt: A.linkAt, dist: mix(A.dist, B.dist, k), env: rp.c.env, country: rp.c.country, level: rp.c.level, lightOffset: rp.c.lightOffset, look: rp.c.look, side: S.side, ego, actors, set: A.set, scrape: A.scrape, spray: A.spray, ev: null, hit: null };
 }
 function replay(r, back) {
   const c = r && kept.get(r)?.clip; if (!c) return; rp = { r, c, back, t: c.from, on: true, slow: false, view: 'seat', first: true, dirty: true, moved: false };
@@ -410,6 +410,11 @@ let hudT = 0;
 function intersectionHUD() {
   const panel = $('junction'), lamp = $('phase'), note = $('route-note');
   const city = isCity(S), open = optionsOpen(S), warning = S.t < S.redUntil;
+  if (S.t < S.missedUntil && !warning && !S.hit) {
+    panel.hidden = false; lamp.hidden = $('routes').hidden = true;
+    note.hidden = false; note.textContent = '错过转向点，继续直行';
+    return;
+  }
   const d = city ? distanceToLine(S) : S.linkAt - S.dist;
   panel.hidden = !!S.hit || leaving > 0 || !(open || S.turn || warning || city && d <= 105 && d > -3);
   if (panel.hidden) return;
@@ -442,10 +447,25 @@ function hud(dt) {
   if ((hudT -= dt) > 0) return; hudT = 0.12; if (!demo) { bendHint(); intersectionHUD(); } $('l-abs').dataset.on = e.abs ? 1 : 0; $('l-skid').dataset.on = !e.abs && e.skid > 0.25 ? 1 : 0; if ((S.set !== null) !== ($('b-cruise').getAttribute('aria-pressed') === 'true')) $('b-cruise').setAttribute('aria-pressed', String(S.set !== null));
   $('clean').textContent = `无事故 ${((trip.clean + S.dist - (S.counted || 0)) / 1000).toFixed(1)} 公里`; const f = opt.gap && !S.turn ? leader(S) : null, ok = f && f.gap < 180 && f.gap > 0; $('gap').hidden = !ok; if (ok) { const r = kmh(f.rel); $('g-m').textContent = f.gap.toFixed(0) + ' 米'; $('g-s').textContent = e.v > 3 ? f.head.toFixed(1) + ' 秒' : ''; $('g-r').textContent = Math.abs(r) < 2 ? '同速' : r > 0 ? `你快 ${r} km/h` : `你慢 ${-r} km/h`; $('gap').dataset.near = e.v > 8 && f.head < 1 ? 1 : 0; }
 }
+function menuDriver(dt) {
+  const f = leader(S), v = S.ego.v;
+  let target = ENVS[S.env].start / 3.6;
+  if (f && f.gap < 60) target = clamp(v - f.rel + (f.gap - 5 - v) * 0.4, 0, target);
+  if (isCity(S)) {
+    const d = distanceToLine(S), light = phase(S, upcoming(S.ego.s)).main;
+    if (d >= 0 && (light === 'red' || light === 'amber' && d > v * v / 7)) {
+      target = Math.min(target, Math.sqrt(3.2 * Math.max(0, d - 2)));
+    }
+  }
+  const brake = clamp((v - target) * 0.18, 0, 0.6);
+  S.set = target;
+  advance(dt, { thr: 0, brk: brake, steer: 0, analog: true });
+  if (S.state === 'done') startDemo();
+}
 function frame(stamp) {
   requestAnimationFrame(frame); let dt = Math.min(0.1, (stamp - last) / 1000 || 0.016); last = stamp; if (dt < 0) dt = 0.016; // up to 0.1 s so slow computers still run in real time
   if (!S || mode === 'load') return; if (mode === 'retry-ready') { pads(); if (idle++ % 6 === 0) { world.sync(S, 0.0001, time); world.render(); } return; } const i = input(dt); if (mode === 'replay') { play(dt); think(4); return; } if (mode === 'pause' || mode === 'summary' || mode === 'debrief') think(10); if (mode === 'pause') return;
-  if (mode === 'run') { advance(dt, i); time += dt; snd.update(S, { on: true, sd: sd(), head: world.head?.x ? world.head.x * sd() : 0, horn: i.horn, wet: world.P?.rain }); hud(dt); journey(dt); if (S.hit) think(7); if (S.state === 'done') crashed(); } else if (demo) { S.set ??= S.ego.v; const f = leader(S); S.set = f && f.gap < 60 ? Math.min(S.set, S.ego.v - f.rel) : ENVS[S.env].start / 3.6; advance(dt, { thr: 0, brk: 0, steer: 0 }); if (S.state === 'done') startDemo(); time += dt; } else { if (idle++ % 6) return; dt = 0.0001; }
+  if (mode === 'run') { advance(dt, i); time += dt; snd.update(S, { on: true, sd: sd(), head: world.head?.x ? world.head.x * sd() : 0, horn: i.horn, wet: world.P?.rain }); hud(dt); journey(dt); if (S.hit) think(7); if (S.state === 'done') crashed(); } else if (demo) { menuDriver(dt); time += dt; } else { if (idle++ % 6) return; dt = 0.0001; }
   if (mode === 'run') { slow += stamp - (frame.p || stamp); if (++frames === 45) { const ms = slow / 45; if (ms > 22 && world.quality > 0.4) { world.quality *= 0.8; world.resize(innerWidth, innerHeight); } else if (ms > 30 && !world.lite) world.lite = true; frames = slow = 0; } } frame.p = stamp; // before drawing: a new size empties the picture
   world.sync(S, dt, time); world.render();
 }

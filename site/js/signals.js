@@ -1,21 +1,24 @@
 // Shared by the road, the driver model, the display and replay. All times are
 // simulation seconds. Neighbouring lights are offset, even across the road wrap.
-export const CROSS = 240, WRAP = 16800;
+import { WRAP } from './road.js';
+export { WRAP };
+export const CROSS = 240;
+const blocks = WRAP / CROSS;
 export const stopLine = S => S.country === 'ph' ? 8.5 : 14.6;
 export const isCity = S => S.env === 'city' && S.level === 'natural';
 export const nearest = s => Math.round(s / CROSS) * CROSS;
 export const upcoming = s => Math.ceil((s - 0.01) / CROSS) * CROSS;
 
 export function phase(S, centre) {
-  const block = ((centre / CROSS) % 70 + 70) % 70;
+  const block = ((centre / CROSS) % blocks + blocks) % blocks;
   const t = (S.t + S.lightOffset + block * 29) % 46;
   return { t, main: t < 24 ? 'green' : t < 27 ? 'amber' : 'red',
     side: t < 30 || t >= 43 ? 'red' : t < 40 ? 'green' : 'amber' };
 }
 
 export function atJunction(S) {
-  const d = nearest(S.ego.s) - S.ego.s;
-  return d >= -22 && d < Math.max(105 + stopLine(S) + 2.5, S.ego.v * 6.5);
+  const s = S.ego.s;
+  return Math.abs(nearest(s) - s) < 22 || upcoming(s) - s < Math.max(105 + stopLine(S) + 2.5, S.ego.v * 6.5);
 }
 
 // Act on the front bumper, not the vehicle centre. Once committed at amber,
