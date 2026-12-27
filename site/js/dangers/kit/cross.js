@@ -11,8 +11,12 @@ export function clash(S, s, x0, u, to = -99) {
     if (b.u < 0.8) return d < r + 1; if ((d + r) / b.u < (x0 - near) / u) return false; return d - r < b.u * 0.6 + (b.u * b.u) / 12 + 2;
   });
 }
-// The moment for whoever waits at the roadside: 0 not yet (a car in the way, or the player cannot see this spot yet), 1 now, -1 there was always a car in the way, not this time. R: room(S, E, …) of this danger.
-export function ready(S, E, a, R, u, to) { const g = gapTo(S, a), R0 = R / E.vary; if (g >= R && (E.fake || g > R0 * 1.35 || rnd(S) > 0.012)) return 0; /* sometimes a little early: more moments without a car in the way */ if (E.fake || (inSight(S, a) && !clash(S, a.s, a.x - a.l / 2, u, to))) return 1; return g < R0 * 0.96 ? -1 : 0; }
+// The moment for whoever is about to cross: 0 not yet (a car in the way), 1 now, -1 there was always a car in the way, not this time.
+// g: metres to the player, R: where it happens this time, R0: where it may happen at the latest, more or less; ok(): the way is clear.
+// Sometimes a little early, and early rather than not at all: more moments without a car in the way, never a later one.
+export function when(S, E, g, R, R0, ok) { if (g >= R && (E.fake || g > R0 * 1.4 || rnd(S) > (g < R0 * 1.15 ? 0.1 : 0.02))) return 0; if (E.fake || ok()) return 1; return g < R0 * 0.96 ? -1 : 0; }
+// The same for whoever stands at the roadside, and only once the player can see this spot. R: room(S, E, …) of this danger.
+export const ready = (S, E, a, R, u, to) => when(S, E, gapTo(S, a), R, R / E.vary, () => inSight(S, a) && !clash(S, a.s, a.x - a.l / 2, u, to));
 // Everybody else brakes for someone on the way into their lane, not only for who is in it already.
 export function heed(S) {
   const l = S.actors.filter((a) => (a.role === 'crosser' || (a.role === 'rider' && a.script)) && a.solid && !a.hidden && Math.abs(Math.sin(a.h)) > 0.5 && a.kind !== 'door');
