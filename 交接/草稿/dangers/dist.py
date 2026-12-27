@@ -13,6 +13,7 @@ W2=lambda d,**k:[['water',.2,d,{'l':18,**k}]]
 SP=dict(sp={'x':0,'ds':0,'w':1.8,'v':18})
 sets={
  'w3':rur('rain',[W2(75),W2(50)])+hw('rain',[W2(75),W2(50)])+rur('rain',[W2(16)],[400,400,800,450])+rur('night',[W2(40)]),
+ 'w4':rur('rain',[W2(50)])+rur('rain',[W2(16)],[400,400,800,450])+hw('rain',[W2(60)])+rur('night',[PR(43),PP(55),PC(43)]),
  'wt':rur('rain',[W2(75),W2(35)+[['suv',0,75]]])+hw('rain',[W2(60,**SP)+[['suv',.2,60,{'u':18}]],W2(28)])+rur('rain',[W2(16)],[400,400,800,450])+rur('overcast',[W2(60)]),
  'rk':rur('day',[RK(115)])+hw('dusk',[RK(103,0)+V(103,0)[:2]])+rur('rain',[WT(100),RK(70)])+rur('dusk',[RK(80),PC(65)]),
  'c2':rur('day',[PR(13)],[500,420,500,281])+hw('day',[V(95,0)])+rur('night',[PC(43),PC(60)])+rur('fog',[PC(37),PC(45)]),
