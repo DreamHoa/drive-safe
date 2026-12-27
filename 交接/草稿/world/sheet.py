@@ -1,5 +1,6 @@
+# sheet.py out.png cols width file...
 import sys
 from PIL import Image
-ns=sys.argv[1].split(','); o=Image.new('RGB',(1920,540*((len(ns)+1)//2)))
-for i,n in enumerate(ns): o.paste(Image.open(f'a/{n}.png').convert('RGB').resize((960,540)),((i%2)*960,(i//2)*540))
-o.save('a/x.png')
+o,c,w=sys.argv[1],int(sys.argv[2]),int(sys.argv[3]); a=[Image.open(f).convert('RGB') for f in sys.argv[4:]]
+a=[i.resize((w,i.height*w//i.width),Image.LANCZOS) for i in a]; h=max(i.height for i in a); r=-(-len(a)//c)
+s=Image.new('RGB',(w*c,h*r)); [s.paste(x,((i%c)*w,(i//c)*h)) for i,x in enumerate(a)]; s.save(o)
