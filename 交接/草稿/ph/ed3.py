@@ -82,3 +82,7 @@ rep("t.sign('small14', 7.32, 2.3, 77,","t.sign('small14', 7.41, 1.98, 77,"); rep
 rep("  if (A) t.put('foot',","  for (let i = 0; i < 12; i++) { const s = i % 2 ? 1 : -1; t.poolL.push(new THREE.PlaneGeometry(6, 9).rotateX(-R90).translate(s > 0 ? 6.6 : -16.6, 0.17, -100 + i * 18 + rr(-4, 4))); }\n  if (A) t.put('foot',")
 rep("R('r4', -83, 14, { turn: -0.1 });","R('r4', -83, 14, { turn: -0.1 }); for (const [x, z] of [[8.6, 10.4], [8.4, -47], [-11.6, 52], [11, 27], [-14, 17]]) t.poolL.push(new THREE.PlaneGeometry(7, 9).rotateX(-R90).translate(x, 0.05, z));")
 open(f,'w').write(s)
+s=open(f).read()
+rep("ln(cr*3.,.017)*smoothstep(.42,.5,","ln(cr*3.,.017)*${f(o.crack ?? 1)}*smoothstep(.42,.5,"); rep("float seam=ln(","al*=${f(o.crack ?? 1)}; float seam=ln(") if False else None
+rep("zmod: 2400, patch: 0.012 }","zmod: 2400, patch: 0.012, crack: 0.4 }"); rep("k.hwy = roadMat(w, 'asphalt', { color: 0xf0f1f4","k.hwy = roadMat(w, 'asphalt', { color: 0xd6d8dc")
+open(f,'w').write(s)
