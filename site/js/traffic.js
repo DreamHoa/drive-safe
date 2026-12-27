@@ -2,6 +2,7 @@
 // Metres and seconds: s = forward along the road, x = to the right of the default lane.
 // Headings: 0 = forward, positive = right.
 import { G, KMH, EGO } from './ego.js';
+import { stopAt } from './street-sites.js';
 import { curve } from './road.js';
 import { KINDS, colorsOf, sizeOf, mix, hasty, plainList } from './fleet.js';
 
@@ -196,12 +197,24 @@ export function populate(S, first) {
     const end = e.s + F; S.pk ??= e.s + 25;
     while (S.pk < end) {
       const c = Math.abs(S.pk - Math.round(S.pk / CROSS) * CROSS), r = rnd(S);
+      // Keep the signed stop open, even on a block without a waiting bus.
+      if (S.level === 'natural') {
+        const i = Math.round(S.pk / CROSS), stop = i * CROSS + stopAt(S.country, i);
+        if (Math.abs(S.pk - stop) <= 11) {
+          const bus = kindOf(S, 'bus');
+          if (bus && r < (K.zone ? 0.48 : 0.36) && stop > e.s + 20) {
+            add(S, { kind: bus, s: stop, x: K.x, role: 'parked', atStop: true, ind: 1 });
+          }
+          S.pk = stop + range(S, 12, 16);
+          continue;
+        }
+      }
       if (K.zone) { if (c > 18 && r < K.share && Math.sin(S.pk / 19) + Math.sin(S.pk / 47) > -0.2) { const tri = rnd(S) < 0.3 && kindOf(S, 'trike'); add(S, { kind: tri || carKind(S), x: K.x + (tri ? range(S, -0.25, 0.3) : range(S, -0.04, 0.06)), s: S.pk, role: 'parked' }); } } // on and off, with tricycles among them
-      else if (c > 40 && r < 0.13) { add(S, { kind: kindOf(S, 'bus') || carKind(S), x: K.x + 0.03, s: S.pk + 5, role: 'parked', ind: 1 }); S.pk += 15; }
+      else if (S.level !== 'natural' && c > 40 && r < 0.13) { add(S, { kind: kindOf(S, 'bus') || carKind(S), x: K.x + 0.03, s: S.pk + 5, role: 'parked', ind: 1 }); S.pk += 15; }
       else if (c > 26 && r < K.share) add(S, { kind: carKind(S), x: K.x, s: S.pk, role: 'parked' });
       S.pk += range(S, 6.2, 11);
     }
-    if (S.actors.filter((a) => a.role === 'walker').length < 9) add(S, { kind: 'person', x: range(S, ...W), s: first ? e.s + range(S, 0, F) : end, u: 1.3, h: rnd(S) < 0.5 ? 0 : Math.PI, role: 'walker', solid: false });
+    if (S.actors.filter((a) => a.role === 'walker' && !a.local).length < 9) add(S, { kind: 'person', x: range(S, ...W), s: first ? e.s + range(S, 0, F) : end, u: 1.3, h: rnd(S) < 0.5 ? 0 : Math.PI, role: 'walker', solid: false });
     // A two-wheeler can come up between two queues, but never between
     // opposing lanes. Enter from the back of the scene, already on that line.
     if (S.level === 'natural' && ENVS.city.lanes.length > 1 && !S.ev && S.next > S.t + 12 &&

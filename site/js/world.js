@@ -5,6 +5,7 @@ import * as CARS from './models.js';
 import { buildCabin, mergeG, bar } from './cabin.js';
 import { Surround } from './reflect.js';
 import * as ROAD from './road.js';
+import { BUS_STOP } from './street-sites.js';
 const { M, build, egoHood, loadModels, FILES, BASE, rb, mesh: part } = CARS;
 
 // ---- Road alignment -------------------------------------------------------
@@ -335,6 +336,7 @@ export class World {
       pool: new THREE.MeshBasicMaterial({ map: T.glow(), color: 0xffd3a0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }),
       halo: new THREE.PointsMaterial({ color: col(0xffd7a8).multiplyScalar(1.6), size: 2.6, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }) };
     this.m.halo.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_particle_fragment>', '{ float d = min(length(gl_PointCoord - .5) * 2., 1.), k = 1. - d * d; diffuseColor.a *= k * k * k * (.12 + .88 * exp(-d * d * 14.)); }').replace('#include <fog_fragment>', '#ifdef USE_FOG\n gl_FragColor.rgb *= exp(-fogDensity * fogDensity * vFogDepth * vFogDepth * .5);\n#endif'); }; // dies away to nothing before its rim; haze dims it instead of tinting the whole disc
+    this.m.furniture = S({ vertexColors: true, roughness: 0.77 });
     this.m.tuft = this.leafy(S({ map: T.tuft(), alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.95 }), 0.4); this.m.tuft.defines = { HIDE_FAR: '95.0' };
     for (const k of ['white', 'yellow']) (this.m[k].defines ??= {}).RETRO = ''; const X = this.tx, front = (k, n) => this.facade(S({ map: X[k], emissiveMap: X[k + '_n'], emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.88, vertexColors: true }), n); this.fac = ['f_tower', 'f_brick', 'f_old', 'f_office'].map((k) => front(k, k === 'f_office' ? 12 : 4)); this.shop = [front('shop')];
     this.ground = new Set([this.m.hwy, this.m.city, this.m.rural, this.m.white, this.m.yellow, this.m.grass, this.m.field, this.m.dirt, this.m.pave, this.m.curb]);
@@ -415,7 +417,46 @@ export class World {
     add(700, 90, (g) => { this.mesh(g, new THREE.CylinderGeometry(0.06, 0.06, 3.2, 12).translate(10.1, 1.6, 0), m.post, true); const s = S(T.limitSign(120), 1.2, 1.2); s.geometry = new THREE.CircleGeometry(0.62, 40); s.position.set(10.1, 3.2, 0.08); g.add(s); }); add(700, 500, (g) => { this.mesh(g, new THREE.CylinderGeometry(0.06, 0.06, 3, 12).translate(10.3, 1.5, 0), m.post, true); const s = S(T.guideSign([['保持车距', 0.5, 0.52, 150, 'center']], 768, 320), 2.4, 1); s.position.set(10.3, 3, 0.08); g.add(s); }); return out;
   }
   ruralSigns(root) { const t70 = T.limitSign(70), g = new THREE.Group(); this.mesh(g, new THREE.CylinderGeometry(0.05, 0.05, 2.8, 12).translate(4.6, 1.4, 0), this.m.post, true); const s = new THREE.Mesh(new THREE.CircleGeometry(0.4, 40), new THREE.MeshStandardMaterial({ map: t70, roughness: 0.5, emissiveMap: t70, emissive: 0xffffff, emissiveIntensity: 0.05 })); s.position.set(4.6, 2.6, 0.07); s.userData.text = 1; this.mesh(g, new THREE.CylinderGeometry(0.4, 0.4, 0.02, 32).rotateX(Math.PI / 2).translate(4.6, 2.6, 0.04), this.m.post); g.add(s); root.add(g); return [{ g, every: 600, off: 200 }]; }
+  // A shelter between two tree pits. Batch the frame, seat, route diagram and
+  // striped shop awnings into one mesh, with a separate bend pivot per object.
+  streetFurniture(tile) {
+    const parts = [], teal = 0x176462, steel = 0x35444a, ivory = 0xe7e4d7;
+    const panel = (x, z, half) => (g, color) => {
+      parts.push(this.pin(this.paint(g, new THREE.Color(color).toArray()), x, z, half));
+    };
+    const z = -BUS_STOP, put = panel(8.5, z, 3.4);
+    for (const dz of [-3, 0, 3]) {
+      put(box(0.12, 2.58, 0.12, 9.42, 1.44, z + dz), steel);
+      put(box(2.15, 0.1, 0.08, 8.55, 2.64, z + dz), steel);
+    }
+    put(box(2.65, 0.14, 6.65, 8.48, 2.79, z), teal);
+    put(box(0.04, 0.05, 6.6, 7.14, 2.8, z), ivory);
+    put(box(0.07, 1.62, 2.8, 9.4, 1.55, z + 1.5), ivory);
+    for (let i = 0; i < 3; i++) {
+      const h = 1.91 - i * 0.38, c = [teal, 0xaf4e32, 0x315783][i];
+      put(box(0.03, 0.044, 2.32, 9.35, h, z + 1.5), c);
+      for (let j = 0; j < 6; j++) put(box(0.04, 0.1, 0.09, 9.34, h, z + 0.39 + j * 0.44), c);
+    }
+    for (const dz of [-2.45, -0.6]) put(box(0.36, 0.43, 0.1, 9.04, 0.36, z + dz), steel);
+    for (let i = 0; i < 4; i++) put(box(0.105, 0.08, 2.64, 8.84 + i * 0.13, 0.61, z - 1.52), 0xb47743);
+    const sign = panel(4.82, z + 3, 0.36);
+    sign(box(0.07, 2.72, 0.07, 4.82, 1.5, z + 3), steel);
+    sign(box(0.6, 0.78, 0.08, 4.82, 2.46, z + 3), teal);
+    sign(box(0.4, 0.36, 0.1, 4.82, 2.5, z + 3), ivory);
+    sign(box(0.32, 0.16, 0.12, 4.82, 2.55, z + 3), steel);
+    for (const dx of [-0.12, 0.12]) sign(box(0.07, 0.09, 0.1, 4.82 + dx, 2.3, z + 3), ivory);
+    for (const [side, at, color] of [[1, 37, 0x944637], [1, -84, teal], [-1, -29, 0x36587a], [-1, 93, 0x91642f]]) {
+      const x = side > 0 ? 10.53 : -20.43, awning = panel(x, at, 3.15);
+      for (let i = -4; i <= 4; i++) {
+        const c = i % 2 ? ivory : color, dz = at + i * 0.7;
+        awning(new THREE.BoxGeometry(2.04, 0.06, 0.7).rotateZ(side * 0.26).translate(x, 2.96, dz), c);
+        awning(box(0.06, 0.2, 0.7, x - side * 0.98, 2.61, dz), c);
+      }
+    }
+    this.small(this.mesh(tile, mergeG(parts), this.m.furniture, true));
+  }
   buildCity(tile, P) {
+    this.streetFurniture(tile);
     const m = this.m, rr = T.rr, H = P / 2, env = 'city'; this.mesh(tile, strip(-14, 4.1, P, 0, 4, 6), m.city); const cs = new THREE.PlaneGeometry(260, 16, 26, 2).rotateX(-Math.PI / 2).translate(-5, -0.004, 0); { const u = cs.attributes.uv, p = cs.attributes.position; for (let i = 0; i < u.count; i++) u.setXY(i, p.getX(i) / 4, p.getZ(i) / 4); } this.mesh(tile, cs, this.surface({ color: 0x9d9ea0 }, 'asphalt', 1.35)); tile.children.at(-1).layers.set(GROUND);
     const seg = (x0, x1, y, uv) => [1, -1].map((s) => strip(x0, x1, H - 14, y, uv).translate(0, 0, s * (14 + (H - 14) / 2))), w = [], y = []; for (const x of [-1.65, -8.25]) for (const s of [1, -1]) for (let z = 15; z < H; z += 6) w.push(strip(x - 0.06, x + 0.06, z > 15 && z < 36 ? 6 : 2.4, 0.012, 1, 3).translate(0, 0, s * (z + 1.5))); w.push(...seg(1.6, 1.72, 0.012, 1), ...seg(-11.62, -11.5, 0.012, 1)); y.push(...seg(-5.12, -5.0, 0.012, 1), ...seg(-4.9, -4.78, 0.012, 1));
     for (const s of [1, -1]) for (let x = -13.4; x < 4; x += 0.95) w.push(strip(x, x + 0.45, 4, 0.012, 1, 4).translate(0, 0, s * 11)); for (const s of [1, -1]) for (let z = -6.8; z < 7; z += 0.95) w.push(new THREE.PlaneGeometry(4, 0.45).rotateX(-Math.PI / 2).translate(-5 + s * 12.2, 0.012, z)); w.push(strip(-4.8, 1.6, 0.35, 0.012, 1, 1).translate(0, 0, 14.6), strip(-11.5, -5.1, 0.35, 0.012, 1, 1).translate(0, 0, -14.6)); for (let z = 17; z < H - 4; z += 6.4) for (const s of [1, -1]) w.push(new THREE.PlaneGeometry(2.35, 0.1).rotateX(-Math.PI / 2).translate(2.9, 0.012, s * z), new THREE.PlaneGeometry(2.35, 0.1).rotateX(-Math.PI / 2).translate(-12.8, 0.012, s * z)); this.mesh(tile, mergeG(w), m.white); this.mesh(tile, mergeG(y), m.yellow);
@@ -581,7 +622,7 @@ export class World {
     const blink = (time * 1.45) % 1 < 0.52, seen = new Set(), lo = { night: P.lamps > 0.25 ? P.lamps : 0, wet: P.wet > 0.3 ? P.wet : 0, blink, time }, dens = this.scene.fog.density * 0.5, dim = (dz) => Math.exp(-((dens * dz) ** 2)); this.things.length = 0; // lamps carry about twice as far through fog as bodywork
     for (const a of S.actors) {
       let g = this.models.get(a.id); if (!g) { g = this.loose(build(a)); this.models.set(a.id, g); this.scene.add(g); if (a.kind === 'door' || g.userData.flip) g.scale.x = sd; } seen.add(a.id); const dz = a.s - e.s; g.visible = !a.hidden && dz > -330 && dz < 620 && !(a.role === 'walker' && Math.abs(dz) > 110); if (!g.visible) continue;
-      this.put(g, a.s, a.x, a.y + (this.env === 'city' && (a.x > 4.2 || a.x < -14) ? 0.15 : 0), a.h + a.sway); const u = g.userData, ch = Math.cos(a.h) * (dz < -1 ? -1 : 1); if (u.lod) u.lod(dz > 46 || dz < -40, dz > -16 && dz < 55, dz); if (u.lights) u.lights({ ...lo, brake: a.brake, ind: a.ind * sd, hazard: a.hazard, v: a.u, flash: a.flash, front: ch < 0.5, back: ch > -0.5, drl: dz < 0 && dz > -200 && a.role !== 'parked', dim: dim(dz) }); // front, back: which end the player can see
+      this.put(g, a.s, a.x, a.y + (a.pavement ?? (this.env === 'city' && (a.role === 'walker' || a.x > 4.2 || a.x < -14) ? 0.15 : 0)), a.h + a.sway); const u = g.userData, ch = Math.cos(a.h) * (dz < -1 ? -1 : 1); if (u.lod) u.lod(dz > 46 || dz < -40, dz > -16 && dz < 55, dz); if (u.lights) u.lights({ ...lo, brake: a.brake, ind: a.ind * sd, hazard: a.hazard, v: a.u, flash: a.flash, front: ch < 0.5, back: ch > -0.5, drl: dz < 0 && dz > -200 && a.role !== 'parked', dim: dim(dz) }); // front, back: which end the player can see
       if (u.pose) u.pose(dt, a.u, a.scared); if (u.roll) { if (a.kind === 'box') u.roll.rotation.set(-a.spin * 1.4, a.spin * 0.3, 0); else u.roll.rotation.x -= (a.u / 0.12) * dt; } if (u.hinge) { u.hinge.rotation.y = a.open * 1.15; this.put(g, a.s + 0.05, a.hx, 0, a.h + a.sway); }
       this.things.push({ g, r: (a.l || 5) / 2 + 0.6, small: !u.lights });
     }

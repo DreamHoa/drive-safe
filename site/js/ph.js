@@ -19,6 +19,7 @@
 //   view repeats after 840 or 480 m; both divide the distances after which the simulation wraps around.
 // Models are drawn as instances. Their pictures carry baked corner shading and dirt; the alpha channel marks paint that
 // may be recoloured, so the same building can be cream here and mint there.
+import { STALLS, JEEP_STOP } from './street-sites.js';
 import { LAID, wallsPH } from './phplots.js';
 import { bends, setWalls, WRAP } from './road.js';
 for (const e of ['rural', 'city']) setWalls(e, 'ph', (s) => wallsPH(e, s));
@@ -353,9 +354,9 @@ function cityTile(w, id) {
   for (let i = 0; i < 14; i++) { const s = i % 2 ? 1 : -1; t.poolL.push(new THREE.PlaneGeometry(4.5, 7).rotateX(-R90).translate(sideX(s, 0.4), 0.17, -108 + i * 16.5 + rr(-4, 4))); }
   if (!A) for (const z of [-96, -91, -86, -81, -76, -71, 30, 35.5, 41, 46.5, 52]) t.bunting(V(KR + 0.35, 6.0, z), V(KL - 0.35, 6.1, z + rr(-3, 3)), rr(0.4, 0.8), z > 0 ? 0 : 1);
   // what fills the pavements. On the right people walk at E.walk: only low or slim things there, near the kerb
-  post(t, 'post', 'v' + E.limit, KR + 0.25, 2.4, 26, 0, 0.5, { shape: 'disc' }); post(t, 'post', 'nopark', KL - 0.25, 2.4, A ? 60 : -62, Math.PI, 0.5, { shape: 'disc' }); post(t, 'posty', 'jeep', KR + 0.25, 2.35, A ? 56 : -40, 0, 0.5);
+  post(t, 'post', 'v' + E.limit, KR + 0.25, 2.4, 26, 0, 0.5, { shape: 'disc' }); post(t, 'post', 'nopark', KL - 0.25, 2.4, A ? 60 : -62, Math.PI, 0.5, { shape: 'disc' }); post(t, 'posty', 'jeep', KR + 0.25, 2.35, -JEEP_STOP[id], 0, 0.5);
   for (const [z, n] of A ? [[-34, 5], [16, 4], [70, 6], [-92, 5]] : [[-56, 6], [22, 5], [84, 4], [-18, 3]]) motos(-1, z, n); for (const [z, n] of A ? [[-60, 3], [88, 3]] : [[48, 3], [-84, 3]]) motos(1, z, n);
-  for (const [z, c] of A ? [[-20, 0x2f8f5b], [36, 0xd9722c], [104, 0x2f6cb0], [-74, 0x2f6cb0]] : [[60, 0xd9722c], [-38, 0x2f6cb0], [108, 0x2f8f5b]]) t.put('stall', KL - 0.95, z, R90, { y: 0.14, s: 0.85, tint: c }); for (const [x, z] of A ? [[KL - 0.8, -48], [KL - 0.8, 84]] : [[KL - 0.8, 38], [KL - 0.8, -98]]) t.put('cart', x, z, -R90, { y: 0.14 });
+  for (const [offset, c] of STALLS[id]) t.put('stall', KL - 0.95, -offset, R90, { y: 0.14, s: 0.85, tint: c }); for (const [x, z] of A ? [[KL - 0.8, -48], [KL - 0.8, 84]] : [[KL - 0.8, 38], [KL - 0.8, -98]]) t.put('cart', x, z, -R90, { y: 0.14 });
   for (let i = 0; i < 16; i++) { const s = i % 2 ? 1 : -1, z = rr(10, 114) * (i % 4 < 2 ? 1 : -1); t.put(i % 5 ? 'pots' : 'junk', s > 0 ? FX - 0.2 : FL + 0.25, z, -s * R90, { y: 0.14 }); }
   for (const [x, z, r, n] of [[13, -1.7, 0, 'jeepney'], [10.5, 1.8, Math.PI, 'trike'], [-15, 1.8, Math.PI, 'trike'], [-18.5, 1.8, Math.PI, 'trike']]) t.put(n, x + (A ? 0 : 6), z, r, { tint: pick(PAINT) });
   for (const [n, s, z, h] of A ? [['ash', 1, -48, 8], ['ash', -1, 28, 8], ['oak', -1, -104, 7]] : [['ash', 1, 34, 8], ['ash', -1, -30, 8.5]]) t.tree(n, sideX(s, 0.55), z, h, 0.1, 0.62);

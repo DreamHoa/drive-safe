@@ -4,7 +4,7 @@ import { G, KMH, VMAX, EGO, newEgo, stepEgo, thrust, drag } from './ego.js';
 import { WRAP, CROSS, ENVS, LOOKS, LEVELS, FAR, BACK, rnd, range, byID, gapTo, gapBehind, dirOf, leader, chaser, laneFree, laneOf, halfW, freeSide, me, populate, stepActors, setCountry, easySpeed } from './traffic.js';
 import { EVENTS, byId, cancel } from './events.js';
 import { always } from './events-more.js';
-import { streetLife } from './street.js';
+import { streetLife, neighbours } from './street.js';
 export { G, KMH, VMAX, EGO, thrust, drag, WRAP, CROSS, ENVS, LOOKS, LEVELS, EVENTS, byId, rnd, gapTo, gapBehind, leader, chaser, laneFree, laneOf, halfW, freeSide, me, easySpeed };
 
 // ---- which danger comes next --------------------------------------------
@@ -85,7 +85,7 @@ export function createDrive({ env, look = 'day', level = 'max', only = null, see
   const V = ENVS[env].start * KMH, S = { env, look, level, only, side, country, seed: seed | 0, t: 0, dist: 0, actors: [], hist: [], nextId: 1, want: {}, used, tries: {}, done: [], ev: null, hold: null, next: 0, tick: 0, waitT: null, hit: null, scrape: 0, state: 'drive', inp: { thr: 0, brk: 0, steer: 0 }, mu: LOOKS[look].mu, set: null, ego: newEgo(V) };
   rnd(S); const r = rnd(S); S.ego.s = env === 'city' ? -WRAP + CROSS * Math.floor(r * 65) + 20 : 600 + Math.floor(r * (env === 'hwy' ? 20 : 38)) * 420; // in town just past a junction
   if (at !== null) S.ego.s = at; else for (let i = 0; i < 20 && env !== 'city' && easySpeed(S, S.ego.s) < V; i++) S.ego.s += 20; S.ego.v = Math.min(V, easySpeed(S, S.ego.s)); // not in the middle of a sharp bend
-  S.next = only ? 3 : level === 'natural' ? range(S, 16, 35) : range(S, 4, 8); populate(S, true); return S;
+  S.next = only ? 3 : level === 'natural' ? range(S, 16, 35) : range(S, 4, 8); populate(S, true); neighbours(S); return S;
 }
 function corners(s, x, l, w, h) { const c = Math.cos(h), n = Math.sin(h), o = []; for (const [i, j] of [[1, 1], [1, -1], [-1, -1], [-1, 1]]) { const f = (i * l) / 2, r = (j * w) / 2; o.push([s + f * c - r * n, x + f * n + r * c]); } return o; }
 export function overlap(A, B) {
@@ -120,8 +120,8 @@ export function step(S, inp, dt) {
   if (S.hit && !S.hit.logged) { S.hit.logged = 1; const own = S.ev && S.ev.onset !== null && (!S.hit.id || S.ev.haz.includes(S.hit.id) || !S.hit.lane); if (own) { resolve(S, 'crash'); S.hit.event = 1; } else S.done.push({ id: null, name: S.hit.kind === 'edge' ? '撞上路边' : S.hit.rear ? '被后车追尾' : S.hit.lane ? '变道时撞上旁边的车' : '正常行驶中碰撞', how: 'crash', react: null, v0: e.v, t: S.t }); }
   if (S.hit && S.t - S.hit.t > 1.1) S.state = 'done';
   // recycle what is out of sight, keep the road populated
-  S.pop = (S.pop || 0) + dt; if (S.pop > 0.2 && !S.frozen) { S.pop = 0; const F = FAR[S.env], B = BACK[S.env]; S.actors = S.actors.filter((a) => a.s > e.s - (B + 40) && a.s < e.s + F + 160); populate(S, false); }
-  if (e.s > (S.env === 'city' ? -900 : WRAP + 600)) { const d = WRAP; e.s -= d; for (const a of S.actors) a.s -= d; if (S.pk) S.pk -= d; if (S.ev && S.ev.hs) S.ev.hs -= d; }
+  S.pop = (S.pop || 0) + dt; if (S.pop > 0.2 && !S.frozen) { S.pop = 0; const F = FAR[S.env], B = BACK[S.env]; S.actors = S.actors.filter((a) => a.s > e.s - (B + 40) && a.s < e.s + F + 160); populate(S, false); neighbours(S); }
+  if (e.s > (S.env === 'city' ? -900 : WRAP + 600)) { const d = WRAP; e.s -= d; for (const a of S.actors) a.s -= d; if (S.pk) S.pk -= d; if (S.lastBlock !== undefined) S.lastBlock -= d / CROSS; if (S.ev && S.ev.hs) S.ev.hs -= d; }
 }
 // Replay from the moment the danger showed: how late could a full brake have started?
 export function latestBrake(snap, max = 3) {

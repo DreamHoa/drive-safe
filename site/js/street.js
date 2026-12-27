@@ -1,6 +1,8 @@
 // Everyday street activity during quiet stretches. All timers and choices live in
 // the simulation snapshot, so a retry doesn't invent a different passer-by.
-import { ENVS, CROSS, byID, clamp, laneFree, pick, range, rnd, shift } from './traffic.js';
+import { STALLS, stopAt, tileOf } from './street-sites.js';
+import { LAID } from './phplots.js';
+import { ENVS, CROSS, add, byID, clamp, laneFree, pick, range, rnd, shift } from './traffic.js';
 
 function glance(S, a, age, duration) {
   // Slow to a stop, look towards the traffic, then carry on along the pavement.
@@ -59,7 +61,7 @@ export function streetLife(S) {
     const d = a.s - S.ego.s;
     if (d < Math.max(15, S.ego.v * 2) || d > Math.min(82, 27 + S.ego.v * 4)) return false;
     if (a.role === 'walker') return a.u > 0 && Math.abs(a.s - Math.round(a.s / CROSS) * CROSS) > 9;
-    return a.role === 'parked' && a.kind !== 'bus' && a.kind !== 'tricycle';
+    return a.role === 'parked' && !a.atStop && a.kind !== 'bus' && a.kind !== 'tricycle';
   });
   if (!near.length) return;
   const walkers = near.filter((a) => a.role === 'walker');
@@ -71,4 +73,47 @@ export function streetLife(S) {
     signal, depart: signal && rnd(S) < 0.65, check: time };
   if (signal) { a.ind = -1; a.brake = true; }
   S.streetAfter = time + duration + range(S, 4, 10);
+}
+
+// Place small groups once per block. They use the existing walking/idle meshes
+// and stay beyond the kerb. Each comes into range before walkers are drawn.
+export function neighbours(S) {
+  if (S.level !== 'natural' || S.env === 'hwy' || (S.country === 'cn' && S.env !== 'city')) return;
+  const block = Math.floor((S.ego.s + CROSS / 2 + 125) / CROSS);
+  if (S.lastBlock === block) return;
+  const first = S.lastBlock === undefined ? Math.round(S.ego.s / CROSS) : S.lastBlock + 1;
+  S.lastBlock = block;
+  const city = S.env === 'city', ph = S.country === 'ph', road = ENVS[S.env];
+  const chance = S.look === 'night' ? 0.38 : S.look === 'rain' ? 0.56 : 0.86;
+  const person = (s, x, h) => add(S, { kind: 'person', s, x, h, role: 'walker', local: true,
+    solid: false, pavement: city ? (ph ? 0.14 : 0.15) : -0.04 });
+  for (let i = first; i <= block; i++) {
+    const center = i * CROSS, tile = tileOf(i);
+    if (city) {
+      const s = center + stopAt(S.country, i);
+      const x = ph ? road.walk[0] + 0.22 : 7.95;
+      if (rnd(S) < chance) {
+        person(s + 0.7, x, -2.25);
+        if (rnd(S) < 0.65) person(s - 0.65, x + 0.21, -1.4);
+        if (!ph && rnd(S) < 0.35) person(s + 1.65, x - 0.04, -2.6);
+      }
+      if (ph && rnd(S) < chance) {
+        const [at] = pick(S, STALLS[tile]);
+        const stand = road.minX - 0.88;
+        person(center + at - 1.4, stand, 0.15);
+        if (rnd(S) < 0.46) person(center + at + 1.45, stand + 0.2, Math.PI);
+      }
+    } else {
+      for (const side of [1, -1]) {
+        const shops = LAID[tile][side].filter((p) => p.kind === 'sari' || p.kind === 'term');
+        if (!shops.length || rnd(S) > chance) continue;
+        const shop = pick(S, shops), s = center + (shop.a + shop.b - CROSS) / 2;
+        const x = side > 0 ? road.maxX + 0.52 : road.minX - 0.52;
+        if (shop.kind === 'term') {
+          person(s - 1.7, x, -side * 1.95);
+          if (rnd(S) < 0.6) person(s - 2.55, x + side * 0.15, -side * 1.35);
+        } else person(s, x, side * 1.55);
+      }
+    }
+  }
 }
