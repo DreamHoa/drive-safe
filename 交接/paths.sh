@@ -9,5 +9,5 @@ declare -A P=(
  [cars]="site/js/models.js site/models build site/licenses.txt test/cars.html test/cars.cjs :(exclude)site/models/ph :(exclude)build/ph :(exclude)build/fleet.md"
 )
 notes() { echo "交接/任务书/$1.md 交接/计划/$1.md 交接/记录/$1.md 交接/草稿/$1"; }
-TRAILER="Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
-BASE=claude/nice-davinci-xbtrms
+TRAILER="Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01AyCa2AkqpfLwJ8vb7b9Jme"

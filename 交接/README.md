@@ -6,11 +6,10 @@
 2. 看每个子代理停在哪里。计划里打勾的步骤已经完成并提交，第一个没打勾的就是要接着做的：
 
    ```bash
-   git fetch origin
-   for a in world cars sim game dangers ph fleet; do echo "== $a"; grep -nE '^- \[.\]' 交接/计划/$a.md; git log -3 --format='%h %ad %s' --date=iso origin/claude/nice-davinci-xbtrms-$a; done
+   for a in world cars sim game dangers ph fleet; do echo "== $a"; grep -nE '^- \[.\]' 交接/计划/$a.md; git log -2 --format='%h %ad %s' --date=iso --grep="^\[$a\]"; done
    ```
 
-   计划文件以工作区 `交接/计划/` 为准；那里没有时从专属分支取：`git checkout origin/claude/nice-davinci-xbtrms-名字 -- 交接/计划/名字.md`。先确认机器有浏览器（`test/play.cjs` 能跑）再派看画面的子代理。
+   先确认机器有浏览器（`test/play.cjs` 能跑）再派看画面的子代理。
 3. 对每个没做完的子代理，重新派一个（opus，强度 high），叫它先读这三份，**不要重新做计划，也不要重做打了勾的步骤**，直接从第一个没打勾的步骤接着做：
    - `交接/任务书/名字.md`：主会话给它的全部要求。
    - `交接/计划/名字.md`：设计和编号步骤，做完一步勾一步，并写上结果。
@@ -19,8 +18,9 @@
 
 ## 分支
 
-- `claude/nice-davinci-xbtrms`：总分支，所有人的最新文件都在这里，游戏从这里运行。大约每 5 分钟自动存档一次，半成品也会存。
-- `claude/nice-davinci-xbtrms-名字`：每个子代理的专属分支。每做完计划里的一步，就用 `bash 交接/step.sh 名字 "3/8 做了什么"` 提交并推送一次，一次提交就是一个完成的步骤。
+- 只用一个分支 `claude/nice-davinci-xbtrms`（用户 12 月 27 日指定），所有子代理的文件都在这里，游戏也从这里运行。
+- 每做完计划里的一步：`bash 交接/step.sh 名字 "3/8 做了什么"`，只提交该子代理自己的文件并推送，标题以 `[名字]` 开头。带 autosave 的是自动存的半成品。
+- 旧的 `claude/nice-davinci-xbtrms-名字` 分支停在 12 月 26 日，内容都已并进来，不用再看。
 
 ## 计划文件的格式
 
