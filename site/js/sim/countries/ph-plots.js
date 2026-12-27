@@ -11,5 +11,5 @@ const DEEP = { sari: 5.4, house: 5, two: 4.35, nipa: 5.4, wall: 4.2, term: 5.4, 
 export function wallsPH(env, s) { // -> [to the right of x = 0, to the left], or nothing: use the general value
   const i = Math.round(s / 240), at = s - i * 240 + 120, id = i % 2 ? 'B' : 'A';
   if (env === 'rural') { const d = (side) => DEEP[LAID[id][side].find((e) => at <= e.b + 1e-6)?.kind] ?? 5; return [d(1), d(-1) + 3.05]; }
-  if (env === 'city') return Math.abs(at - 120) < 5 ? [13, 16] : [5, 6.2]; // open only where the side street comes in
+  if (env === 'city') return Math.abs(at - 120) < 5.6 ? [118, 121] : [5, 6.2]; // open only where the side street comes in; places/ph/city.js: corner houses begin 5.8 m from its middle, those along it stand back 5.6 m
 }
