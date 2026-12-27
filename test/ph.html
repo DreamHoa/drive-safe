@@ -1,7 +1,7 @@
 <!DOCTYPE html><meta charset=utf8><title>Philippine roads check</title><style>body{margin:0}canvas{display:block;width:100vw;height:100vh}</style><canvas id=c></canvas><script type=module>
 // Draws the three Philippine roads through the game's own World, so sky, light, rain, car and mirrors are the real ones.
 // Add ?old to see the original roads for comparison. Driven by ph.cjs.
-import { World } from '../site/js/world.js';
+import { World } from '../site/js/view/world.js';
 const old = location.search.includes('old'), PH = old ? null : await import('../site/js/ph.js');
 const w = (window.W = new World(document.getElementById('c'))); await w.load(() => {});
 if (PH && !w.loadCountry) { // stand-in for the country switch of world.js

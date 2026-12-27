@@ -2,7 +2,7 @@
 import { EVENTS, ENVS, LOOKS, byId, createDrive, step, leader, chaser, laneFree, laneOf, me } from './drive/index.js';
 import { nextBend, sight } from './sim/road.js';
 import { failed, NO3D } from './startup.js';
-import { World } from './world.js';
+import { World } from './view/world.js';
 import { Sound } from './sound.js';
 
 const $ = (id) => document.getElementById(id), KEY = 'drive-safe-v3';

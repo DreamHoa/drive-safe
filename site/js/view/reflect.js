@@ -4,7 +4,7 @@
 //   blur         three.js turns each into a set for smooth to rough surfaces (PMREM)
 //   slide()      every other frame: takes the two nearest places, shifts them as if they were printed on the house fronts
 //                left and right (so near things pass quickly), and mixes them into the one texture all materials use
-import * as THREE from '../lib/three.module.js';
+import * as THREE from '../../lib/three.module.js';
 
 const PLACES = 3, STEP = 60, SIZE = 256, LEVELS = 6; // metres between places; levels: 256, 128 .. 8 pixels, smooth to rough
 const cube = (n, o) => new THREE.WebGLCubeRenderTarget(n, { type: THREE.HalfFloatType, colorSpace: THREE.LinearSRGBColorSpace, minFilter: THREE.LinearMipmapLinearFilter, ...o });

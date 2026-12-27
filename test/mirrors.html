@@ -1,7 +1,7 @@
 <!DOCTYPE html><meta charset=utf8><title>Mirror and head-turn check</title><style>body{margin:0}canvas{display:block;width:100vw;height:100vh}</style><canvas id=c></canvas><script type=module>
 // Puts named cars at exact places around the player and draws one still frame. Uses a plain
 // hand-written state, so it does not depend on sim.js. Driven by mirrors.cjs.
-import { World } from '../site/js/world.js';
+import { World } from '../site/js/view/world.js';
 const w = (window.W = new World(document.getElementById('c'))); await w.load(() => {});
 const L = { sedan: 4.7, suv: 4.75, hatch: 4.2, mpv: 4.5, taxi: 4.55, truck: 9.6, flatbed: 9.6, bus: 11.5 }, COL = [0xe9eaeb, 0x7a1518, 0x1f3a63, 0x1a1c20, 0x8d9297];
 let id = 0; // new ids for every scene: World caches a model per id
