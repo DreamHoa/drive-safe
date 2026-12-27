@@ -1,5 +1,10 @@
-// what stands around at a moment: node st.mjs env seed speed t...
-import '/home/claude/drive-safe/site/js/sim.js';
-import { drive } from '/home/claude/drive-safe/test/driver.mjs';
-const [env,seed,speed,...ts]=process.argv.slice(2);const q=ts.map(Number);let k=0;
-drive({env,seed:+seed,speed:+speed,head:2,r:1.1,looks:true,wander:5,time:Math.max(...q)+.1,each(S,M){if(k<q.length&&S.t>=q[k]){k++;console.log('t',S.t.toFixed(1),'v',(S.ego.v*3.6).toFixed(0),'x',S.ego.x.toFixed(1),'lane',M.lane,'brk',S.inp.brk.toFixed(2),'ev',S.ev?.id,S.ev?.onset,'last',S.done.at(-1)?.id);for(const a of S.actors.filter(a=>Math.abs(a.s-S.ego.s)<70&&!['walker','parked'].includes(a.role)).sort((a,b)=>b.s-a.s))console.log('   ',a.id,a.kind,a.role,'ds',(a.s-S.ego.s).toFixed(1),'x',a.x.toFixed(1),'v',(a.u*3.6).toFixed(0),'F',a.force,'scr',a.script,'plan',a.plan,'beg',a.beg,'yl',a.yield,a.hidden?'hidden':'',a.solid?'':'soft',a.lat?'lat>'+a.lat.x1:'',a.leave?'leave'+a.leave.toFixed(0):'')}}});
+// node st.mjs dir env from to [min]: long standstills in the traffic test
+const [,,dir,env,A,B,min=20,ss='']=process.argv;
+const {sight}=await import(dir+'/site/js/sim/road.js');const {drive}=await import(dir+'/test/driver.mjs');
+const speed={hwy:116,city:54,rural:68}[env];let TT=0,DD=0,N=0,W=0;
+for(let i=+A;i<=+B;i++){const still={};let evs=[],last=null;const rep={};
+ const {S}=drive({env,seed:ss?+ss:i*19+4,speed,head:2,r:1.1,looks:true,wander:5,time:170,each:(S)=>{const id=S.ev?.id;if(id!==last){evs.push(S.t.toFixed(0)+':'+(id??'-'));last=id;}
+  if(Math.round(S.t*60)%15)return;
+  for(const a of S.actors){if(a.role!=='traffic'||!a.solid||a.hidden)continue;if(a.u<0.3){still[a.id]??=S.t;const d=S.t-still[a.id];if(d>min&&(!rep[a.id]||d>rep[a.id].d))rep[a.id]={d,from:still[a.id].toFixed(0),kind:a.kind,rel:(a.s-S.ego.s).toFixed(0),x:a.x.toFixed(1),h:a.h.toFixed(1),lane:a.lane,script:a.script,force:a.force,fx:a.fx,heed:a.heed,blind:a.blind,by:a.by,ev:S.ev?.id,ego:S.ego.v.toFixed(1)};}else delete still[a.id];}}});
+ TT+=S.t;DD+=S.dist;const n=S.done.filter(d=>d.id).length;N+=n;console.log(i,'v',(S.dist/S.t*3.6).toFixed(0),'n',n,'t',S.t.toFixed(0),S.hit?'HIT':'',evs.join(' '));for(const k in rep){W=Math.max(W,rep[k].d);console.log('   ',k,JSON.stringify(rep[k]));}}
+console.log('avg',(DD/TT*3.6).toFixed(1),'every',(TT/N).toFixed(1),'worst',W.toFixed(0));

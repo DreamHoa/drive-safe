@@ -1,0 +1,4 @@
+const {drive}=await import('/home/user/drive-safe/test/driver.mjs');const {ENVS}=await import('/home/user/drive-safe/site/js/drive/index.js');
+for(let i=1;i<=8;i++){let E0=null,c0;drive({env:'city',only:'left_turn',look:'day',seed:i*53+1,speed:50,head:2,r:1.2,looks:true,wander:6,time:55,each:(S)=>{if(S.ev){if(S.ev!==E0){E0=S.ev;}if(E0.a)c0=E0.a;}
+ else if(E0){if(E0.onset===null&&!E0.fake){const c=S.actors.find(a=>a.id===c0);if(c){console.log(i,'t',S.t.toFixed(0),'ego x',S.ego.x.toFixed(1),'v',S.ego.v.toFixed(1),'D',(c.s-8-S.ego.s-2.4).toFixed(0),S.actors.filter(a=>a!==c&&a.role==='traffic'&&Math.cos(a.h)>0&&a.s>S.ego.s-1&&a.s<c.s+15&&a.x<S.ego.x+2).map(a=>`${a.kind} x${a.x.toFixed(1)} toSpot ${(c.s-5-a.s).toFixed(0)} u${a.u.toFixed(1)} v0 ${a.v0.toFixed(1)} t${((c.s-5-a.s)/a.u).toFixed(1)} vk${a.vk?.toFixed(1)}`).join(' | '))}else console.log(i,'gone');}E0=null;}}});}
+console.log(ENVS.city.lanes,ENVS.city.opp);
