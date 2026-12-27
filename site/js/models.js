@@ -26,7 +26,7 @@ export async function loadModels(tick) {
 export const FILES = CARFILES.length + PEOPLE.length;
 
 function materials() {
-  M.glass = carGlass(0.8); M.darkglass = carGlass(0.93); M.glassF = carGlass(0.5); M.glassR = carGlass(0.8); M.cover = carGlass(0.06, { color: 0x222426 }); M.coverR = carGlass(0.42, { color: 0x3a0406 }); const lens = (e) => carGlass(0.5, { color: 0x6a0608, side: THREE.DoubleSide, emissive: 0xff0a18, emissiveIntensity: e }); M.coverL = lens(0); M.coverLit = [M.coverL, lens(0.12), lens(0.9)];
+  M.glass = carGlass(0.8); M.darkglass = carGlass(0.93); M.glassF = carGlass(0.5); M.glassR = carGlass(0.8); M.cover = carGlass(0.06, { color: 0x222426 }); M.coverR = carGlass(0.42, { color: 0x3a0406 }); const lens = (e) => carGlass(0.5, { color: 0x980a0c, side: THREE.DoubleSide, emissive: 0xff0a18, emissiveIntensity: e }); M.coverL = lens(0); M.coverLit = [M.coverL, lens(0.12), lens(0.9)];
   const red = (i, c = 0x260305) => std({ color: c, roughness: 0.22, emissive: 0xff0a18, emissiveIntensity: i }), wh = (i, e = 0xf3f6ff) => std({ color: 0xb9bdc2, roughness: 0.25, emissive: e, emissiveIntensity: i });
   M.lamp = { tail: [red(0.0), red(2.6), red(7)], brake: [red(0.0, 0x4a0608), red(8)], ind: [std({ color: 0x5a3c22, roughness: 0.3 }), std({ color: 0xff9010, emissive: 0xff7a08, emissiveIntensity: 8 })], head: [wh(0), wh(9, 0xfff3e2)], drl: [wh(0), wh(3), wh(1.4)] };
   M.trim = std({ color: 0x101113, roughness: 0.65 }); M.tyre = std({ color: 0x131313, roughness: 0.93 }); M.chrome = std({ color: 0xc8ccd0, metalness: 0.95, roughness: 0.24 }); M.steel = std({ color: 0x3b3e41, roughness: 0.6, metalness: 0.55 });

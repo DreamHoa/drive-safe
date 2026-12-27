@@ -32,7 +32,7 @@ lamp['brake'].append(xform(box((.34, .012, .014), (0, 0, 0), 'brake', .002), T4(
 # rear end. The hollow for the plate in the bumper gets a black insert, the plate moves up to the boot lid (in the bumper our own bonnet hides it at 5 m), wider shut line, black surround, bright strip, parking sensors
 lid = next(p for p in body if 'Trunk_Car' in p['name']); back = dict(lid, mat='under', P=lid['P'].copy(), name='gap'); back['P'] = back['P'] * (1.004, 1, 1) - np.array((0, .002, .014), np.float32); back['P'][:, 1] -= np.clip((back['P'][:, 1] - .90) / .04, 0, 1) * .016; body.append(back)
 P = lid['P'] = lid['P'].copy(); low = P[:, 2] > 2.15; P[:, 0] *= .9945; P[low, 1] = .80 + (P[low, 1] - .80) * .985
-lb = bvh([lid]); bar = np.linspace(-.455, .455, 40); body += [ribbon(lb, bar, .842, .013, -.007, 'chrome'), ribbon(lb, bar, .834, .005, -.004, 'gap' if 0 else 'under'), ribbon(lb, np.linspace(-.236, .236, 24), .752, .160, -.004, 'trim', rows=4)]
+lb = bvh([lid]); bar = np.linspace(-.455, .455, 40); body += [ribbon(lb, bar, .842, .013, -.007, 'chrome'), ribbon(lb, bar, .834, .005, -.004, 'gap' if 0 else 'under'), ribbon(lb, np.linspace(-.236, .236, 24), .752, .160, -.009, 'trim', rows=2)]
 bb2 = bvh([p for p in body if 'Bumper Rear' in p['name'] and p['mat'] == 'paint'])
 top = lambda x: .535 - max(0, abs(x) - .285) * 1.9; low = lambda x: .385
 body.append(ribbon(bb2, np.linspace(-.345, .345, 70), lambda x: (top(x) + low(x)) / 2, lambda x: top(x) - low(x), -.003, 'trim', rows=6))
