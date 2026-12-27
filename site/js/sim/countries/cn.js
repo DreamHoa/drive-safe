@@ -32,6 +32,7 @@ export default {
   // middle with their fronts at 11.5 and -21.4, the houses closing the side streets stand at 111 and -119. The trees that end the view
   // elsewhere (8.4, 18.3) begin 21 m from it.
   view: { city: (s) => { const d = Math.abs(s - Math.round(s / 240) * 240); return d < 15 ? [111, 119] : d < 21 ? [11.5, 21.4] : null; } },
+  corner: { city: 15 }, // metres from the middle of a junction to its corner houses
   // Country roads: the inner side of every bend below this radius is overgrown (places/parts/bend-signs.js plants it), so nobody sees
   // round it. reach: metres by which the bushes go past both ends of the bend; walls there: on a right-hand bend, on a left-hand one.
   hedge: { env: 'rural', below: 180, reach: 14, right: [6.3, 12], left: [8.5, 9.8] },

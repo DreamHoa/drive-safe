@@ -7,8 +7,8 @@ const RAD = Math.PI / 180;
 
 // What each road is made of. r: radius in metres, t: how far it turns in degrees, w: how often (weight), gap: straight before it.
 // max: the road never points further than this from its general direction, so it cannot run into itself.
-const PLAN = {}, WALLS = {}, wallsOf = {};
-for (const c of Object.values(COUNTRIES)) for (const e in c.plan) { const k = e + '/' + c.id; PLAN[k] = c.plan[e]; WALLS[k] = c.walls[e]; if (c.view?.[e]) wallsOf[k] = c.view[e]; }
+const PLAN = {}, WALLS = {}, wallsOf = {}, OPEN = {}; // OPEN: how far from the middle of a junction its corner houses begin
+for (const c of Object.values(COUNTRIES)) for (const e in c.plan) { const k = e + '/' + c.id; PLAN[k] = c.plan[e]; WALLS[k] = c.walls[e]; if (c.view?.[e]) wallsOf[k] = c.view[e]; if (c.corner?.[e]) OPEN[k] = c.corner[e]; }
 // Where a hedge grows on the inner side of sharp bends (countries/*.js: hedge) nobody sees round them.
 export const hedges = (env, country) => { const h = COUNTRIES[country || 'cn']?.hedge; return h?.env === env ? bends(env, country).filter((b) => b.r < h.below).map((b) => ({ from: b.s - h.reach, to: b.end + h.reach, side: b.dir })) : []; };
 for (const c of Object.values(COUNTRIES)) if (c.hedge) { const { env, right, left } = c.hedge, k = env + '/' + c.id; let list = null; wallsOf[k] = (s) => { list ??= hedges(env, c.id); for (const h of list) if (s > h.from && s < h.to) return h.side > 0 ? right : left; return WALLS[k]; }; }
@@ -78,10 +78,12 @@ export const walls = (env, country, s) => { const k = keyOf(env, country); retur
 // is round the corner. Other traffic and weather are not counted here.
 export function sight(S, s, x = 0) {
   const { env, country } = S, s0 = S.ego.s, d = s - s0; if (Math.abs(d) < 8) return true; const q = from(env, country, s0, s, x), ex = S.ego.x || 0, dir = Math.sign(d);
-  for (let i = 4; i < Math.abs(d) - 2; i += i < 60 ? 4 : 8) { // the line of sight crosses the road's own cross-section at every step in between
-    const p = from(env, country, s0, s0 + dir * i), nf = -Math.sin(p.h), nr = Math.cos(p.h), vf = q.f, vr = q.r - ex, den = nf * vr - nr * vf; if (Math.abs(den) < 1e-6) return false;
-    const lat = (p.r - ex) * vf / den - (p.f * vr) / den, w = walls(env, country, s0 + dir * i); if (lat > w[0] || lat < -w[1]) return false;
-  }
+  const hid = (i) => { // the line of sight crosses the road's own cross-section at every step in between
+    const p = from(env, country, s0, s0 + dir * i), nf = -Math.sin(p.h), nr = Math.cos(p.h), vf = q.f, vr = q.r - ex, den = nf * vr - nr * vf; if (Math.abs(den) < 1e-6) return true;
+    const lat = (p.r - ex) * vf / den - (p.f * vr) / den, w = walls(env, country, s0 + dir * i); return lat > w[0] || lat < -w[1];
+  };
+  for (let i = 4; i < Math.abs(d) - 2; i += i < 60 ? 4 : 8) if (hid(i)) return false;
+  const o = OPEN[keyOf(env, country)] + 0.01; if (o) for (const k of [-o, o]) for (let c = Math.ceil((Math.min(s0, s) - k) / CROSS) * CROSS + k; c < Math.max(s0, s); c += CROSS) if (hid(Math.abs(c - s0))) return false; // the corner houses themselves, which the steps may pass over
   return true;
 }
 // How far along the road a thing at offset x comes into view, looking no further than far.

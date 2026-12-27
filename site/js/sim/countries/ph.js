@@ -32,4 +32,5 @@ export default {
   walls: { hwy: [16, 30], rural: [6, 9], city: [5.2, 8.6] },
   // The two narrow roads: what stands beside them decides how far one sees, metre by metre.
   view: { rural: (s) => wallsPH('rural', s), city: (s) => wallsPH('city', s) },
+  corner: { city: 5.6 }, // metres from the middle of a junction to its corner houses
 };
