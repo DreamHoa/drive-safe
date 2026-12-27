@@ -2,8 +2,9 @@
 import * as THREE from '../../../lib/three.module.js';
 import { keep, std, painted } from '../kit/materials.js';
 import { box, mesh, join } from '../kit/shape.js';
-import { zh, guideSign } from '../kit/sign-face.js';
+import { guideSign } from '../kit/sign-face.js';
 import * as T from '../kit/tex.js';
+import { zh } from '../kit/tex.js';
 
 const PIC = { // black pictures on a yellow triangle, drawn in a 256 square, the ground at y = 200
   merge: (g) => { g.lineWidth = 17; g.beginPath(); g.moveTo(118, 204); g.lineTo(118, 112); g.stroke(); g.beginPath(); g.moveTo(160, 204); g.quadraticCurveTo(158, 168, 122, 146); g.stroke(); g.beginPath(); g.moveTo(118, 82); g.lineTo(96, 118); g.lineTo(140, 118); g.fill(); },

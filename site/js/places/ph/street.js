@@ -2,7 +2,7 @@ import * as THREE from '../../../lib/three.module.js';
 import * as T from '../../models/kit/tex.js';
 import { small, box, piece } from '../kit/ground.js';
 import { Bag, names, merge, R90, rr, sm, Strips, V, half, pick } from './kit.js';
-import { SLOT, SIGN } from './load.js';
+import { SLOT, SIGN } from './stock.js';
 import { Tile, PASTEL, TALL, ARMS } from './tile.js';
 
 export function street(w, P) { // a tile plus helpers for houses, poles and their cables

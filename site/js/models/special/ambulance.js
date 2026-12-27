@@ -3,8 +3,8 @@ import * as THREE from '../../../lib/three.module.js';
 import { keep, M, blob, std, sprite } from '../kit/materials.js';
 import { paint } from '../kit/paint.js';
 import { rb, box, mesh, V3 } from '../kit/shape.js';
-import { zh } from '../kit/sign-face.js';
 import * as T from '../kit/tex.js';
+import { zh } from '../kit/tex.js';
 import { wheel, aim } from '../riders/parts.js';
 
 // ---- ambulance: high-roofed white van with an orange stripe and blue lights, no real livery

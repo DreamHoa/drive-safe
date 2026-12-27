@@ -1,9 +1,11 @@
 // Everything you hear, synthesised with Web Audio: the player's engine, road, wind, rain and tyres,
 // and the vehicles nearby, each heard from where it is (left or right, near or far, coming or going).
+import { THINGS } from '../core/things.js';
+
 const SPEED = 343; // of sound, m/s
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const LOUD = 0.8;
-const SILENT = new Set(['person', 'child', 'dog', 'cow', 'ball', 'box', 'tyre', 'plank', 'door', 'bicycle', 'waver']), STILL = new Set(['parked', 'prop', 'works', 'debris', 'static', 'walker']);
+const SILENT = new Set(Object.keys(THINGS).filter((k) => THINGS[k].quiet)), STILL = new Set(['parked', 'prop', 'works', 'debris', 'static', 'walker']);
 
 export class Sound {
   constructor() { this.on = true; this.honks = new Map(); this.heard = []; }

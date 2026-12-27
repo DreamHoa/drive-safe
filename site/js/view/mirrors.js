@@ -1,8 +1,8 @@
 import * as THREE from '../../lib/three.module.js';
 import { col } from '../models/kit/colour.js';
 import { mesh as part, bar, V3 } from '../models/kit/shape.js';
-import { EYE } from './car.js';
 import { drawPicture } from './draw.js';
+import { EYE } from './seat.js';
 
 // at: middle of the glass; w, h: glass size; from: where the reflected view is taken; out: turned outwards (rad); fov: width of view (deg)
 // Door mirrors see from 5 degrees inside the car's flank to 19.5 outside: a car whose nose is level with the

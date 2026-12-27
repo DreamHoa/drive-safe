@@ -1,5 +1,5 @@
 import * as THREE from '../../../../lib/three.module.js';
-import { GLOW } from '../load.js';
+import { GLOW } from '../stock.js';
 import { bamboo } from './bamboo.js';
 import { banana } from './banana.js';
 import { broad } from './broad.js';

@@ -1,7 +1,7 @@
 import * as THREE from '../../../lib/three.module.js';
 import * as T from '../../models/kit/tex.js';
 import { setCountry, ENVS } from '../../sim/index.js';
-import { GEO } from './load.js';
+import { GEO } from './stock.js';
 
 // ---- small geometry helpers
 export const V = (x, y, z) => new THREE.Vector3(x, y, z), rr = T.rr, pick = T.choose, TAU = Math.PI * 2;

@@ -5,9 +5,8 @@
 import * as THREE from '../../../lib/three.module.js';
 import { V3, sheet, box, pad, mergeG, rb, bar, mesh } from '../kit/shape.js';
 import { printed, show, FACE, SCREEN, SHOW } from './displays.js';
-import { grain, U, SUN, inside } from './light.js';
+import { grain, U, SUN, inside, DX } from './light.js';
 
-export const DX = -0.36; // DX: the driver's middle
 // a smooth line through points, so profiles can be written as a few corners
 const curve = (pts) => { const c = new THREE.CatmullRomCurve3(pts.map(([z, y]) => V3(0, y, z)), false, 'centripetal'); return (t) => c.getPoint(t); };
 

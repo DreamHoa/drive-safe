@@ -2,7 +2,7 @@ import * as THREE from '../../../lib/three.module.js';
 import * as T from '../../models/kit/tex.js';
 import { piece } from '../kit/ground.js';
 import { rr, pin, V, SOFT, half, merge } from './kit.js';
-import { SIGN, GEO, PLOT, PARKED } from './load.js';
+import { SIGN, GEO, PLOT, PARKED } from './stock.js';
 import { model, stand } from '../kit/model.js';
 import { materials } from './materials.js';
 import { PLANT } from './plants/index.js';

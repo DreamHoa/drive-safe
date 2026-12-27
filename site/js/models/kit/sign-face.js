@@ -1,7 +1,6 @@
 // Faces of road signs: direction signs and speed limits.
-import { canvasTex } from './tex.js';
+import { canvasTex, zh } from './tex.js';
 
-export const zh = '"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
 export function guideSign(rows, w = 1024, h = 512, bg = '#0b6b46') {
   return canvasTex(w, h, (g) => {
     g.fillStyle = bg; g.fillRect(0, 0, w, h); g.strokeStyle = '#f4f7f5'; g.lineWidth = 10; g.strokeRect(18, 18, w - 36, h - 36); g.fillStyle = '#f7faf8'; g.textBaseline = 'middle';

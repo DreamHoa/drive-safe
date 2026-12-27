@@ -8,7 +8,6 @@ import { buildMirrors } from './mirrors.js';
 // ---- Driver and mirrors, in metres from the middle of the car on the ground (x right, z back), left-hand drive.
 // x flips for left-hand traffic. The passenger mirror really sits 60 degrees off to the side, outside the picture;
 // it is moved forward on the wing until it is just inside a 16:9 view. The driver's one is where a saloon has it.
-export const EYE = [-0.36, 1.235, 1.04];
 // ---- the car around the driver
 export function buildCar(view) {
   const c = (view.carG = new THREE.Group()); view.scene.add(c); view.hood = egoHood(0x20262b); view.hood.position.y = -0.085; c.add(view.hood); view.hood.material.envMap = view.scene.environment; // its own strength: seen through a tinted windscreen

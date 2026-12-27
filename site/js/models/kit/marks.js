@@ -1,6 +1,5 @@
 // Lettering on lorries and buses.
-import { zh } from './sign-face.js';
-import { canvasTex, rr, rand } from './tex.js';
+import { canvasTex, rr, rand, zh } from './tex.js';
 
 export function truckMarks() { // enlarged number and reflective strips required on Chinese lorries
   return canvasTex(512, 512, (g, w) => {

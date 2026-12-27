@@ -1,7 +1,7 @@
 import * as THREE from '../../../lib/three.module.js';
 import * as T from '../../models/kit/tex.js';
 import { surface } from '../kit/surfaces.js';
-import { TX } from './load.js';
+import { TX } from './stock.js';
 
 // ---- materials
 const worn = (n, a, b) => { const f = T.tileNoise(n, a), g = T.tileNoise(n, b); return (i) => f[i] * 0.55 + g[i] * 0.45; };

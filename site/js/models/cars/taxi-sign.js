@@ -2,8 +2,7 @@
 import * as THREE from '../../../lib/three.module.js';
 import { std } from '../kit/materials.js';
 import { mesh } from '../kit/shape.js';
-import { zh } from '../kit/sign-face.js';
-import { canvasTex } from '../kit/tex.js';
+import { canvasTex, zh } from '../kit/tex.js';
 
 export const taxiSignTex = () => canvasTex(256, 64, (c) => { c.fillStyle = '#f0f0ec'; c.fillRect(0, 0, 256, 64); c.fillStyle = '#123'; c.font = `700 42px ${zh}`; c.textAlign = 'center'; c.fillText('出租 TAXI', 128, 47); });
 export function taxiSign(g) {

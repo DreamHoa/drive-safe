@@ -1,5 +1,6 @@
 // How the car moves under the driver, and where the driver looks: weight transfer, bumps, the steering wheel, the turn of the head.
-import { dash, EYE } from './car.js';
+import { dash } from './car.js';
+import { EYE } from './seat.js';
 
 // body on its springs: hz how stiff, z how well damped. Small fixed steps so a slow frame cannot make it ring.
 const spring = (o, to, hz, z, dt) => { const w = hz * 6.283; for (let t = Math.min(dt, 0.6); t > 1e-5; t -= 1 / 120) { const h = Math.min(t, 1 / 120); o.v += ((to - o.x) * w * w - 2 * z * w * o.v) * h; o.x += o.v * h; } return o.x; };

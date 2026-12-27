@@ -1,8 +1,8 @@
 // Pictures painted in code, and the one stream of chance (rand) that decides colours, scatter and layout of everything drawn.
 // The order in which rand() is asked decides how a place looks: a new call moves everything that is made after it.
 import * as THREE from '../../../lib/three.module.js';
-import { zh } from './sign-face.js';
 
+export const zh = '"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif'; // the letters on signs and plates
 let seed = 7;
 export const reseed = (n) => { seed = n; }; // for pictures and fingerprints that have to come out the same twice
 export const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };

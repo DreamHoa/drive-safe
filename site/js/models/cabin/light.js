@@ -2,8 +2,8 @@
 import * as THREE from '../../../lib/three.module.js';
 import { V3 } from '../kit/shape.js';
 import * as T from '../kit/tex.js';
-import { DX } from './index.js';
 
+export const DX = -0.36; // the driver's middle
 // ---- light inside the car
 export const U = { sun: { value: V3(0, 1, 0) }, sd: { value: 1 }, lum: { value: 1 }, night: { value: 0 }, v: { value: 0 }, rpm: { value: 0 }, dg: { value: V3(-1, -1, 0) }, ind: { value: new THREE.Vector2() }, abs: { value: 0 }, spin: { value: 0 }, eye: { value: V3() }, s: { value: 0 }, map: { value: null }, veil: { value: new THREE.Color() }, veilSun: { value: new THREE.Color() } };
 // How much sun reaches a point: it comes in through the glass, past the roof, the pillars and the window ledges.

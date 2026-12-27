@@ -3,9 +3,8 @@ import * as THREE from '../../../lib/three.module.js';
 import { std, M, blob } from '../kit/materials.js';
 import { paint } from '../kit/paint.js';
 import { rb, mesh } from '../kit/shape.js';
-import { zh } from '../kit/sign-face.js';
 import * as T from '../kit/tex.js';
-import { canvasTex } from '../kit/tex.js';
+import { canvasTex, zh } from '../kit/tex.js';
 import { person, WHO } from '../people/body.js';
 import { wheel } from './parts.js';
 
