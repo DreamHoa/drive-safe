@@ -22,3 +22,4 @@ for i in $(seq 1 "$R"); do
   ) 9>.git/ds.lock
   [ $i -lt $R ] && sleep 180
 done
+exit 0 # all rounds done
