@@ -393,7 +393,7 @@ export const MORE = [
       E.a = put(S, p ? 'person' : 'moto', p ? 1.05 : 0.75, e.s + (p ? 225 : 175), { role: 'crosser', solid: true, u, dark: true, lamp: 0, fx: 'aside', ax: p ? 3.4 : 2.3, rt: 0.8 }).id; if (p) put(S, 'bag', 1.05, e.s + 225, { fx: 'on', on: E.a, ds: 0, dx: pick(S, [-0.27, 0.27]) }); // dark clothes, but the shopping in one hand is pale and hangs where the dipped beam reaches
       if (!S.actors.some((a) => a.role === 'traffic' && dirOf(a) < 0 && a.s > e.s + 330 && a.s < e.s + 430)) add(S, { kind: pick(S, CARS), x: -3.5, lane: -3.5, s: e.s + 400, u: 16, v0: 16, T: 1.4, h: Math.PI, role: 'traffic', think: 9 }); // its headlights show the silhouette
     },
-    tick(S, E, tt) { const a = byID(S, E.a); if (!a) return cancel(S); if (E.onset === null) { if (gapTo(S, a) < 55 * (E.vary ??= range(S, 0.95, 1.2))) { if (mine(S, a, 2.4)) live(S, E, a); else cancel(S); } else if (tt > 45) cancel(S); } },
+    tick(S, E, tt) { const a = byID(S, E.a); if (!a) return cancel(S); if (E.onset === null) { if (gapTo(S, a) < 55 * (E.vary ??= range(S, 0.9, 1.05))) { if (mine(S, a, 2.4)) live(S, E, a); else cancel(S); } else if (tt > 45) cancel(S); } },
   },
   {
     id: 'water_rock', clear: 1, env: ['rural', 'hwy'], stage(S) { if (S.env === 'rural') for (const a of S.actors) if (plain(a) && Math.abs(a.x - S.ego.x) < 2 && a.s > S.ego.s + 15 && a.s < S.ego.s + 260) coax(S, a, S.ego.v + 7); }, name: '积水或落石挡在路上',
