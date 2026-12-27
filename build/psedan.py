@@ -23,10 +23,10 @@ for p in ps:
     if t == 'redrefl': a = bb(p); t = 'refl' if a[1][2] < 0 else t
     if t.isupper(): lamp[t.lower()].append(dict(p, mat=t.lower())); continue
     body.append(dict(p, mat=t))
-# the source tyre has loose tread blocks that do not survive thinning: a smooth one with four grooves instead
+# the source tyre has loose tread blocks that do not survive thinning: a smooth one with three grooves, already as light as it has to be instead
 R, h = wheels[0][1], .112; pr = [(-h + .012, .272), (-h - .004, .300), (-h + .002, .330), (-h + .014, R - .008), (-h + .030, R)]
-for g in (-.055, -.018, .018, .055): pr += [(g - .005, R), (g - .004, R - .007), (g + .004, R - .007), (g + .005, R)]
-pr += [(-x, r) for x, r in pr[4::-1]]; wheel.append(orient(lathe(pr, 64, 'tyre', 40), (0, 0, 0)))
+for g in (-.045, 0, .045): pr += [(g - .005, R), (g - .004, R - .007), (g + .004, R - .007), (g + .005, R)]
+pr += [(-x, r) for x, r in pr[4::-1]]; wheel.append(orient(lathe(pr, 48, 'tyre', 40), (0, 0, 0)))
 rear = bvh([p for p in body if p['mat'] == 'paint' and bb(p)[1][2] > 2]); body += both(ribbon(rear, np.linspace(.60, .80, 16), .36, .028, -.002, 'redrefl'))
 lamp['brake'].append(xform(box((.34, .012, .014), (0, 0, 0), 'brake', .002), T4(0, 1.315, 1.24)))
 # rear end. The hollow for the plate in the bumper gets a black insert, the plate moves up to the boot lid (in the bumper our own bonnet hides it at 5 m), wider shut line, black surround, bright strip, parking sensors
@@ -56,6 +56,6 @@ bake_ao(sheet); k = len(body)
 for q, w in zip(wheel, sheet[k + 2 * len(wheel):k + 3 * len(wheel)]): q['A'] = w['A']
 W, H = 1.88, 1.42; sh = bake_shadow(sheet, W, LEN, f'{work}/psedan_shadow.png'); write(f'{work}/psedan_raw.glb', dict(body=body, wheel=wheel, **lamp))
 json.dump(dict(meta=dict(l=LEN, w=W, h=H, wheels=[[round(v, 3) for v in w] for w in wheels], glow=1, plate=[0, .752, 2.38], plateF=[0, .40, -2.45], tail=[.68, .84, 2.2], head=[.72, .72, -2.15]), shadow=sh,
-    hi={'paint': 27000, 'glass': 1200, 'glassd': 1800, 'cover': 1600, 'coverl': 2400, 'lampin': 5000, 'refl': 1500, 'trim': 9000, 'gloss': 4000, 'chrome': 4500, 'int': 4000, 'seat': 5000, 'under': 700, 'w:rim': 4200, 'w:tyre': 1500, 'w:disc': 700, '*': 1200},
+    hi={'paint': 27000, 'glass': 1200, 'glassd': 1800, 'cover': 1600, 'coverl': 2400, 'lampin': 5000, 'refl': 1500, 'trim': 9000, 'gloss': 4000, 'chrome': 4500, 'int': 4000, 'seat': 5000, 'under': 700, 'w:rim': 4200, 'w:tyre': 2400, 'w:disc': 700, '*': 1200},
     mid={'paint': 7000, 'glass': 400, 'glassd': 400, 'cover': 200, 'coverl': 500, 'lampin': 500, 'trim': 1700, 'gloss': 500, 'chrome': 900, 'int': 500, 'seat': 600, 'under': 150, 'w:rim': 600, 'w:tyre': 260, '*': 200},
     lo={'paint': 2800, 'glass': 200, 'glassd': 260, 'coverl': 160, 'trim': 900, 'gloss': 200, 'chrome': 150, 'under': 60, 'int': 60, 'seat': 60, 'lampin': 80}, lamps=dict(tail=1500, brake=1500, ind=400, head=700, drl=500)), open(f'{work}/psedan.json', 'w'))

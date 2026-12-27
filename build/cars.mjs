@@ -6,7 +6,7 @@ import sharp from 'sharp'; import fs from 'fs';
 await MeshoptDecoder.ready; await MeshoptEncoder.ready; await MeshoptSimplifier.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
 const SRC = '../vendor/fleet/src/', OUT = '../site/models/'; fs.mkdirSync(OUT, { recursive: true });
-const CARS = { sedan: ['m_mmc', 4.85, 15000], sedan2: ['dz_kiri10', 4.55, 0], sedan3: ['dz_tozzo', 4.6, 0], suv: ['dz_urban10', 4.55, 0], hatch: ['dz_ace', 4.05, 0], wagon: ['dz_sigil', 4.5, 0], truck: ['dz_lct07', 9.6, 0], flatbed: ['dz_lct07', 9.6, 0] };
+const CARS = { sedan2: ['dz_kiri10', 4.55, 0], sedan3: ['dz_tozzo', 4.6, 0], hatch: ['dz_ace', 4.05, 0], wagon: ['dz_sigil', 4.5, 0], truck: ['dz_lct07', 9.6, 0], flatbed: ['dz_lct07', 9.6, 0] };
 const only = process.argv[2]; const meta = fs.existsSync(OUT + 'cars.json') ? JSON.parse(fs.readFileSync(OUT + 'cars.json')) : {};
 for (const [name, [src, LEN, target]] of Object.entries(CARS)) {
   if (only && only !== name) continue;

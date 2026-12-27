@@ -12,7 +12,7 @@ export const BASE = new URL('../', import.meta.url).href;
 const std = (o) => new THREE.MeshStandardMaterial(o);
 export const M = {}, CAR = {}, WHO = {}; let CLIPS = {};
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-const CARFILES = ['sedan', 'sedan2', 'sedan3', 'suv', 'hatch', 'wagon', 'truck', 'flatbed', 'bus', 'evgt', 'evsuv', 'csuv', 'psedan', 'old90'], PEOPLE = ['m1', 'm2', 'm3', 'm4', 'f1', 'f2', 'k1', 'k2', 'cow', 'cow2', 'dog'];
+const CARFILES = ['sedan2', 'sedan3', 'hatch', 'wagon', 'truck', 'flatbed', 'bus', 'evgt', 'evsuv', 'csuv', 'psedan', 'old90'], PEOPLE = ['m1', 'm2', 'm3', 'm4', 'f1', 'f2', 'k1', 'k2', 'cow', 'cow2', 'dog'];
 
 export async function loadModels(tick) {
   const json = (f) => fetch(f).then((r) => { if (!r.ok) throw new Error(f); return r.json(); });
@@ -80,7 +80,7 @@ function vehicle(file, color, id = Math.floor(T.rand() * 1e4)) {
   fill(c.hi, hi, true); if (c.mid) fill(c.mid, md, true); fill(c.lo, lo, false);
   // wheels turn; at speed the spokes smear into a disc
   const wheels = []; if (c.wheel.length) for (const [x, y, z] of m.wheels) { const pivot = new THREE.Group(), spin = new THREE.Group(); fill(c.wheel, spin, true, true); pivot.position.set(x, y, z); if (x > 0) pivot.rotation.y = Math.PI; pivot.add(spin); g.add(pivot); wheels.push([spin, x > 0 ? 1 : -1, pivot]); }
-  const type = PLATES === 'ph' ? 'ph' : big ? 'yellow' : m.nev ? 'green' : 'blue', pm = plateMat(type), ps = plateSize[type === 'yellow' ? 'big' : type], pg = new THREE.PlaneGeometry(...ps), pr = mesh(pg, pm, 0, r[0], r[1], false), pf = mesh(pg, pm, 0, f[0], f[1], false); pf.rotation.y = Math.PI; pr.rotation.x = -(m.plate?.[3] ?? r[2] ?? 0); if (f[2]) pf.rotation.x = f[2]; hi.add(pr, pf); if (c.mid) { md.add(pr.clone(), pf.clone()); lo.add(pr.clone(), pf.clone()); }
+  const type = PLATES === 'ph' ? (m.hire ? 'phy' : 'ph') : big ? 'yellow' : m.nev ? 'green' : 'blue', pm = plateMat(type), ps = plateSize[type === 'yellow' ? 'big' : type], pg = new THREE.PlaneGeometry(...ps), pr = mesh(pg, pm, 0, r[0], r[1], false), pf = mesh(pg, pm, 0, f[0], f[1], false); pf.rotation.y = Math.PI; pr.rotation.x = -(m.plate?.[3] ?? r[2] ?? 0); if (f[2]) pf.rotation.x = f[2]; hi.add(pr, pf); if (c.mid) { md.add(pr.clone(), pf.clone()); lo.add(pr.clone(), pf.clone()); }
   const gen = !!m.gen, L = gen ? M.lamp : { tail: M.tail, head: M.head }, lamp = {}; for (const k of LAMPS) if (c[k]) { const q = lamp[k] = mesh(c[k], L[k][0], 0, 0, 0, false); q.renderOrder = gen ? 0 : 3; g.add(q); }
   const t = c.tp, h = c.hp, TS = S.map((s) => sprite(g, 0xff2412, s * t[0], t[1], t[2] + 0.015, 1)), HS = S.map((s) => sprite(g, 0xfff0d8, s * h[0], h[1], h[2] - 0.015, 1)), IS = S.map((s) => sprite(g, 0xff9418, s * (t[0] + 0.1), t[1], t[2] + 0.01, 0.8)), IL = lamp.ind ? null : S.map((s) => { const q = mesh(new THREE.SphereGeometry(0.045, 10, 8), M.amber, s * (t[0] + 0.1), t[1], t[2] + 0.02, false); q.visible = false; g.add(q); return q; });
   if (lamp.ind) { g.remove(lamp.ind); const src = c.ind, side = (s) => { const p = src.attributes.position, ix = src.index, l = []; for (let i = 0; i < ix.count; i += 3) if (p.getX(ix.getX(i)) * s > 0) l.push(ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)); const q = src.clone(); q.setIndex(l); return q; }; c.indS ??= S.map(side); lamp.ind = S.map((s, i) => { const q = mesh(c.indS[i], M.lamp.ind[0], 0, 0, 0, false); g.add(q); return q; }); }
@@ -161,10 +161,14 @@ function prop(k) {
   if (k === 'door') { const p = new THREE.Group(), d = mesh(rb(1.02, 0.6, 0.07, 0.05).rotateY(Math.PI / 2), paint(0xd6d8d9), 0, 0.6, 0.52), w = mesh(rb(0.86, 0.4, 0.03, 0.08).rotateY(Math.PI / 2), M.darkglass, 0, 1.09, 0.5), i = mesh(rb(0.94, 0.5, 0.03, 0.05).rotateY(Math.PI / 2), M.trim, 0.05, 0.6, 0.52); p.add(d, w, i); g.add(p); g.userData.hinge = p; }
   return g;
 }
+// A country's own vehicles: kind -> maker(a, KIT) that returns a group. Filled by that country's file, emptied when it is left
+export const LOCAL = {}, KIT = { M, T, std, mesh, blob, rb, wheel, paint, person, vehicle, sprite };
+const small = (g) => { g.scale.setScalar(0.95); return g; }; // the big saloon at the size of an ordinary one, 4.7 m
 export function build(a) {
-  if (PROPS.has(a.kind)) return buildProp(a, { M, T, std, mesh, blob, rb, wheel, paint, person, vehicle, sprite });
+  const own = LOCAL[a.kind]; if (own) return own(a, KIT);
+  if (PROPS.has(a.kind)) return buildProp(a, KIT);
   const k = a.kind; switch (k) {
-    case 'sedan': return vehicle(['sedan', 'sedan2', 'sedan3'][a.id % 3 | 0] || 'sedan', a.color); case 'sedanL': return vehicle('psedan', a.color); case 'suv': return vehicle(a.id % 6 ? 'csuv' : 'suv', a.color); case 'hatch': return vehicle('hatch', a.color); case 'mpv': return vehicle('wagon', a.color); case 'ev': return vehicle('evgt', a.color); case 'evsuv': return vehicle('evsuv', a.color); case 'old90': return vehicle('old90', a.color); case 'taxi': return taxi(); case 'truck': return vehicle('truck', T.choose([0xe2e4e4, 0xd5d8d9, 0xc9d3da, 0xe2e4e4])); case 'flatbed': return flatbed(); case 'bus': return vehicle('bus', 0xe3e6e5);
+    case 'sedan': return a.id % 3 ? vehicle(a.id % 3 === 1 ? 'sedan2' : 'sedan3', a.color) : small(vehicle('psedan', a.color)); case 'sedanL': return vehicle('psedan', a.color); case 'suv': return vehicle('csuv', a.color); case 'hatch': return vehicle('hatch', a.color); case 'mpv': return vehicle('wagon', a.color); case 'ev': return vehicle('evgt', a.color); case 'evsuv': return vehicle('evsuv', a.color); case 'old90': return vehicle('old90', a.color); case 'taxi': return taxi(); case 'truck': return vehicle('truck', T.choose([0xe2e4e4, 0xd5d8d9, 0xc9d3da, 0xe2e4e4])); case 'flatbed': return flatbed(); case 'bus': return vehicle('bus', 0xe3e6e5);
     case 'person': return person({ dark: a.dark }); case 'child': return person({ child: true }); case 'scooter': return scooter(); case 'tricycle': return tricycle(); case 'dog': return beast('dog', false); case 'cow': return beast(a.id % 2 ? 'cow' : 'cow2', true); default: return prop(k);
   }
 }
@@ -172,4 +176,4 @@ export function egoHood(color) { // only the far part of the bonnet shows above 
   const n = 32, m = 16, pos = [], idx = []; for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) { const t = j / m, u = (i / n) * 2 - 1, w = 0.9 - 0.13 * t ** 3, z = -0.5 - 1.75 * t - 0.16 * (1 - u * u) * t, y = 0.9 - 0.13 * t - 0.12 * t ** 5 - 0.055 * Math.abs(u) ** 5 + 0.022 * Math.exp(-(((Math.abs(u) - 0.6) / 0.09) ** 2)) * (1 - t * 0.5); pos.push(u * w, y, z); }
   for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + n + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); const q = paint(color).clone(); q.side = THREE.DoubleSide; return new THREE.Mesh(g, q);
 }
-export { rb, mesh };
+export { rb, mesh, prepCar, vehicle };
