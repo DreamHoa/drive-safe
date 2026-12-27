@@ -27,9 +27,13 @@ export function when(S, E, g, R, R0, ok) { if (S.env !== 'hwy') moveUp(S, S.ego.
 export const ready = (S, E, a, R, u, to) => when(S, E, gapTo(S, a), R, R / E.vary, () => inSight(S, a) && !clash(S, a.s, a.x - a.l / 2, u, to));
 // Whoever runs may set off while a car still hides them (E.go): it counts from when they can be seen, and they stop short if that is too late.
 export const dash = (S, E, a, R, u, to) => { const h = inSight(S, a) ? 0 : S.ego.v * 0.8; return when(S, E, gapTo(S, a) - h, R, R / E.vary, () => !clash(S, a.s, a.x - a.l / 2, u, to)); };
-export function shown(S, E, a) { if (inSight(S, a)) live(S, E, a); else if (tooLate(S, a)) { a.u = 0; a.scared = true; a.go = S.t + 2; cancel(S); } }
+export function shown(S, E, a) {
+  const see = inSight(S, a); E.t0go ??= S.t; if (!see) E.t1see = undefined; else E.t1see ??= S.t; // for a quarter of a second: at 100 m the first pixels beside a lorry are nothing anybody notices
+  if (see && (E.t1see === E.t0go || S.t - E.t1see > 0.25)) live(S, E, a); else if (near(S, a)) { a.u = 0; a.scared = true; a.go = S.t + 2; cancel(S); }
+}
 // About to step out in front of the player from behind a car in the next lane, unseen until then, and too near to stop for: whoever walks looks first and stays there.
-export const tooLate = (S, a) => a.x < S.ego.x + 2.7 && gapTo(S, a) < halt(S.ego.v, S.mu * 0.95) && !inSight(S, a);
+const near = (S, a) => a.x < S.ego.x + 2.7 && gapTo(S, a) < halt(S.ego.v, S.mu * 0.95);
+export const tooLate = (S, a) => near(S, a) && !inSight(S, a);
 // Everybody else brakes for someone on the way into their lane, not only for who is in it already.
 export function heed(S) {
   const l = S.actors.filter((a) => (a.role === 'crosser' || (a.role === 'rider' && a.script)) && a.solid && !a.hidden && Math.abs(Math.sin(a.h)) > 0.5 && a.kind !== 'door');
