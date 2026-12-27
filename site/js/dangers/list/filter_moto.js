@@ -13,7 +13,7 @@ export const filter_moto = {
     for (let i = 0, n = 3 + Math.floor(rnd(S) * 3); i < n; i++) { const k = bus || (i ? rnd(S) < 0.55 : rnd(S) < 0.5) ? -1 : 1, u = Math.min(v + range(S, 3.2, 6), 18); E.m.push(put(S, 'moto', x + k * (slim ? 1.45 : 1.6), s, { role: 'rider', solid: true, script: 1, fx: 'ride', keep: k, lo: x + (k < 0 ? (slim ? -1.55 : -1.78) : 1.42), hi: x + (k < 0 ? (slim ? -1.4 : -1.46) : x ? 1.78 : 1.58), u, v0: u, lamp: 1 }).id); s -= range(S, 7, 15); }
   },
   tick(S, E, tt) {
-    const l = E.m.map((i) => byID(S, i)).filter(Boolean); if (!l.length) return cancel(S); if (E.onset === null) { if (S.country === 'ph') for (const a of l) a.v0 = Math.max(a.v0, Math.min(S.ego.v + 4, 15)); /* the player has speeded up since */ if (gapBehind(S, l[0]) < 24) { live(S, E, ...l); E.t1 = tt; } else if (tt > 20) cancel(S); return; }
+    const l = E.m.map((i) => byID(S, i)).filter(Boolean); if (!l.length) return cancel(S); if (E.onset === null) { for (const a of l) a.v0 = Math.max(a.v0, Math.min(S.ego.v + 4, S.country === 'ph' ? 15 : 19)); /* the player has speeded up since */ if (gapBehind(S, l[0]) < 24) { live(S, E, ...l); E.t1 = tt; } else if (tt > 20) cancel(S); return; }
     if (l.some((a) => a.s < S.ego.s + 4) && tt - E.t1 < 12) E.calm = 0; // the last of them may still be coming
     if (!E.a && tt - E.t1 > 0.6) { const f = follow(S, 4, 1.2); E.a = 0; if (f && rnd(S) < 0.5) { E.a = scripted(f.a).id; f.a.force = -2.4; later(S, f.a, [2.4, free]); } } // slowing traffic makes moving over tempting
   },
