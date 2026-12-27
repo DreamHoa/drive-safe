@@ -11,7 +11,7 @@ export const amber_stop = {
   id: 'amber_stop', sit: 1, env: ['city'], stage: wantLeader, follow: 1, name: '绿灯变黄，前车突然停下',
   tip: '绿灯已经亮了很久或者开始闪，就松开油门，把脚放在刹车上。别指望前车会冲过去，它一停你也得停得下来。',
   arm(S, E) {
-    const slow = way(S).limit < 60, f = follow(S, slow ? 4.8 : 3.6, 1); /* where everybody does 30, the car in front is further off in seconds and a junction takes longer to come */ if (!f || f.a.x < way(S).mid) return false; const hs = Math.ceil((f.a.s + 60) / CROSS) * CROSS, D = hs - 14.1 - f.a.s - f.a.l / 2; if (D > (slow ? 210 : 135) || D < f.a.u * 4.4 || S.actors.some((a) => a.kind === 'signal' && a.s >= hs)) return false;
+    const slow = way(S).limit < 60, f = follow(S, slow ? 4.8 : 3.6, 1); /* where everybody does 30, the car in front is further off in seconds and a junction takes longer to come */ if (!f || f.a.x < way(S).mid) return false; const hs = Math.ceil((f.a.s + 60) / CROSS) * CROSS, D = hs - 14.1 - f.a.s - f.a.l / 2; if (D > (slow ? 150 : 135) || D < f.a.u * 4.4 || S.actors.some((a) => a.kind === 'signal' && a.s >= hs)) return false;
     E.a = scripted(f.a).id; E.fake = rnd(S) < 0.2; E.k = range(S, 3.9, 5.6) * Math.min(1, S.mu + 0.12); E.lag = range(S, 0.3, 0.6); E.g = put(S, 'signal', 0, hs, { fx: 'signal', st: 0, blink: 0, t0: Infinity, dur: 10, lines: [...way(S).lanes.map((q) => [q, 1]).reverse(), ...way(S).opp.map((q) => [q, -1])].map((at) => ({ at })) }).id;
   },
   tick(S, E, tt) {
