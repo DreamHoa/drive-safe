@@ -1,6 +1,6 @@
 # usage: from ed import W ; edits checked by node before the live file is replaced
 import subprocess
-B='/tmp/claude-0/s/023068509043/scratchpad/world/'
+B='/tmp/claude-0/s/030704002320/scratchpad/world/'
 class W:
     def __init__(s,p='/home/user/drive-safe/site/js/world.js'): s.p=p; s.s=open(p).read()
     def rep(s,a,b,n=1):

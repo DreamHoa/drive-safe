@@ -74,7 +74,7 @@ rep("this.mesh(tile, mergeG(bin), m.dark, true);","this.small(this.mesh(tile, me
 rep("this.mesh(tile, mergeG(tank), m.rail);","this.small(this.mesh(tile, mergeG(tank), m.rail));")
 
 # ---- car
-cut("  // ---- the car around the driver","  // ---- rain: world-fixed",open('/tmp/claude-0/s/023068509043/scratchpad/world/car.js').read())
+cut("  // ---- the car around the driver","  // ---- rain: world-fixed",open('/tmp/claude-0/s/030704002320/scratchpad/world/car.js').read())
 
 # ---- post
 rep("vel: { value: 0 }, dip: { value: 0 } };","vel: { value: 0 }, dip: { value: 0 }, sd: { value: 1 }, turn: { value: 0 } };")
@@ -91,5 +91,5 @@ rep("this.root = this.envs[env]; this.root.visible = true;","this.root = this.en
 rep("for (let i = 0; i < 7; i++) { const kind = ['sedan', 'truck', 'suv', 'hatch', 'sedan', 'truck', 'mpv'][i]","for (let i = 0; i < 9; i++) { const kind = ['sedan', 'truck', 'suv', 'hatch', 'sedan', 'truck', 'mpv', 'suv', 'sedan'][i]")
 rep("g.position.x = kind === 'truck' ? -21.2 : T.choose([-13.7, -17.5]);","const x = kind === 'truck' ? -21.2 : T.choose([-13.7, -17.5]);")
 rep("this.opp.push({ g, z: i * 95 + T.rr(0, 50), v: kind === 'truck' ? 24 : g.position.x > -15 ? 33 : 29 });","this.opp.push({ g, x, z: i * 95 - 190 + T.rr(0, 50), v: kind === 'truck' ? 24 : x > -15 ? 33 : 29 });")
-cut("  resize(w, h) {","\n}\n",open('/tmp/claude-0/s/023068509043/scratchpad/world/frame.js').read())
+cut("  resize(w, h) {","\n}\n",open('/tmp/claude-0/s/030704002320/scratchpad/world/frame.js').read())
 open(p,'w').write(s)
