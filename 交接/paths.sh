@@ -1,7 +1,7 @@
 # Which files belong to whom (sourced by step.sh, check.sh and autosave.sh, checked by test/structure.mjs).
 # Every file has exactly one owner. How to share out work: 交接/并行开发.md
 declare -A P=(
- [core]="site/js/core site/js/models/index.js site/js/models/kit site/models/things.json site/lib site/licenses.txt test/structure.mjs test/still test/trace.mjs"
+ [core]="site/js/core site/js/models/index.js site/js/models/kit site/models/things.json site/lib site/licenses.txt test/structure.mjs test/go.mjs test/still test/trace.mjs"
  [sim]="site/js/sim site/js/drive test/fair.mjs test/cover.mjs test/driver.mjs test/sim.test.mjs"
  [dangers]="site/js/dangers test/more.mjs"
  [cars]="site/js/models/cars site/models/cars site/models/fleet.json build test/fleet.test.mjs test/cars.html test/cars.cjs test/close.html test/close.py test/sheet.py 交接/换素材.md :(exclude)site/js/models/cars/jeepney.js :(exclude)build/ph :(exclude)build/fleet.md :(exclude)build/people.py :(exclude)build/trees.py :(exclude)build/facade.py :(exclude)build/pt.py"
