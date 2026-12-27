@@ -25,7 +25,7 @@ bpy.ops.mesh.primitive_plane_add(size=60);g=bpy.context.object;m=bpy.data.materi
 if clay:
     cm=bpy.data.materials.new('c');cm.use_nodes=True;b=cm.node_tree.nodes['Principled BSDF'];b.inputs['Base Color'].default_value=(.35,.37,.4,1);b.inputs['Roughness'].default_value=.25
     S.view_layers[0].material_override=cm
-S.render.engine='CYCLES';S.cycles.samples=20;S.cycles.use_denoising=True;S.cycles.max_bounces=5;S.render.threads_mode='FIXED';S.render.threads=2
+S.render.engine='CYCLES';S.cycles.samples=8;S.cycles.use_denoising=True;S.cycles.max_bounces=3;S.render.threads_mode='FIXED';S.render.threads=2
 S.render.resolution_x=640;S.render.resolution_y=380;S.view_settings.view_transform='AgX'
 cd=bpy.data.cameras.new('c');cd.lens=50;cam=bpy.data.objects.new('c',cd);S.collection.objects.link(cam);S.camera=cam
 H=sz.z*sc
