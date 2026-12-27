@@ -29,5 +29,4 @@
 - [x] 14. 菲律宾车流按当地车速 — 见 sim 的第 15 步；game.js 把国家传给 `createDrive`，限速只在 traffic.js 存一份 — `play.cjs land、trip` 通过
 - [x] 15. 弯道的界面（sim 第 19 步）— 第一次遇弯提示“弯前先减速”；冲出弯道说清进弯车速、合适车速、快了多少；回放和标签跟着弯 — 代码完成，待看图：`bend-hint.png`（提示字不挡路）、`crash-bend.png`（说明放得下）、`bend-seat-3.5.png`（前车还被弯挡住，没有标签）、`bend-seat-1.png`、`bend-above-1.5.png`（镜头顺着弯、标签在车上、镜头没有钻进墙或树里）。要跑：`play.cjs 文件夹 keys,crash,bend` 和 `play.cjs 文件夹 replay,event`。不用浏览器的部分已测（见记录第 7 节）
       完成（12-27）：五张图都看过，合格；`crash,bend`、`replay,event`、`trip,end`、`phone,left`、`practice` 全部通过。`keys` 也通过。
-- [ ] 16. 看全部截图，修查出的毛病 — 结果见记录第 8 节
-      正在做：`land` 改了等待时间后重跑
+- [x] 16. 看全部截图，修查出的毛病 — 结果见记录第 8 节；`play.cjs` 十一部分都通过，菲律宾和吉普尼没有报错
