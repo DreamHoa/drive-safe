@@ -52,4 +52,5 @@
 - `交接/草稿/名字/`：各子代理的临时脚本，自动复制过来的。
 - Blender 要重装：`python3.13 -m venv bv && bv/bin/pip install bpy==5.3.1`（Python 版本以 `bpy` 要求为准）。
 - 下载的原始模型不进仓库，要按 `build/newcars.json`、`build/fleet.md` 里的来源重新下载。
+- 检查各子代理有没有及时提交：`bash 交接/check.sh`。主会话在后台一直开着 `bash 交接/check.sh watch 40`：没推送成功、自动存档停了、有人 40 分钟没完成新的一步，它就结束并报告，处理完再重新开。
 - 自动存档脚本：`交接/autosave.sh`，由主会话在后台运行，大约每 5 分钟把每个子代理的改动分别提交并推送一次。新的主会话要重新启动它。
