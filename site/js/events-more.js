@@ -45,7 +45,7 @@ const moveOn = (S) => { if (S.country !== 'ph') return; const e = S.ego, top = E
 // Cars ahead in the player's lane from `from` metres on: those out of view go; true if none is left that can be seen.
 const emptied = (S, from) => { const l = S.actors.filter((a) => a.role === 'traffic' && !a.script && Math.abs(a.x) < 2 && a.s > S.ego.s + from), out = new Set(l.filter((a) => gapTo(S, a) > seen(S) || !inSight(S, a))); S.actors = S.actors.filter((a) => !out.has(a)); return out.size === l.length; };
 // Whoever is ahead of the player drives round the thing standing in the lane, as people do, when nobody is coming.
-const roundIt = (S, b) => { for (const a of S.actors) { const d = b.s - a.s; if (!plain(a) || a.s < S.ego.s || d < 0 || Math.abs(a.x - b.x) > 1.6 || d > 14 + a.u * 2.4 || S.actors.some((c) => c.role === 'traffic' && dirOf(c) < 0 && c.s > a.s && c.s < b.s + 25 + (c.u * d) / Math.max(a.u, 3))) continue; if (a.vk !== undefined) Object.assign(a, { v0: a.vk, T: a.Tk, vk: undefined, Tk: undefined }); a.script = 1; a.ind = -1; a.blind = b.id; shift(a, b.x - (b.w + a.w) / 2 - 0.5, 1.6); later(S, a, [(d + (a.l + b.l) / 2 + 1) / Math.max(a.u, 3), { ...free, blind: undefined }, [0, 1.6]]); } };
+const roundIt = (S, b) => { for (const a of S.actors) { const d = b.s - a.s; if (!plain(a) || a.s < S.ego.s || d < 0 || Math.abs(a.x - b.x) > 1.6 || d > 14 + a.u * 2.4 || S.actors.some((c) => c.role === 'traffic' && dirOf(c) < 0 && c.s > a.s && c.s < b.s + 35 + (c.u * (d + 14)) / Math.max(a.u, 3))) continue; if (a.vk !== undefined) Object.assign(a, { v0: a.vk, T: a.Tk, vk: undefined, Tk: undefined }); a.script = 1; a.ind = -1; a.blind = b.id; shift(a, b.x - (b.w + a.w) / 2 - 0.5, 1.6); later(S, a, [(d + (a.l + b.l) / 2 + 1) / Math.max(a.u, 3), { ...free, blind: undefined }, [0, 1.6]]); } };
 // Nobody ahead in this lane for `clear` metres: the car in front pulls over if it can, else the danger waits.
 function openLane(S, x, clear) {
   const f = leader(S); if (f && f.gap < clear) { if (!plain(f.a) || f.gap < 12) return false; const y = freeSide(S, f.a, 10, 6); if (y === undefined) return false; const n = ahead(S, f.a, f.a.s, f.a.x, 1, true); if (n && n.a && n.a.s - S.ego.s < clear) return false; f.a.plan = undefined; f.a.ind = Math.sign(y - f.a.x); shift(f.a, y, 2.5); }
@@ -454,11 +454,11 @@ export const MORE = [
     arm(S, E) {
       const e = S.ego; if (e.v < 8) return false; const fog = S.look === 'fog', D = 330, sm = e.s + D * 0.47, k = Math.max(...[-30, 0, 30].map((q) => Math.abs(curve(S.env, S.country, sm + q)))), u = Math.min(range(S, 17, 21), right(S, sm - 20) * range(S, 1.05, 1.25)) * (fog ? 0.75 : 1); if (k < 1 / 380 || S.actors.some((a) => a.x < -2 && a.role !== 'works' && a.s > e.s + D - 40 && a.s < e.s + D + 60)) return false;
       S.hold = { x: way(S).opp[0] }; E.a = add(S, { kind: pick(S, ['sedan', 'suv', 'hatch', 'mpv']), x: way(S).opp[0], lane: way(S).opp[0], s: e.s + D, u, h: Math.PI, role: 'crosser' }).id; E.fake = rnd(S) < 0.22; E.to = way(S).mid + range(S, 0.2, 0.7) - (3.5 - way(S).width) * 0.9; E.back = rnd(S) < 0.4; E.T = range(S, 4.4, 5.5) * (fog ? 0.85 : 1); // in fog all of it happens nearer, where its lamps show
-      E.wake = range(S, 4.4, 5.4); // when the other driver notices: too late for someone who just drives on, in time for someone who brakes
+      E.wake = range(S, 4.4, 5.4); // when the other driver notices: too late for someone who just drives on, in time for someone who brakes; a car that has stopped right ahead is noticed anyway
     },
     tick(S, E) {
       const c = byID(S, E.a), e = S.ego; if (!c) return cancel(S); const g = gapTo(S, c), T = g / (e.v + c.u); if (E.onset === null && T < E.T + 2 && !E.w) { E.w = 1; c.wob = 0.28; } if (E.onset === null) { if (T > E.T || !inSight(S, c)) { if (T < 2.7) { c.wob = 0; Object.assign(c, { role: 'traffic', v0: c.u, T: 1.4 }); cancel(S); } return; } c.wob = 0; if (E.fake) { Object.assign(c, { role: 'traffic', v0: c.u, T: 1.4 }); return cancel(S); } shift(c, E.to, 1.8); live(S, E, c); return; }
-      if (!E.done && !c.lat && (g < -c.l || (E.back && T < 1.1) || S.t - E.onset > E.wake)) { E.done = 1; shift(c, way(S).opp[0] + 0.1, 1.1); later(S, c, [1.2, { role: 'traffic', v0: c.u, T: 1.4 }]); }
+      if (!E.done && !c.lat && (g < -c.l || (E.back && T < 1.1) || S.t - E.onset > E.wake || (e.v < 4 && T < 2.3))) { E.done = 1; shift(c, way(S).opp[0] + 0.1, 1.1); later(S, c, [1.2, { role: 'traffic', v0: c.u, T: 1.4 }]); }
     },
   },
   {

@@ -5,8 +5,10 @@
 //   node test/more.mjs tab [runs] [road|all] [id,id…|core|more|-] [look,look…] [why]   the fairness table: every kind by itself at the
 //       speed limit (rain 0.82 of it), attentive driver, day, rain and night; 看 = how often it was already counted as noticed while a
 //       bend still hid it (must be 0); why lists every crash with its seed
+//   node test/more.mjs bends [runs] [id,id…]   things behind bends: same attentive driver (1.2 s, only brakes) taking the bends at the easy speed,
+//       a third faster and at 1.7 times that speed (and as much over the limit): the first must have time, the last must not
 //   node test/more.mjs wx [runs] [id,id…]   things lying on the road, every kind of weather, driving at the speed limit
-import { setCountry } from '../site/js/traffic.js';
+import { setCountry, dirOf } from '../site/js/traffic.js';
 import { ENVS, LOOKS, byId, laneOf, laneFree, me, gapTo } from '../site/js/sim.js';
 import { MORE } from '../site/js/events-more.js';
 import { EVENTS } from '../site/js/sim.js';
@@ -17,7 +19,7 @@ const what = process.argv[2] || 'all', N = +(process.argv[3] || 8), SP = { cn: {
 // The right answer where braking or changing lane, which the shared driver knows, is not all there is to it.
 const answer = (r) => (S, M) => {
   const E = S.ev, on = E && E.onset !== null && S.t - E.onset >= r; if (!on) { if (laneOf(S, S.ego.x) < -1 && S.env !== 'rural' && S.t > (M.back ??= S.t + 12) && laneFree(S, me(S), 0, 12, 9)) { M.lane = 0; M.moveT = S.t + 6; M.back = undefined; } // keeps right again after overtaking
-    if (S.env === 'rural' && S.ego.x > 1.5 && M.lane === 0 && !laneFree(S, me(S), 0, 8, 12)) M.lane = ENVS.rural.shoulder; // looks behind before pulling back onto the road
+    if (S.env === 'rural' && S.ego.x > 1.5 && M.lane === 0 && (!laneFree(S, me(S), 0, 8, 12) || (S.ego.v < 5 && S.actors.some((a) => a.role === 'traffic' && dirOf(a) > 0 && Math.abs(a.x) < 1.6 && a.s < S.ego.s && S.ego.s - a.s < 12 + a.u * 7)))) { M.lane = ENVS.rural.shoulder; M.moveT = S.t + 0.5; } // looks behind before pulling back onto the road, from a standstill a good way back
     if (E === null && S.only === 'merge_both' && S.t > (M.next ??= 5) && Math.abs(M.lane - S.ego.x) < 0.4) { // this one only happens to people who change lane: do so every eight seconds or so
       const l = ENVS[S.env].lanes, i = l.indexOf(laneOf(S, S.ego.x)), x = [l[i - 1], l[i + 1]].sort(() => ((S.t | 0) % 2 ? 1 : -1)).find((q) => q !== undefined && laneFree(S, me(S), q, 12, 9)); if (x !== undefined) { M.lane = x; M.moveT = S.t + 4; M.next = S.t + 8; } }
     if (M.mine) { M.mine = 0; M.lane = laneOf(S, S.ego.x); } return; }
@@ -56,6 +58,11 @@ if (what === 'wx') {
     if (no === 1) bad++; console.log(`${['✓', '✗ 撞', '– 没来'][no]} ${country} ${env.padEnd(5)} ${d.id.padEnd(13)} ${looks.map((l, i) => `${LOOKS[l].name} ${row[i].padEnd(7)}`).join(' ')}${hid ? ` 看 ${hid}` : ''}`); if (why) for (const l of list) console.log('      ' + l);
   }
   console.log(Object.entries(sum).map(([k, [c, n]]) => `${LOOKS[k].name} ${c}/${n}`).join('  '));
+} else if (what === 'bends') {
+  for (const id of (process.argv[4] || 'bend_stop,bend_walk,curve_line,slow_farm').split(',')) for (const env of byId[id].env.filter((q) => fits(byId[id], q))) for (const look of ['day', 'rain', 'night']) {
+    const row = [1, 1.33, 1.7].map((k) => { let n = 0, c = 0, g = 0, v = 0, o = 0; for (let i = 1; i <= N; i++) { const { S } = drive({ env, country, only: id, look, seed: i * 31 + 5, speed: ENVS[env].limit * (look === 'rain' ? 0.82 : 1) * (1 + (k - 1) * 0.6), bend: k, head: 2, r: 1.2, looks: true, wander: 14, time: 60, straight: true, each: (S, M) => { answer(k > 1 && id === 'curve_line' ? 1e9 : 1.2)(S, M); honest(S); } }); for (const e of S.done) if (e.id) { n++; g += e.gap0; v += e.v0 * 3.6; if (e.how === 'crash' && !S.hit.rear) c++; } else o++; } return `${(c + '/' + n).padEnd(5)} (${(g / Math.max(n, 1)).toFixed(0)} 米、${(v / Math.max(n, 1)).toFixed(0)} km/h${o ? `，其他 ${o}` : ''})`; });
+    console.log(`${country} ${env.padEnd(5)} ${id.padEnd(11)} ${LOOKS[look].name}  弯道车速 ${row[0]}  快三成 ${row[1]}  快七成 ${row[2]}`);
+  }
 } else for (const d of MORE) for (const env of d.env) {
   if (!['all', env, d.id].includes(what) || !fits(d, env)) continue; const row = [];
   for (const [r, looks, look, k] of [[1.2, true, d.looks ? 'night' : 'day', d.looks ? 0.88 : 1], [1.2, true, 'rain', 0.8], [2.6, false, d.looks ? 'night' : 'day', 1.12]]) {

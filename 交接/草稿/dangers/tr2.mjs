@@ -1,11 +1,11 @@
 // node tr2.mjs id env look seed country speed  : trace of the arm/cancel/live/resolve + state each second
 import { drive } from '/home/claude/drive-safe/test/driver.mjs';
 import { ENVS, KMH, gapTo, leader } from '/home/claude/drive-safe/site/js/sim.js';
-import { setCountry } from '/home/claude/drive-safe/site/js/traffic.js';
+import { setCountry, dirOf } from '/home/claude/drive-safe/site/js/traffic.js';
 const [id, env, look, seed, country, sp, every, t0, t1] = process.argv.slice(2); setCountry(country);
 import { readFileSync } from 'fs'; import * as SM from '/home/claude/drive-safe/site/js/sim.js';
 const src = readFileSync('/home/claude/drive-safe/test/more.mjs', 'utf8'), cut = src.slice(src.indexOf('const answer ='), src.indexOf('// Whatever is fixed to the road'));
-const { answer, honest } = new Function('ENVS', 'LOOKS', 'laneOf', 'laneFree', 'me', 'gapTo', cut + ';return { answer, honest };')(ENVS, SM.LOOKS, SM.laneOf, SM.laneFree, SM.me, gapTo);
+const { answer, honest } = new Function('ENVS', 'LOOKS', 'laneOf', 'laneFree', 'me', 'gapTo', 'dirOf', cut + ';return { answer, honest };')(ENVS, SM.LOOKS, SM.laneOf, SM.laneFree, SM.me, gapTo, dirOf);
 let last = null, on = null, T = 0, nd = 0;
 drive({ env, country, only: id, look, seed: +seed, speed: +sp || ENVS[env].limit * (look === 'rain' ? 0.82 : 1), head: 2, r: 1.2, looks: true, wander: id === 'merge_both' ? 6 : 14, time: 60, straight: ((+seed - 5) / 31) % 2 === 0, each(S, M) {
   const E = S.ev, e = S.ego; if (E !== last) { if (!E && S.done.length === nd) console.log(S.t.toFixed(1), 'CANCEL', last.id, 'after', (S.t - last.t0).toFixed(1)); if (E) console.log(S.t.toFixed(1), 'ARM', E.id, 'v', (e.v * 3.6).toFixed(0)); last = E; on = null; }
