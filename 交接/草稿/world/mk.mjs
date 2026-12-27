@@ -8,4 +8,5 @@ const s={
  c0:{env:'city',s:400,cars:st},c1:{env:'city',s:800,cars:st},c2:{env:'city',s:2235,cars:st},c3:{env:'city',s:2285,cars:st},ctop:{env:'city',s:2285,cars:st,top:[60,95,25]},
  p2:{country:'ph',env:'rural',s:600,cars:ru},p3:{country:'ph',env:'rural',s:670,cars:ru},ptop:{country:'ph',env:'rural',s:670,cars:ru,top:[60,90,25]},
 };
+Object.assign(s,{hw:{s:10085,cars:hw},rw:{env:"rural",s:1935,cars:ru},cw:{env:"city",s:2198,cars:st},c4:{env:"city",s:6580,cars:st},c4b:{env:"city",s:6625,cars:st}});
 fs.writeFileSync('sc.json',JSON.stringify(s));
