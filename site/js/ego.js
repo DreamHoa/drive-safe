@@ -79,9 +79,11 @@ export function forward(S, inp, dt, bend) {
 
 export function stepEgo(S, inp, env, dt, bend = 99) {
   const e = S.ego, mu = S.mu, mg = mu * G;
-  const a = Math.min(forward(S, inp, dt, bend), S.turnLimit ?? Infinity);
+  const net = S.env === 'network';
+  const grade = net ? G * Math.sin(e.pitch || 0) : 0;
+  const a = Math.min(forward(S, inp, dt, bend) - grade, S.turnLimit ?? Infinity);
   // --- sideways: single-track model with tyres that let go, in small steps
-  const k0 = curve(S.env, S.country, e.s), want = wanted(S, inp), v2 = Math.max(e.v * e.v, 9), full = 0.52; const slide = e.v > 5 ? Math.atan(e.vy / e.v) : 0, over = Math.sign(slide) * Math.max(0, Math.abs(slide) - 0.03);
+  const k0 = net ? 0 : curve(S.env, S.country, e.s), want = wanted(S, inp), v2 = Math.max(e.v * e.v, 9), full = 0.52; const slide = e.v > 5 ? Math.atan(e.vy / e.v) : 0, over = Math.sign(slide) * Math.max(0, Math.abs(slide) - 0.03);
   const goal = clamp(want * (WB / v2 + 0.0026) + over * 0.8, -full, full); // in a slide the hands turn into it by themselves
   const rate = (0.35 + 9 / Math.max(e.v, 6)) * 1.25; e.dl = (e.dl || 0) + clamp(goal - (e.dl || 0), -rate * dt, rate * dt);
   e.st += (clamp(want / 7, -1, 1) - e.st) * Math.min(1, dt * 9);
@@ -100,12 +102,13 @@ export function stepEgo(S, inp, env, dt, bend = 99) {
       e.vy += ((ff + fr) / MASS - e.r * vx) * h; e.r += ((LF * ff - LR * fr + esc) / IZ) * h; ay = (ff + fr) / MASS; used = Math.max(used, Math.abs(af), Math.abs(ar));
     }
     const ds = (e.v * Math.cos(e.psi) - e.vy * Math.sin(e.psi)) / Math.max(0.3, 1 - k0 * e.x); // the inside of a bend is shorter
-    e.psi = clamp(e.psi + (e.r - k0 * ds) * h, -1.2, 1.2); e.s += ds * h; e.x += (e.v * Math.sin(e.psi) + e.vy * Math.cos(e.psi)) * h; S.dist += e.v * h;
+    e.psi = net ? e.psi + e.r * h : clamp(e.psi + (e.r - k0 * ds) * h, -1.2, 1.2); e.s += ds * h; e.x += (e.v * Math.sin(e.psi) + e.vy * Math.cos(e.psi)) * h; S.dist += e.v * h;
   }
   if (used > 0.09 && e.v > 6) e.v = Math.max(0, e.v - (used - 0.09) * 9 * dt); // sliding tyres scrub off speed
   e.beta = e.v > 3 ? -Math.atan(e.vy / e.v) : 0; e.slip = used; e.skid = Math.max(clamp((used - 0.075) * 14, 0, 1), e.abs * 0.6);
   const real = (e.v - v0) / Math.max(dt, 1e-6); e.a += (real - e.a) * Math.min(1, dt / 0.04); e.ay += (ay - e.ay) * Math.min(1, dt / 0.04); if (e.v === 0) e.a *= Math.exp(-dt * 6);
 
+  if (net) return; // world-space road boundaries are handled by driveNetwork
   // --- brushing the barrier or kerb at a shallow angle scrapes; hitting it hard is a crash
   const r = e.x + EGO.w / 2 - env.maxX, l = env.minX - (e.x - EGO.w / 2); S.scrape = Math.max(0, S.scrape - dt * 3);
   if ((r > 0 || l > 0) && S.hit) { e.x = r > 0 ? env.maxX - EGO.w / 2 : env.minX + EGO.w / 2; e.vy = e.r = 0; e.psi *= 1 - Math.min(1, dt * 6); } // after a crash the barrier still holds

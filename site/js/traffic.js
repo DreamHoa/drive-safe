@@ -22,6 +22,9 @@ export { CROSS, WRAP };
 //   verge            where a person or an animal waits at the roadside before stepping out
 //   minX, maxX       kerb, barrier or trees: the player's car cannot go beyond
 export const ENVS = { hwy: {}, city: {}, rural: {} };
+// Free navigation is separate from the list of scripted exercise roads.
+Object.defineProperty(ENVS, 'network', { value: { name: '连续路网', limit: 40, start: 32,
+  lanes: [0], opp: [], width: 3.6, edge: '路沿或护栏' } });
 // Peak tyre-road friction under full ABS braking.
 export const LOOKS = {
   day: { name: '晴天', mu: 0.95 }, overcast: { name: '阴天', mu: 0.95 }, dusk: { name: '黄昏', mu: 0.95 },
