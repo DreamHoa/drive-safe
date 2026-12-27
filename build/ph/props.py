@@ -77,7 +77,7 @@ def build(A, k):
         a, b = Vector(a), Vector(b); d = (b - a).normalized(); s = d.cross(Vector((0, 1, 0)));  s = s.normalized() * w / 2 if s.length > .01 else Vector((w / 2, 0, 0)); t = d.cross(s).normalized() * w / 2
         if not hasattr(A, 'sisl'): A.sisl = A.island(1.5, .12, .6); A.quad((60, 0, 0), (61.5, 0, 0), (61.5, 0, .12), (60, 0, .12), lat, isl=A.sisl, uv=((0, 0), (1.5, 0), (1.5, .12), (0, .12))); A.low.pop(); A.hi.append((((-20, 5, 0), (-18.5, 5, 0), (-18.5, 5, .12), (-20, 5, .12)), lat)); A.low.append((tuple(map(Vector, ((-20, 5, 0), (-18.5, 5, 0), (-18.5, 5, .12), (-20, 5, .12)))), ((0, 0), (1.5, 0), (1.5, .12), (0, .12)), A.sisl, lat, 0)); A.strutref = len(A.low) - 1
         for v in (s, t):
-            for sg in (1, -1): A.low.append(((a - v * sg, b - v * sg, b + v * sg, a + v * sg), ((0, 0), (1.5, 0), (1.5, .12), (0, .12)), A.sisl, None, 0))
+            for sg in (1, -1): A.low.append(((a - v * sg, b - v * sg, b + v * sg, a + v * sg), ((0, 0), (1.5, 0), (1.5, .12), (0, .12)), A.sisl, 'copy', 0))
     for x in lx:
         for y in (0, 1.6): strut((x, y, 0), (x, y, 17), .16)
         for z in range(0, 17, 3): strut((x, 0, z), (x, 1.6, z + 3 if z < 15 else 17)); strut((x, 0, z), (x, 1.6, z))

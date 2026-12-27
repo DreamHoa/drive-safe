@@ -5,7 +5,7 @@ def tower(A, W, D, n, wallc, kind, crown):
     faces = [((-W / 2, 0), (1, 0), W), ((W / 2, 0), (0, 1), D)] # front and right; the other two reuse the pictures
     for fi, (o, d, L) in enumerate(faces):
         P = lambda u, out, z: (o[0] + d[0] * u + d[1] * out, o[1] + d[1] * u - d[0] * out, z); isl = A.island(L, H, 1); a, b, c, e = P(0, 0, 0), P(L, 0, 0), P(L, 0, H), P(0, 0, H); A.low.append((tuple(map(Vector, (a, b, c, e))), ((0, 0), (L, 0), (L, H), (0, H)), isl, wm, 0))
-        a2 = [Vector((-q[0], D - q[1], q[2])) for q in (a, b, c, e)]; A.low.append((tuple(a2), ((0, 0), (L, 0), (L, H), (0, H)), isl, None, 0)); A.hi.append((a2, wm))
+        a2 = [Vector((-q[0], D - q[1], q[2])) for q in (a, b, c, e)]; A.low.append((tuple(a2), ((0, 0), (L, 0), (L, H), (0, H)), isl, 'copy', 0)); A.hi.append((a2, wm))
         def hb(u0, u1, o0, o1, z0, z1, m): p, q = P(u0, o0, z0), P(u1, o1, z1); A.hbox(min(p[0], q[0]), max(p[0], q[0]), min(p[1], q[1]), max(p[1], q[1]), z0, z1, m)
         bays = round(L / 3.4); bw = L / bays
         for f in range(n):
@@ -21,4 +21,4 @@ def tower(A, W, D, n, wallc, kind, crown):
 if __name__ == '__main__':
     reset(); R.seed(21); A = Asset('sky'); A.ox = 0
     for n, a in (('t1', (22, 18, 26, 0xd8cdb8, 'bal', 6)), ('t2', (18, 18, 34, 0xc4ccd0, 'glass', 9)), ('t3', (30, 14, 17, 0xd3b7a4, 'win', 4))): A.begin(n); tower(A, *a); A.close()
-    lo = bake(A, 1024, 1024, int(os.environ.get('SPP', 32)), 1.0); bpy.data.objects.remove(lo); export(A.split(), 'sky')
+    lo = bake(A, 1536, 1536, int(os.environ.get('SPP', 32)), 1.0); bpy.data.objects.remove(lo); export(A.split(), 'sky')

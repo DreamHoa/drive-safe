@@ -156,11 +156,11 @@ class Asset:
     def split(s): # (separate objects, for export)
         return [s.lowmesh(n, s.low[a:b], off) for n, a, b, off in s.groups]
     def meshes(s):
-        s.close(); lo = s.lowmesh(s.name, s.low)
+        s.close(); lo = s.lowmesh(s.name, [q for q in s.low if q[3] != 'copy']) # 'copy': shows a picture that another face paints
         hm = bpy.data.meshes.new(s.name + '_h'); V = []; F = []; MI = []; ms = []; idx = lambda m: ms.index(m) if m in ms else (ms.append(m), len(ms) - 1)[1]
         def addp(pts, m): F.append(range(len(V), len(V) + len(pts))); V.extend(tuple(p) for p in pts); MI.append(idx(m))
         for pts, uv, isl, m, sm in s.low:
-            if m: addp(pts, m)
+            if m and m != 'copy': addp(pts, m)
         for pts, m in s.hi: addp(pts, m)
         for h in s.himesh:
             if h[0] == 'b':
