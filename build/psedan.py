@@ -18,11 +18,15 @@ for p in ps:
     t = next((v for k, v in MAT if re.search(k, n)), None)
     if t is None: print('left out', n, p['mat']); continue
     if re.search(r'(Tire|Rim|Rim Bolts?|Brake Disc) (FL|FR|RL|RR)', n):
-        if ' FL_' in n: wheel.append(dict(xform(p, T4(*[-v for v in wheels[0]])), mat=t))
+        if ' FL_' in n and t != 'tyre': wheel.append(dict(xform(p, T4(*[-v for v in wheels[0]])), mat=t))
         continue
     if t == 'redrefl': a = bb(p); t = 'refl' if a[1][2] < 0 else t
     if t.isupper(): lamp[t.lower()].append(dict(p, mat=t.lower())); continue
     body.append(dict(p, mat=t))
+# the source tyre has loose tread blocks that do not survive thinning: a smooth one with four grooves instead
+R, h = wheels[0][1], .112; pr = [(-h + .012, .272), (-h - .004, .300), (-h + .002, .330), (-h + .014, R - .008), (-h + .030, R)]
+for g in (-.055, -.018, .018, .055): pr += [(g - .005, R), (g - .004, R - .007), (g + .004, R - .007), (g + .005, R)]
+pr += [(-x, r) for x, r in pr[4::-1]]; wheel.append(orient(lathe(pr, 64, 'tyre', 40), (0, 0, 0)))
 rear = bvh([p for p in body if p['mat'] == 'paint' and bb(p)[1][2] > 2]); body += both(ribbon(rear, np.linspace(.60, .80, 16), .36, .028, -.002, 'redrefl'))
 lamp['brake'].append(xform(box((.34, .012, .014), (0, 0, 0), 'brake', .002), T4(0, 1.315, 1.24)))
 S = pickle.load(open(seats, 'rb')); body += [S['seatF'], xform(S['seatF'], S4(-1, 1, 1)), S['seatR'], S['dash'], S['wheel'], S['column'], S['mirror']] + driver(-.40, .50, -.12, .30)
