@@ -1,4 +1,4 @@
-// The few browser things the game's drawing code asks for, so that world.js can draw in Node without a browser.
+// The few browser things the game's drawing code asks for, so that js/view/world.js can draw in Node without a browser.
 // Needs two npm packages that are not part of the game: gl (WebGL 2 in Node) and @napi-rs/canvas (2D canvas), found through RIG=folder with node_modules; and python3 with Pillow.
 import { createRequire } from 'module'; import fs from 'fs'; import path from 'path'; import os from 'os'; import crypto from 'crypto'; import { spawn } from 'child_process'; import { fileURLToPath } from 'url';
 const rig = createRequire(path.join(process.env.RIG || process.cwd(), 'x.js')), { createCanvas: glCanvas } = rig('gl'), N = rig('@napi-rs/canvas');

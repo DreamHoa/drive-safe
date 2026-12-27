@@ -9,7 +9,7 @@ import { findLeader } from './basic.js';
 import { later, free } from './put.js';
 import { inSight } from './sight.js';
 
-// ---- small helpers, the first few as in events.js -----------------------
+// ---- small helpers, the first few as in basic.js -----------------------
 export const room = (S, E, k = 1) => { const v = ENVS[S.env].limit * KMH; E.vary ??= range(S, 0.96, 1.35); return (v * 1.4 + (v * v) / (2 * 0.95 * G) + 3) * k * E.vary; };
 export const slack = (S, a, dec = 1) => { const b = S.mu * G * 0.96, v = Math.max(S.ego.v, 1); return (gapTo(S, a) + (a.u * a.u) / (2 * b * dec) - (v * v) / (2 * b)) / v; };
 export const scripted = (a) => { a.script = 1; a.plan = undefined; a.ind = 0; a.pace = 0; return a; };
@@ -23,7 +23,7 @@ export const near = { day: 1, overcast: 1, dusk: 0.9, rain: 0.8, night: 0.6, fog
 export const until = (S, E, a) => { if (E.onset !== null && gapTo(S, a) > -2 && S.ego.v > 6) E.calm = 0; };
 // Gap a driver needs when a slower vehicle moves in ahead: time to react to the closing speed, slowing to its speed, a bit over.
 export const berth = (S, a, t = 2.3) => { const cl = Math.max(0, S.ego.v - a.u); return 3 + cl * t + (cl * cl) / (2 * S.mu * G * 0.75); };
-// Setting the scene between dangers (stage in sim.js): a car drives a little faster or slower for a moment.
+// Setting the scene between dangers (stage in drive/director.js): a car drives a little faster or slower for a moment.
 export const coax = (S, a, v, T) => { if (a.ease || (a.todo && a.vk === undefined)) return; a.vk ??= a.v0; a.Tk ??= a.T; a.v0 = Math.max(6, v); if (T) a.T = Math.min(a.Tk, T); later(S, a, [1.5, { v0: a.vk, vk: undefined, T: a.Tk, Tk: undefined }]); };
 export const press = (S) => { const c = chaser(S); if (c && c.gap < 150 && plain(c.a) && !c.a.big) coax(S, c.a, S.ego.v + (c.gap > 14 ? 7 : 1.5), 0.75); }; // the car behind comes up close
 export const wantLeader = (S) => { findLeader(S); const f = leader(S); if (f && f.head > 2.4 && plain(f.a) && S.ego.v > 8) coax(S, f.a, Math.max(S.ego.v * 0.72, 8)); };

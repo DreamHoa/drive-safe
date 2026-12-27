@@ -43,12 +43,12 @@ export const fastKind = (S) => weighted(S, FAST);
 
 // ---- who is on the road -------------------------------------------------
 export let here = 'cn', LANES = COUNTRIES.cn, PASS = COUNTRIES.cn.passing;
-// Everything that asks ENVS for the limit follows the country of the drive that is being stepped (sim.js calls this).
+// Everything that asks ENVS for the limit follows the country of the drive that is being stepped (drive/drive.js calls this).
 export function setCountry(c = 'cn') { if (c === here) return; here = COUNTRIES[c] ? c : 'cn'; LANES = COUNTRIES[here]; PASS = LANES.passing; fill(); }
 // those in a hurry: elsewhere as common among the fast ones as on that country's motorways
 function fill() { for (const k in ENVS) Object.assign(ENVS[k], LANES.road[k], { limit: LANES.limit[k], start: LANES.start[k] }); for (const e in ENVS) MIX[e] = Object.fromEntries(CLASSES.map((c) => [c, mix(c, e, here)])); for (const k in FAST) delete FAST[k]; Object.assign(FAST, hasty(here)); if (here !== 'cn') for (const k in FAST) FAST[k] *= (MIX.hwy.car[k] || 0) / (mix('car', 'hwy', 'cn')[k] || 1); CARS.splice(0, CARS.length, ...plainList(here)); }
 export const hurry = () => LANES.hurry; // km/h of those who come up from behind far too fast,
-export const rushing = () => LANES.rush; // and of the one that is a danger (events.js)
+export const rushing = () => LANES.rush; // and of the one that is a danger (dangers/list/rush.js)
 export const FAR = { hwy: 520, city: 300, rural: 430 }, BACK = { hwy: 340, city: 170, rural: 230 };
 // Beyond this distance a vehicle is only a dot: scenes may be set up there without anyone noticing.
 export const seen = (S) => ({ hwy: 185, city: 125, rural: 165 })[S.env] * (S.look === 'fog' ? 0.6 : 1);

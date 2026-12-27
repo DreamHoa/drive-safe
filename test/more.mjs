@@ -1,4 +1,4 @@
-// The dangers of events-more.js one at a time: do they come up, can they be answered, does traffic recover?
+// The dangers in MORE (js/dangers/index.js) one at a time: do they come up, can they be answered, does traffic recover?
 //   node test/more.mjs [id or road, or all] [runs]
 //   ✗ 撞: attentive drivers crash too often; ✗ 慢: it is fair but comes late or not at all in some of the drives
 //   add ph anywhere for the Philippines

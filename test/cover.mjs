@@ -2,7 +2,7 @@
 import { EVENTS } from '../site/js/drive/index.js';
 import { MORE } from '../site/js/dangers/index.js';
 import { drive } from './driver.mjs';
-const level = process.argv[4] || 'max', core = process.argv[5] === 'core'; // core: leave out events-more.js
+const level = process.argv[4] || 'max', core = process.argv[5] === 'core'; // core: leave out MORE of js/dangers/index.js
 const env = process.argv[2] || 'hwy', min = +(process.argv[3] || 25), LIM = { hwy: 120, city: 55, rural: 70 }[env], LOOK = ['day', 'rain', 'night', 'dusk', env === 'city' ? 'day' : 'fog'];
 const slow = { rain: 0.82, fog: 0.6, night: 0.92 };
 for (const [name, o] of [['眼观六路', { head: 2.2, r: 0.9, looks: true, wander: 5, k: 0.97 }], ['普通', { head: 1.4, r: 1.3, looks: true, wander: 5, k: 1.02 }], ['不看镜子', { head: 1.2, r: 1.3, looks: false, wander: 5, k: 1.05 }], ['走神', { head: 0.9, r: 2.4, looks: false, wander: 7, k: 1.1 }]]) {

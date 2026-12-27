@@ -12,7 +12,7 @@ save() { # name, paths...
 }
 for i in $(seq 1 "$R"); do
   ( flock -w 100 9 || exit; git reset -q
-    for a in world sim game dangers ph fleet cars; do
+    for a in core sim dangers cars things trees cn ph world game fleet; do
       src=$a; [ $a = dangers ] && src=more; mkdir -p "交接/草稿/$a" # small scripts from the scratch folder, no downloads
       [ -d "$S/$src" ] && find "$S/$src" -maxdepth 1 -type f -size -80k \( -name '*.py' -o -name '*.mjs' -o -name '*.cjs' -o -name '*.js' -o -name '*.sh' -o -name '*.html' -o -name '*.md' \) -exec cp -u {} "交接/草稿/$a/" \;
       set -f; save $a ${P[$a]} $(notes $a); set +f
