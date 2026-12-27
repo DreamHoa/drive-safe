@@ -3,6 +3,7 @@ import { add, gapTo, byID } from '../../sim/around.js';
 import { range } from '../../sim/random.js';
 import { seen } from '../../sim/rules.js';
 import { way, onRoad, fake, room, startle } from '../kit/basic.js';
+import { clash } from '../kit/cross.js';
 import { cancel, live } from '../kit/live.js';
 
 export const scooter = {
@@ -12,7 +13,7 @@ export const scooter = {
   arm(S, E) { if (!onRoad(S)) return false; const c = S.actors.find((a) => { const cl = S.ego.v - a.u, g = gapTo(S, a); return a.rider && !a.script && cl > 1.5 && g > room(S, E) - 6 + cl * 1.2 && g < room(S, E) + cl * 2 + 25 && a.x > S.ego.x; }); if (!c) return false; c.script = 1; c.wob = 0.35; c.a = -0.8; E.a = c.id; E.fake = fake(S, E, 0.2); },
   tick(S, E) {
     const c = byID(S, E.a); if (!c) return cancel(S);
-    if (E.onset === null) { if (c.u < 4) c.a = 0; if (gapTo(S, c) > room(S, E)) return; c.wob = 0; c.a = 0; if (E.fake) { c.script = 0; return cancel(S); } c.yaw = -2.4; E.x = S.ego.x; live(S, E, c); return; }
+    if (E.onset === null) { if (c.u < 4) c.a = 0; if (gapTo(S, c) > room(S, E)) return; c.wob = 0; c.a = 0; if (E.fake || clash(S, c.s + 3, c.x - 0.6, 3, -1)) { c.script = 0; return cancel(S); } c.yaw = -2.4; E.x = S.ego.x; live(S, E, c); return; }
     if (c.h < -1.15) c.yaw = 0; startle(S, E, c, E.x + 0.4, 4);
   },
 };

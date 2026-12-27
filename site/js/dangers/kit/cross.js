@@ -10,7 +10,7 @@ export function clash(S, s, x0, u, to = -99) {
   });
 }
 // The moment for whoever waits at the roadside: 0 not yet, 1 now, -1 there was always a car in the way, not this time. R: room(S, E, …) of this danger.
-export function ready(S, E, a, R, u, to) { const g = gapTo(S, a); if (g >= R) return 0; if (E.fake || !clash(S, a.s, a.x, u, to)) return 1; return g < (R / E.vary) * 0.96 ? -1 : 0; }
+export function ready(S, E, a, R, u, to) { const g = gapTo(S, a); if (g >= R) return 0; if (E.fake || !clash(S, a.s, a.x - a.l / 2, u, to)) return 1; return g < (R / E.vary) * 0.96 ? -1 : 0; }
 // Everybody else brakes for someone on the way into their lane, not only for who is in it already.
 export function heed(S) {
   const l = S.actors.filter((a) => (a.role === 'crosser' || (a.role === 'rider' && a.script)) && a.solid && !a.hidden && Math.abs(Math.sin(a.h)) > 0.5 && a.kind !== 'door');

@@ -22,7 +22,7 @@ export function always(S, dt) {
   const e = S.ego;
   for (const a of S.actors) {
     if (a.todo) { while (a.todo.length && S.t >= a.todo[0].t) { const q = a.todo.shift(); if (q.set) Object.assign(a, q.set); if (q.to) shift(a, ...q.to); } if (!a.todo.length) a.todo = undefined; }
-    if (a.go && S.t > a.go && a.h < 0 && (a.goN = (a.goN || 0) + 1) < 24 && clash(S, a.s, a.x, 2.5)) { a.go = S.t + 0.25; if (a.u < 1) a.u = 0; } // whoever froze in front of the player waits for the oncoming cars, too, before running on
+    if (a.go && S.t > a.go && a.h < 0 && (a.goN = (a.goN || 0) + 1) < 24 && clash(S, a.s, a.x - a.l / 2, { person: 2, child: 3, tricycle: 3, cow: 1.6, dog: 6 }[a.kind] || 3.5)) { a.go = S.t + 0.25; if (a.u < 1) a.u = 0; } // whoever froze in front of the player waits for the oncoming cars, too, before running on
     if (a.fx) FX[a.fx](S, a, dt, e);
   }
   heed(S);
