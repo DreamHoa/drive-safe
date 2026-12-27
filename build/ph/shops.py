@@ -106,11 +106,12 @@ def crates(): # drink cases stacked four high, 1.2 x 1.16
             c = [(170, 38, 32), (204, 158, 40), (170, 38, 32), (40, 98, 60)][(i + (j == 2)) % 4]; x, y = j * .4, i * .29; P.box(x + .004, y + .004, x + .394, y + .28, c); P.box(x + .02, y + .09, x + .378, y + .2, (34, 26, 22)); [(P.box(x + .03 + q * .058, y + .09, x + .072 + q * .058, y + .2, [(74, 40, 20), (44, 66, 40)][(i + j) % 2]), P.box(x + .037 + q * .058, y + .13, x + .044 + q * .058, y + .2, (150, 120, 84))) for q in range(6)]; P.box(x + .12, y + .02, x + .28, y + .07, mul(c, .6) if i % 2 else (222, 214, 200)); P.box(x + .02, y + .2, x + .378, y + .215, mul(c, .6)); [P.box(x + q - .012, y + .09, x + q + .012, y + .2, mul(c, .8)) for q in (.02, .2, .378)]; P.shade(x, y, x + .4, y + .29, .75, 1.08)
         if i < 3: pass
     return P.done(1, .05)
-def sacks(): # rice in open bins with price cards, sacks above, 2.0 x 1.1
-    P = Pic(2.0, 1.1, 184, 200, (70, 58, 46))
+def sacks(): # open rice bins with price cards, full woven sacks stacked behind, 2.0 x 1.1
+    P = Pic(2.0, 1.1, 184, 200, (64, 54, 44))
+    for j in range(2):
+        for i in range(4): x, y = i * .5 + (j % 2) * .06 - .03, .62 + j * .235; c = mul((206, 202, 188), R.uniform(.82, 1)); P.d.rounded_rectangle([*P.p(x, y + .23), *P.p(x + .49, y)], radius=int(.05 * P.W * K / 2), fill=c); P.box(x + .1, y + .05, x + .39, y + .18, [(170, 50, 40), (50, 92, 140), (54, 112, 66)][(i + j) % 3]); P.box(x + .15, y + .09, x + .34, y + .14, c); P.shade(x, y, x + .49, y + .23, .6, 1.05)
     for i in range(4):
-        x = .02 + i * .495; r = [(236, 228, 206), (226, 214, 180), (240, 234, 220), (170, 128, 90)][i]; P.box(x, 0, x + .47, .62, (142, 112, 76)); [P.box(x, q, x + .47, q + .012, (96, 74, 50)) for q in (.2, .4)]; P.box(x + .02, .52, x + .45, .62, (70, 54, 38)); P.d.polygon([P.p(x + .02, .58), P.p(x + .12, .7), P.p(x + .24, .76), P.p(x + .36, .7), P.p(x + .45, .58)], fill=r); P.shade(x, .58, x + .235, .78, .85, 1.0, 1); P.box(x + .16, .66, x + .33, .9, (238, 234, 222)); P.box(x + .19, .76, x + .3, .85, (180, 40, 34)); P.box(x + .19, .7, x + .27, .73, (40, 40, 44)); P.shade(x, 0, x + .47, .52, .6, 1.05)
-    for i in range(4): x = .04 + i * .49; P.box(x, .0, x, .0, (0, 0, 0)); 
+        x = .015 + i * .495; r = [(236, 228, 206), (226, 214, 180), (240, 234, 220), (170, 128, 90)][i]; P.box(x, 0, x + .47, .56, (142, 112, 76)); [P.box(x, q, x + .47, q + .012, (96, 74, 50)) for q in (.18, .37)]; P.d.polygon([P.p(x + .01, .54), P.p(x + .12, .64), P.p(x + .235, .69), P.p(x + .35, .64), P.p(x + .46, .54)], fill=r); P.shade(x, .55, x + .235, .69, .82, 1.0, 1); P.box(x + .17, .58, x + .32, .8, (238, 234, 222)); P.box(x + .2, .69, x + .29, .76, (180, 40, 34)); P.box(x + .2, .63, x + .27, .66, (40, 40, 44)); P.shade(x, 0, x + .47, .5, .55, 1.0)
     return P.done(1, .06)
 def counter(): # food display of an eatery: tiled front, glass case with trays and pots, 2.2 x 1.3
     w, h = 2.2, 1.3; P = Pic(w, h, 384, 184, (60, 54, 46)); P.box(0, 0, w, .78, (206, 202, 190))
@@ -127,12 +128,15 @@ def freezer(c, l): # chest freezer 1.55 x .86
     for i in range(5): x = R.uniform(.05, 1.4); P.line([(x, R.uniform(.03, .2)), (x + R.uniform(.02, .08), R.uniform(.05, .2))], (150, 110, 80), .008)
     return P.done(1, .04)
 def plain(): # side walls: light from the door side (left) fading inwards, scuffed below, some things on hooks
-    P = Pic(1.5, 2.65, 100, 128, (176, 168, 148)); P.box(0, 0, 1.5, 1.1, (124, 136, 120)); P.shade(0, 0, 1.5, 2.65, 1.05, .6, 1); P.shade(0, 0, 1.5, .5, .6, 1); P.shade(0, 2.2, 1.5, 2.65, 1, .7); P.box(.4, 1.5, .8, 2.0, (196, 190, 172)); P.box(.44, 1.72, .76, 1.96, (150, 70, 56)); return P.done(.9, .1)
-def tubs(): # face of a stack of plastic stools, .36 x .5, and a gas bottle
-    P = Pic(.75, 1.0, 96, 128, (54, 50, 46)); [(P.box(.03 + i * .012, .0 + i * .06, .35 - i * .012, .46 + i * .06, mul((164, 42, 36), 1 - i * .06)), P.box(.07, .06 + i * .06, .31, .3 + i * .06, (70, 22, 20))) for i in range(1)]; P.box(.02, .4, .36, .47, (188, 54, 46)); P.d.rounded_rectangle([*P.p(.42, .62), *P.p(.72, .03)], radius=30, fill=(62, 104, 140)); P.shade(.42, 0, .55, .62, .6, 1.15, 1); P.shade(.6, 0, .72, .62, 1.1, .6, 1); P.box(.5, .6, .64, .72, (150, 150, 148)); return P.done(1)
+    P = Pic(1.5, 2.65, 100, 128, (176, 168, 148)); P.box(0, 0, 1.5, 1.1, (124, 136, 120)); P.shade(0, 0, 1.5, 2.65, 1.05, .6, 1); P.shade(0, 0, 1.5, .5, .6, 1); P.shade(0, 2.2, 1.5, 2.65, 1, .7); P.box(.0, 1.08, 1.5, 1.12, (104, 112, 100)); return P.done(.86, .14)
+def cartons(): # cardboard boxes stacked up, .75 x 1.0
+    P = Pic(.75, 1.0, 96, 128, (60, 48, 36))
+    for x0, x1, y0, y1 in ((0, .42, 0, .3), (.43, .75, 0, .36), (0, .36, .31, .62), (.37, .75, .37, .66), (.03, .42, .63, .88), (.43, .72, .67, 1.0)):
+        c = mul((176, 136, 90), R.uniform(.8, 1.08)); P.box(x0, y0, x1, y1, c); P.box(x0, (y0 + y1) / 2 + .05, x1, (y0 + y1) / 2 + .075, mul(c, 1.18)); l = R.choice([(170, 44, 36), (44, 84, 130), (50, 104, 66)]); P.box(x0 + .06, y0 + .05, x0 + .2, y0 + .12, l); P.box(x1 - .12, y0 + .04, x1 - .04, y0 + .1, mul(c, .6)); P.shade(x0, y0, x1, y1, .72, 1.06); P.box(x0, y1 - .008, x1, y1, mul(c, .55)); P.box(x1 - .008, y0, x1, y1, mul(c, .5))
+    return P.done(1)
 def window(): # the barred window of a sari-sari store, 3.5 x 1.3
     P = Pic(3.5, 1.3, 515, 191, (74, 64, 52)); shelves(P, 0, 3.5, [.08, .4, .72, 1.02], (118, 92, 64), 'bcpt'); strips(P, .04, 3.46, 1.28, 3, 8, .7); [(P.box(x, .08, x + .16, .34, c), P.box(x, .34, x + .16, .39, (170, 40, 36)), P.shade(x, .08, x + .05, .34, .7, 1.1, 1)) for x, c in ((.5, (206, 170, 90)), (.72, (190, 90, 70)), (1.9, (214, 206, 190)), (2.12, (150, 104, 60)))]; P.shade(0, .9, 3.5, 1.3, 1, .72); return P.done(.95)
-CELLS = [(3584, 0, store_a), (3584, 384, store_b), (3584, 768, eatery), (3072, 2688, work), (3584, 2688, fridge), (3712, 2688, crates), (3912, 2688, sacks), (3712, 2888, counter), (3072, 3072, lambda: freezer((40, 92, 150), (232, 232, 226))), (3304, 3072, lambda: freezer((176, 40, 34), (236, 214, 110))), (3536, 3072, plain), (3636, 3072, tubs)]
+CELLS = [(3584, 0, store_a), (3584, 384, store_b), (3584, 768, eatery), (3072, 2688, work), (3584, 2688, fridge), (3712, 2688, crates), (3912, 2688, sacks), (3712, 2888, counter), (3072, 3072, lambda: freezer((40, 92, 150), (232, 232, 226))), (3304, 3072, lambda: freezer((176, 40, 34), (236, 214, 110))), (3536, 3072, plain), (3636, 3072, cartons)]
 if __name__ == '__main__':
     A = Image.open(sys.argv[1]).convert('RGBA')
     for x, y, f in CELLS if A.height == 3200 else [(1597, 1571, window)]: q = f(); q.putalpha(20); A.paste(q, (x, y))
