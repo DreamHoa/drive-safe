@@ -9,9 +9,9 @@ import { growAll } from './plants/index.js';
 import { signMat, wireMat, kerbTex, roadMat, macro, baked, dull } from './surfaces.js';
 
 export function materials(w) {
-  if (w.phM) return w.phM; growAll(); const S = (o) => new THREE.MeshStandardMaterial(o), k = (w.phM = { w, near: { value: 1 }, dark: { value: 0 }, glow: { value: 0 } });
+  if (w.phM) return w.phM; growAll(); const S = (o) => new THREE.MeshStandardMaterial(o), k = (w.phM = { w, near: { value: 1 }, dark: { value: 0 }, glow: { value: 0 }, lift: { value: 0 } });
   for (const n of SHEETS) k['x' + n] = baked(w, n); /* x: a picture made in Blender */ k.shop = signMat('shop'); k.road = signMat('road'); k.wire = wireMat();
-  const leaf = (o, thr) => dull(leafy(S({ map: TX.leaves, color: 0xfff6e2, alphaTest: 0.36, side: THREE.DoubleSide, roughness: 1, envMapIntensity: 0.95, vertexColors: true, ...o }), thr)); k.leaf = leaf({}, 0.3); k.leafSmall = leaf({}, 0.4); k.leafSmall.defines = { HIDE_FAR: '150.0' }; k.leafFar = leaf({}, 0.3); {
+  const leaf = (o, thr) => dull(leafy(S({ map: TX.leaves, color: 0xfff6e2, alphaTest: 0.36, side: THREE.DoubleSide, roughness: 1, envMapIntensity: 0.95, vertexColors: true, ...o }), thr), k.lift); k.leaf = leaf({}, 0.3); k.leafSmall = leaf({}, 0.4); k.leafSmall.defines = { HIDE_FAR: '150.0' }; k.leafFar = leaf({}, 0.3); {
     const own = k.leafFar.onBeforeCompile; k.leafFar.onBeforeCompile = (s) => { own(s); s.uniforms.uNear = k.near; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 org; uniform float uNear;').replace('#include <project_vertex>', '#include <project_vertex>\n { float dz = cameraPosition.z - (modelMatrix * vec4(0., 0., org.x, 1.)).z; if (dz < org.y * uNear && dz > -14. * uNear) gl_Position = vec4(0., 0., -2., 1.); }'); }; k.leafFar.customProgramCacheKey = () => 'phfar'; }
   k.kerb = S({ map: kerbTex([206, 152, 30], [30, 30, 32]), roughness: 0.85 }); k.kerbRed = S({ map: kerbTex([142, 62, 46], [150, 70, 52]), roughness: 0.85 }); k.kerbW = S({ map: kerbTex([205, 203, 194], [196, 196, 190]), roughness: 0.85 });
   k.side = roadMat(w, 'concrete', { color: 0xcfd0d0, x0: 0, w: 4, slab: 4.5, zmod: 3600, uv: 0.8, bump: 0.7 });
