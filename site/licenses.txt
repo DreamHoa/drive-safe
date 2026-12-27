@@ -100,3 +100,6 @@ Modified: badges removed, nose, rear lamps, wheels, mirrors and interior rebuilt
 old90: based on "Japanese sedan '86 - Low poly model" by Daniel Zhabotinsky
 https://sketchfab.com/3d-models/japanese-sedan-86-low-poly-model-5c17c582ef9549798f694b660feea42a
 Modified: badges and plates removed, bumpers, grille and wheels rebuilt, wear and dirt added, resized, simplified.
+
+Road surface and sky photographs: Poly Haven (polyhaven.com), CC0 1.0. Used, modified: asphalt_pit_lane (asphalt.webp, asphalt_n.webp); HDRIs kloofendal_48d_partly_cloudy_puresky (sky_day.webp), kloofendal_overcast_puresky (sky_overcast.webp), overcast_soil_puresky (sky_rain.webp), kloppenheim_06_puresky (sky_dusk.webp).
+Shop fronts (shop.webp, shop_n.webp): own work, painted by a script; lettering drawn with Noto Sans SC, ZCOOL QingKe HuangYou, ZCOOL KuaiLe, ZCOOL XiaoWei and Ma Shan Zheng (SIL Open Font License 1.1; the fonts themselves are not included).

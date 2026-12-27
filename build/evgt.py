@@ -38,7 +38,7 @@ body.append(ribbon(t, xs, yy, .030, -.0015, 'gloss', -1)); lamp['drl'].append(ri
 for x, y, z in ((.665, .668, -2.165), (.765, .688, -2.065)): lamp['head'] += both(ball((x, y, z), (.030, .020, .012), 'head', 14)); body += both(box((.085, .055, .02), (x, y, z + .02), 'refl', .008))
 for q in both(ribbon(bvh(get('Plane.075')), np.linspace(.60, .86, 24), lambda x: .628 + .05 * (x - .6), .008, .012, 'ind', -1)): lamp['ind'].append(q)
 # inside
-S = pickle.load(open(seats, 'rb')); d = (0, -.075, .10); st = [xform(S['seatF'], T4(*d)), xform(S['seatF'], T4(*d) @ S4(-1, 1, 1)), xform(S['seatR'], T4(0, -.10, .10)), xform(S['dash'], T4(0, -.10, .12)), xform(S['wheel'], T4(0, -.09, .12)), xform(S['column'], T4(0, -.09, .12)), xform(S['mirror'], T4(0, -.07, .12))]
+S = pickle.load(open(seats, 'rb')); d = (0, -.075, .10); st = [xform(S['seatF'], T4(*d)), xform(S['seatF'], T4(*d) @ S4(-1, 1, 1)), xform(S['seatR'], T4(0, -.15, .02)), xform(S['dash'], T4(0, -.10, .12)), xform(S['wheel'], T4(0, -.09, .12)), xform(S['column'], T4(0, -.09, .12)), xform(S['mirror'], T4(0, -.07, .12))]
 body += st + driver(-.40, .40, -.06, .36) + [box((1.5, .02, 2.4), (0, .28, 0), 'int'), box((1.3, .02, .75), (0, .90, 1.62), 'int')]
 for x, y, z in wheels: body.append(xform(caliper(), T4(x, y, z) @ S4(1 if x < 0 else -1, 1, 1)))
 sheet = body + [xform(q, T4(*w) @ R4(math.pi if w[0] > 0 else 0, 'Y')) for w in wheels for q in wheel] + sum(lamp.values(), [])
@@ -47,7 +47,7 @@ bake_ao(sheet); k = len(body)  # wheels are baked in place on the car; keep the 
 for q, w in zip(wheel, sheet[k + 2 * len(wheel):k + 3 * len(wheel)]): q['A'] = w['A']
 Wd = 1.964; Ln = 4.99; sh = bake_shadow(sheet, Wd, Ln, work + '/evgt_shadow.png')
 write(work + '/evgt_raw.glb', dict(body=body, wheel=wheel, **lamp))
-json.dump(dict(meta=dict(l=Ln, w=Wd, h=1.38, nev=1, drlTail=1, wheels=[[round(v, 3) for v in w] for w in wheels], plate=[0, .70, 2.45], plateF=[0, .44, -2.45], tail=[.70, .84, 2.25], head=[.70, .675, -2.17]), shadow=sh,
+json.dump(dict(meta=dict(l=Ln, w=Wd, h=1.38, nev=1, drlTail=1, wheels=[[round(v, 3) for v in w] for w in wheels], plate=[0, .70, 2.45], plateF=[0, .525, -2.45], tail=[.70, .84, 2.25], head=[.70, .675, -2.17]), shadow=sh,
     hi={'paint': 30000, 'glass': 1500, 'glassd': 1500, 'cover': 1200, 'coverr': 2200, 'lampin': 1600, 'trim': 9000, 'gloss': 5000, 'int': 6000, 'seat': 6000, 'w:rimdark': 3400, 'w:rim': 2400, 'w:tyre': 1500, 'w:disc': 500, '*': 1500},
     mid={'paint': 7000, 'glass': 400, 'glassd': 400, 'cover': 200, 'coverr': 500, 'lampin': 400, 'trim': 1800, 'gloss': 900, 'int': 700, 'seat': 700, 'w:rimdark': 350, 'w:rim': 350, 'w:tyre': 260, '*': 250},
     lo={'paint': 1150, 'glass': 100, 'glassd': 100, 'coverr': 80, 'trim': 260, 'gloss': 160, 'under': 80, 'int': 80, 'seat': 60, 'lampin': 60, 'w:rim': 40, 'w:rimdark': 40, 'w:tyre': 60}, lamps=dict(tail=600, brake=900, ind=500, head=600, drl=900)), open(work + '/evgt.json', 'w'))

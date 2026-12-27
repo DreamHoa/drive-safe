@@ -163,7 +163,7 @@ def ribbon(tree, xs, y, h, off, mat, s=1, rows=1, name=''):  # y, h: functions o
         if r is not None: pts.append(r); ok.append(x)
     P = np.array(pts); n, m = P.shape[:2]; T = []
     for i in range(n - 1):
-        if ok[i + 1] - ok[i] > 2.2 * (xs[1] - xs[0]): continue
+        if ok[i + 1] - ok[i] > 2.2 * abs(xs[1] - xs[0]): continue
         for j in range(m - 1): a = i * m + j; b = a + m; T += [(a, b, b + 1), (a, b + 1, a + 1)]
     q = part(P.reshape(-1, 3), np.zeros((n * m, 3)), T, mat, name)
     if (fnorm(q)[:, 2] * s).sum() < 0: q['T'] = q['T'][:, ::-1]
