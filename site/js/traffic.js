@@ -2,6 +2,7 @@
 // Metres and seconds: s = forward along the road, x = to the right of the default lane.
 // Headings: 0 = forward, positive = right.
 import { G, KMH, EGO } from './ego.js';
+import { KINDS, colorsOf, sizeOf, mix, hasty, plainList } from './fleet.js';
 
 export const WRAP = 16800; // the road repeats exactly after this distance
 export const CROSS = 240; // city junction spacing
@@ -30,25 +31,18 @@ export const LEVELS = {
   hell: { name: '密集', rest: [0.8, 3], wait: 1.5, busy: 0.6, chain: 0.4 },
 };
 
+// Length and width. Vehicles come from models/fleet.json: which there are, their size, colours and how common they are on each road
 export const SIZE = {
-  sedan: [4.7, 1.82], sedanL: [4.96, 1.88], suv: [4.55, 1.86], evsuv: [5.05, 1.97], hatch: [4.2, 1.78], mpv: [4.5, 1.83], taxi: [4.55, 1.8], ev: [4.99, 1.96], old90: [4.4, 1.74],
-  truck: [9.6, 2.6], flatbed: [9.6, 2.6], bus: [11.5, 2.5], tricycle: [2.9, 1.2],
-  scooter: [1.8, 0.7], person: [0.45, 0.5], child: [0.4, 0.42], dog: [0.95, 0.35], cow: [2.2, 0.75],
+  ...Object.fromEntries(Object.keys(KINDS).map((k) => [k, sizeOf(k)])),
+  person: [0.45, 0.5], child: [0.4, 0.42], dog: [0.95, 0.35], cow: [2.2, 0.75],
   ball: [0.24, 0.24], box: [0.8, 0.8], tyre: [0.75, 0.9], plank: [0.5, 1.7], door: [0.14, 1.05],
 };
-// 25 parts, as on Chinese roads (build/fleet.md 3.4): white 10, black 5, grey 4, silver 2, one each of red, blue, beige, green
-const COLORS = [...Array(10).fill(0xe9eaeb), ...Array(5).fill(0x1a1c20), ...Array(4).fill(0x5b6168), 0x8d9297, 0x8d9297, 0x7a1518, 0x1f3a63, 0xb9b3a5, 0x274038];
-// Which cars people drive in 2026, as weights per road. A new model needs a line in SIZE and a weight here
-// (and in FAST if someone in a hurry may drive it); lorries and buses are added by the lanes themselves.
-export const MIX = {
-  hwy: { sedan: 14, sedanL: 22, suv: 24, hatch: 2, mpv: 13, ev: 14, evsuv: 11, old90: 0.3 }, // from the survey in build/fleet.md 4.5
-  city: { sedan: 13, sedanL: 16, suv: 20, hatch: 10, mpv: 9, ev: 15, evsuv: 11, taxi: 6, old90: 0.3 },
-  rural: { sedan: 21, sedanL: 14, suv: 24, hatch: 6, mpv: 21, ev: 8, evsuv: 6, old90: 1 },
-};
-const FAST = { sedanL: 34, ev: 26, evsuv: 17, suv: 17, mpv: 6 }; // what comes up from behind at 150-180 km/h
-export const CARS = ['sedan', 'sedanL', 'suv', 'suv', 'hatch', 'mpv', 'ev', 'evsuv']; // plain list for a quick pick
+// What drives in the country in use (fill() below): MIX road -> class -> weights; FAST those in a hurry; CARS plain list for a quick pick
+const MIX = {}, FAST = {}; export const CARS = [];
+const CLASSES = ['car', 'lorry', 'bus', 'trike', 'bike'];
 export function weighted(S, table) { let r = rnd(S) * Object.values(table).reduce((a, b) => a + b, 0); for (const k in table) if ((r -= table[k]) < 0) return k; return Object.keys(table)[0]; }
-export const carKind = (S) => weighted(S, MIX[S.env]);
+export const carKind = (S) => weighted(S, MIX[S.env].car);
+export const kindOf = (S, cls) => { const t = MIX[S.env][cls], n = Object.keys(t); return n.length > 1 ? weighted(S, t) : n[0]; }; // undefined: none in this country
 export const fastKind = (S) => weighted(S, FAST);
 
 export function rnd(S) {
@@ -62,9 +56,10 @@ export const pick = (S, list) => list[Math.floor(rnd(S) * list.length)];
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export function add(S, o) {
-  const [l, w] = SIZE[o.kind], paint = () => pick(S, COLORS); let color = paint();
+  if (!SIZE[o.kind]) o = { ...o, kind: CARS[0] }; // taken out of fleet.json, but a danger still asks for it
+  const [l, w] = SIZE[o.kind], paint = () => pick(S, colorsOf(o.kind)); let color = paint();
   // no two identical cars close to each other
-  if (MIX[S.env][o.kind] && o.kind !== 'taxi') for (let i = 0; i < 6 && S.actors.some((b) => b.kind === o.kind && b.color === color && Math.abs(b.s - o.s) < 120); i++) color = paint();
+  if (MIX[S.env].car[o.kind] && !KINDS[o.kind].livery) for (let i = 0; i < 6 && S.actors.some((b) => b.kind === o.kind && b.color === color && Math.abs(b.s - o.s) < 120); i++) color = paint();
   // rt: this driver's reaction time to what the player does
   const a = { id: S.nextId++, s: 0, x: 0, y: 0, u: 0, h: 0, a: 0, yaw: 0, l, w, vy: 0, brake: false, ind: 0, hazard: false, flash: false, role: 'prop', solid: true, color, lat: null, sway: 0, off: 0, wob: 0, rt: range(S, 0.6, 1.1), ...o };
   S.actors.push(a); return a;
@@ -151,7 +146,7 @@ const ROADS = {
 let here = 'cn', LANES = ROADS.cn, PASS;
 // Everything that asks ENVS for the limit follows the country of the drive that is being stepped (sim.js calls this).
 export function setCountry(c = 'cn') { if (c === here) return; here = ROADS[c] ? c : 'cn'; LANES = ROADS[here]; PASS = PASSING[here]; fill(); }
-function fill() { for (const k in ENVS) Object.assign(ENVS[k], LANES.road[k], { limit: LANES.limit[k], start: LANES.start[k] }); }
+function fill() { for (const k in ENVS) Object.assign(ENVS[k], LANES.road[k], { limit: LANES.limit[k], start: LANES.start[k] }); for (const e in ENVS) MIX[e] = Object.fromEntries(CLASSES.map((c) => [c, mix(c, e, here)])); for (const k in FAST) delete FAST[k]; Object.assign(FAST, hasty(here)); CARS.splice(0, CARS.length, ...plainList(here)); }
 const hurry = () => LANES.hurry; // km/h of those who come up from behind far too fast,
 export const rushing = () => LANES.rush; // and of the one that is a danger (events.js)
 export const FAR = { hwy: 520, city: 300, rural: 430 }, BACK = { hwy: 340, city: 170, rural: 230 };
@@ -168,9 +163,9 @@ PASS = PASSING.cn; fill();
 const calm = (S, x, s, dir, v) => { const f = ahead(S, null, s, x, dir); return f ? Math.min(v, Math.sqrt(f.v * Math.abs(f.v) + 7 * Math.max(0, f.g - 14) + 1) || 1) : v; };
 function spawnIn(S, L, s, o = {}) {
   const dense = S.look === 'fog' || S.look === 'rain' ? 0.82 : 1, tr = rnd(S) < L.trucks;
-  let kind = tr ? (rnd(S) < (S.env === 'rural' ? 0.7 : 0.45) ? 'flatbed' : 'truck') : carKind(S); if (kind === 'old90' && S.env === 'hwy' && L.x < -3) kind = 'sedan'; if (L.bus && rnd(S) < L.bus) kind = 'bus';
-  const slow = !tr && L.slow && rnd(S) < L.slow; if (slow && rnd(S) < 0.6) kind = 'tricycle';
-  const big = tr || kind === 'bus', v0 = (slow ? range(S, ...(S.env === 'city' ? [16, 27] : [26, 40])) : big ? range(S, Math.min(L.v[0], 74), Math.min(L.v[1], 88)) : range(S, L.v[0], L.v[1]) * (kind === 'old90' ? 0.94 : 1)) * KMH * dense * (S.look === 'fog' ? 0.8 : 1);
+  let kind = (tr && kindOf(S, 'lorry')) || carKind(S); if (KINDS[kind].slow && S.env === 'hwy' && L.x < -3) kind = CARS[0]; if (L.bus && rnd(S) < L.bus) kind = kindOf(S, 'bus') || kind;
+  const slow = !tr && L.slow && rnd(S) < L.slow; if (slow && rnd(S) < 0.6) kind = kindOf(S, 'trike') || kind;
+  const big = tr || KINDS[kind].class === 'bus', v0 = (slow ? range(S, ...(S.env === 'city' ? [16, 27] : [26, 40])) : big ? range(S, Math.min(L.v[0], 74), Math.min(L.v[1], 88)) : range(S, L.v[0], L.v[1]) * (KINDS[kind].slow ? 0.94 : 1)) * KMH * dense * (S.look === 'fog' ? 0.8 : 1);
   return add(S, { kind, x: L.x, lane: L.x, s, u: calm(S, L.x, s, L.opp ? -1 : 1, v0), v0, h: L.opp ? Math.PI : 0, T: range(S, 0.85, 1.7) + (S.mu < 0.7 ? 0.3 : 0), big, close: !big && rnd(S) < 0.22, rt: big ? range(S, 0.8, 1.3) : range(S, 0.6, 1.1), role: 'traffic', think: range(S, 0, 2), ...o });
 }
 function overtakers(S) {
@@ -199,13 +194,13 @@ export function populate(S, first) {
     const end = e.s + F; S.pk ??= e.s + 25;
     while (S.pk < end) {
       const c = Math.abs(S.pk - Math.round(S.pk / CROSS) * CROSS), r = rnd(S);
-      if (K.zone) { if (c > 18 && r < K.share && Math.sin(S.pk / 19) + Math.sin(S.pk / 47) > -0.2) { const tri = rnd(S) < 0.3; add(S, { kind: tri ? 'tricycle' : carKind(S), x: K.x + (tri ? range(S, -0.25, 0.3) : range(S, -0.04, 0.06)), s: S.pk, role: 'parked' }); } } // on and off, with tricycles among them
-      else if (c > 40 && r < 0.13) { add(S, { kind: 'bus', x: K.x + 0.03, s: S.pk + 5, role: 'parked', ind: 1 }); S.pk += 15; }
+      if (K.zone) { if (c > 18 && r < K.share && Math.sin(S.pk / 19) + Math.sin(S.pk / 47) > -0.2) { const tri = rnd(S) < 0.3 && kindOf(S, 'trike'); add(S, { kind: tri || carKind(S), x: K.x + (tri ? range(S, -0.25, 0.3) : range(S, -0.04, 0.06)), s: S.pk, role: 'parked' }); } } // on and off, with tricycles among them
+      else if (c > 40 && r < 0.13) { add(S, { kind: kindOf(S, 'bus') || carKind(S), x: K.x + 0.03, s: S.pk + 5, role: 'parked', ind: 1 }); S.pk += 15; }
       else if (c > 26 && r < K.share) add(S, { kind: carKind(S), x: K.x, s: S.pk, role: 'parked' });
       S.pk += range(S, 6.2, 11);
     }
     if (S.actors.filter((a) => a.role === 'walker').length < 9) add(S, { kind: 'person', x: range(S, ...W), s: first ? e.s + range(S, 0, F) : end, u: 1.3, h: rnd(S) < 0.5 ? 0 : Math.PI, role: 'walker', solid: false });
-    if (S.actors.filter((a) => a.rider).length < 2 && S.t > (S.nextRider || 0)) { S.nextRider = S.t + range(S, 6, 14); add(S, { kind: 'scooter', x: ENVS.city.rider, lane: 99, s: first ? e.s + 140 : end, u: range(S, 5.2, 7.2), role: 'rider', rider: 1 }); }
+    if (S.actors.filter((a) => a.rider).length < 2 && S.t > (S.nextRider || 0)) { S.nextRider = S.t + range(S, 6, 14); add(S, { kind: kindOf(S, 'bike') || 'scooter', x: ENVS.city.rider, lane: 99, s: first ? e.s + 140 : end, u: range(S, 5.2, 7.2), role: 'rider', rider: 1 }); }
   }
 }
 
