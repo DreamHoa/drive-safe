@@ -31,14 +31,14 @@ for p in ps:
             elif not side: g = 'brake'                         # third brake lamp
             elif EV: g = 'tail'
             elif tri(q) == 20: g = 'brake'                     # the row of small diodes
-            else: g, t = 'body', 'coverr'
+            else: g, t = 'body', 'coverl'
         elif mat == 'ind' and 'mirror' in n: continue
         elif mat == 'ind': g = 'ind'
         elif mat == 'head': g = 'drl' if (EV and b[1] < .905) or (not EV and x > .72 and b[1] < .62) else 'head'
         elif mat == 'glass':
-            if 'light' in n or side and b[1] < .8: t = 'coverr' if cz > 0 else 'cover'
+            if 'light' in n or side and b[1] < .8: t = 'coverr' if cz > 0 and EV else 'cover'
             elif 'mirror' in n or side and b[1] < 1.3 and cz < -.4 and b[1] - a[1] < .1: t = 'refl'
-            elif not side and b[2] - a[2] < .1 and b[1] - a[1] < .05: t = 'coverr'
+            elif not side and b[2] - a[2] < .1 and b[1] - a[1] < .05: t = 'coverr' if EV else 'coverl'
             elif cz > .3: t = 'glassd'
         elif EV and mat == 'chrome' and 'exterior' in n: t = 'gloss'      # new cars wear black, not chrome
         elif EV and mat == 'silver' and cz < -2.2 and not side: t = 'trim'
@@ -61,7 +61,7 @@ if EV:
     body.append(ribbon(t, xs, yl, .030, -.002, 'gloss', -1)); lamp['drl'].append(ribbon(t, xs, yl, .010, -.005, 'drl', -1))
     t = bvh(sk + [p for p in body if p['mat'] == 'coverr']); xs = np.linspace(-.455, .455, 70); body.append(ribbon(t, xs, 1.05, .085, -.004, 'gloss')); body.append(ribbon(t, xs, 1.05, .078, -.010, 'coverr')); lamp['tail'].append(ribbon(t, xs, 1.052, .014, -.007, 'tail'))
     lamp['brake'] += [dict(p, mat='brake', P=p['P'] + p['N'] * .0015) for p in lamp['tail'][:-1] if bb(p)[1][1] > 1.06 and bb(p)[0][1] > 1.03]
-else: lamp['tail'] += [ribbon(bvh([p for p in body if p['mat'] in ('coverr', 'paint') and bb(p)[1][2] > 1.7]), s_ * np.linspace(.37, .83, 40), lambda x: 1.148 + .02 * (abs(x) - .37), .012, .012, 'tail') for s_ in (1, -1)]
+else: lamp['tail'] += [ribbon(bvh([p for p in body if p['mat'] in ('coverl', 'paint') and bb(p)[1][2] > 1.7]), s_ * np.linspace(.37, .83, 40), lambda x: 1.148 + .02 * (abs(x) - .37), .012, .012, 'tail') for s_ in (1, -1)]
 wb = wheels[2][2]; hy = .46 if EV else .43
 body += [q for q in driver(-.40, .62 if EV else .58, .0 if EV else .02, .22)] + [box((1.5, .03, LEN - 1.1), (0, .285, 0), 'under')]
 sheet = body + [xform(q, T4(*w) @ R4(math.pi if w[0] > 0 else 0, 'Y')) for w in wheels for q in wheel] + sum(lamp.values(), [])
@@ -70,6 +70,6 @@ bake_ao(sheet); k = len(body)
 for q, w in zip(wheel, sheet[k + 2 * len(wheel):k + 3 * len(wheel)]): q['A'] = w['A']
 W, H = (1.97, 1.74) if EV else (1.85, 1.65); sh = bake_shadow(sheet, W, LEN, f'{work}/{name}_shadow.png'); write(f'{work}/{name}_raw.glb', dict(body=body, wheel=wheel, **lamp))
 json.dump(dict(meta=dict(l=LEN, w=W, h=H, **(dict(nev=1, drlTail=1) if EV else {}), wheels=[[round(v, 3) for v in w] for w in wheels], plate=[0, .88 if EV else .735, 2.4], plateF=[0, .50 if EV else .445, -2.5], tail=[.65, 1.05, 2.3] if EV else [.62, 1.1, 2.1], head=[.72, .92, -2.2] if EV else [.68, .9, -1.9]), shadow=sh,
-    hi={'paint': 30000, 'glass': 1500, 'glassd': 2000, 'cover': 1200, 'coverr': 2000, 'trim': 14000, 'chrome': 4000, 'silver': 6000, 'gloss': 2500, 'int': 5000, 'seat': 5000, 'w:rimdark': 3000, 'w:rim': 1600, 'w:tyre': 1100, 'w:disc': 400, '*': 1200},
-    mid={'paint': 7000, 'glass': 400, 'glassd': 400, 'cover': 200, 'coverr': 400, 'trim': 2600, 'chrome': 700, 'silver': 900, 'gloss': 500, 'int': 600, 'seat': 600, 'w:rimdark': 350, 'w:rim': 300, 'w:tyre': 260, '*': 200},
-    lo={'paint': 1200, 'glass': 100, 'glassd': 100, 'coverr': 80, 'trim': 360, 'chrome': 60, 'silver': 100, 'gloss': 60, 'under': 12, 'int': 60, 'seat': 60, 'w:rim': 40, 'w:rimdark': 40, 'w:tyre': 60}, lamps=dict(tail=900, brake=900, ind=500, head=600, drl=600)), open(f'{work}/{name}.json', 'w'))
+    hi={'paint': 30000, 'glass': 1500, 'glassd': 2000, 'cover': 1200, 'coverr': 2000, 'coverl': 2000, 'trim': 14000, 'chrome': 4000, 'silver': 6000, 'gloss': 2500, 'int': 5000, 'seat': 5000, 'w:rimdark': 3000, 'w:rim': 1600, 'w:tyre': 1100, 'w:disc': 400, '*': 1200},
+    mid={'paint': 7000, 'glass': 400, 'glassd': 400, 'cover': 200, 'coverr': 400, 'coverl': 400, 'trim': 2600, 'chrome': 700, 'silver': 900, 'gloss': 500, 'int': 600, 'seat': 600, 'w:rimdark': 350, 'w:rim': 300, 'w:tyre': 260, '*': 200},
+    lo={'paint': 1200, 'glass': 100, 'glassd': 100, 'coverr': 80, 'coverl': 80, 'trim': 360, 'chrome': 60, 'silver': 100, 'gloss': 60, 'under': 12, 'int': 60, 'seat': 60, 'w:rim': 40, 'w:rimdark': 40, 'w:tyre': 60}, lamps=dict(tail=900, brake=900, ind=500, head=600, drl=600)), open(f'{work}/{name}.json', 'w'))

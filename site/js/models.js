@@ -12,7 +12,7 @@ export const BASE = new URL('../', import.meta.url).href;
 const std = (o) => new THREE.MeshStandardMaterial(o);
 export const M = {}, CAR = {}, WHO = {}; let CLIPS = {};
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-const CARFILES = ['sedan', 'sedan2', 'sedan3', 'suv', 'hatch', 'wagon', 'truck', 'flatbed', 'bus', 'evgt', 'evsuv', 'old90'], PEOPLE = ['m1', 'm2', 'm3', 'm4', 'f1', 'f2', 'k1', 'k2', 'cow', 'cow2', 'dog'];
+const CARFILES = ['sedan', 'sedan2', 'sedan3', 'suv', 'hatch', 'wagon', 'truck', 'flatbed', 'bus', 'evgt', 'evsuv', 'csuv', 'old90'], PEOPLE = ['m1', 'm2', 'm3', 'm4', 'f1', 'f2', 'k1', 'k2', 'cow', 'cow2', 'dog'];
 
 export async function loadModels(tick) {
   const json = (f) => fetch(f).then((r) => { if (!r.ok) throw new Error(f); return r.json(); });
@@ -26,7 +26,7 @@ export async function loadModels(tick) {
 export const FILES = CARFILES.length + PEOPLE.length;
 
 function materials() {
-  M.glass = carGlass(0.8); M.darkglass = carGlass(0.93); M.glassF = carGlass(0.5); M.glassR = carGlass(0.8); M.cover = carGlass(0.06, { color: 0x222426 }); M.coverR = carGlass(0.42, { color: 0x3a0406 });
+  M.glass = carGlass(0.8); M.darkglass = carGlass(0.93); M.glassF = carGlass(0.5); M.glassR = carGlass(0.8); M.cover = carGlass(0.06, { color: 0x222426 }); M.coverR = carGlass(0.42, { color: 0x3a0406 }); M.coverL = carGlass(0.7, { color: 0xa80f0c });
   const red = (i, c = 0x260305) => std({ color: c, roughness: 0.22, emissive: 0xff1006, emissiveIntensity: i }), wh = (i, e = 0xf3f6ff) => std({ color: 0xb9bdc2, roughness: 0.25, emissive: e, emissiveIntensity: i });
   M.lamp = { tail: [red(0.0), red(1.5), red(7)], brake: [red(0.0), red(8)], ind: [std({ color: 0x5a3c22, roughness: 0.3 }), std({ color: 0xff9010, emissive: 0xff7a08, emissiveIntensity: 8 })], head: [wh(0), wh(9, 0xfff3e2)], drl: [wh(0), wh(3), wh(1.4)] };
   M.trim = std({ color: 0x101113, roughness: 0.65 }); M.tyre = std({ color: 0x131313, roughness: 0.93 }); M.chrome = std({ color: 0xc8ccd0, metalness: 0.95, roughness: 0.24 }); M.steel = std({ color: 0x3b3e41, roughness: 0.6, metalness: 0.55 });
@@ -49,7 +49,7 @@ function prepCar(name, scene, meta) {
   scene.traverse((o) => {
     if (!o.isMesh) return; let p = o; while (p && !PARTS.includes(p.name)) p = p.parent; const part = p ? p.name : 'hi', m = o.material, n = m.name; if (LAMPS.includes(part)) { out[part] = take(o); return; }
     if (part === 'shadow') { out.shadow = mesh(take(o), new THREE.MeshBasicMaterial({ alphaMap: m.map, color: 0x000000, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), 0, 0, 0, false); return; }
-    let mat = m; if (/^glassd/.test(n)) mat = out.meta.gen ? M.glassR : M.darkglass; else if (/^glass/.test(n)) mat = out.meta.gen ? M.glassF : M.glass; else if (/^coverr/.test(n)) mat = M.coverR; else if (/^cover/.test(n)) mat = M.cover; else if (n === 'mix') mat = 'mix'; else if (/^led/.test(n)) mat = M.led; else if (/^paint/.test(n)) mat = 'paint'; else if (/^(seat|int|driver)/.test(n)) { m.envMapIntensity = 0.35; m.userData.clean = 1; } else if (/^(chrome|mirror|lens|refl)/.test(n)) m.userData.clean = 1;
+    let mat = m; if (/^glassd/.test(n)) mat = out.meta.gen ? M.glassR : M.darkglass; else if (/^glass/.test(n)) mat = out.meta.gen ? M.glassF : M.glass; else if (/^coverr/.test(n)) mat = M.coverR; else if (/^coverl/.test(n)) mat = M.coverL; else if (/^cover/.test(n)) mat = M.cover; else if (n === 'mix') mat = 'mix'; else if (/^led/.test(n)) mat = M.led; else if (/^paint/.test(n)) mat = 'paint'; else if (/^(seat|int|driver)/.test(n)) { m.envMapIntensity = 0.35; m.userData.clean = 1; } else if (/^(chrome|mirror|lens|refl)/.test(n)) m.userData.clean = 1;
     if (mat.isMaterial) { if (!mat.transparent) mat.side = THREE.FrontSide; if (mat.map) mat.map.anisotropy = 8; } if (mat === 'paint') { if (m.aoMap) out.ao = m.aoMap; if (m.map) { out.wear = m.map; m.map.anisotropy = 8; } } const e = { g: take(o), m: mat }; if (n.startsWith('led')) { const a = e.g.attributes.position, b = e.g.attributes.normal, u = new Float32Array(a.count * 2); for (let i = 0; i < a.count; i++) { const back = b.getZ(i) > 0; u[i * 2] = 0.5 + (back ? 1 : -1) * a.getX(i) / (back ? 1.32 : 1.92); u[i * 2 + 1] = (a.getY(i) - 2.43) / 0.56; if (a.getZ(i) > 0) u[i * 2 + 1] = (a.getY(i) - 2.43) / 0.24; else u[i * 2 + 1] = (a.getY(i) - 2.73) / 0.26; } e.g.setAttribute('uv', new THREE.BufferAttribute(u, 2)); } out[part].push(e);
   });
   if (!out.lo.length) out.lo = out.hi; if (!out.mid.length) out.mid = null;
@@ -164,7 +164,7 @@ function prop(k) {
 export function build(a) {
   if (PROPS.has(a.kind)) return buildProp(a, { M, T, std, mesh, blob, rb, wheel, paint, person, vehicle, sprite });
   const k = a.kind; switch (k) {
-    case 'sedan': return vehicle(['sedan', 'sedan2', 'sedan3'][a.id % 3 | 0] || 'sedan', a.color); case 'suv': return vehicle('suv', a.color); case 'hatch': return vehicle('hatch', a.color); case 'mpv': return vehicle('wagon', a.color); case 'ev': return vehicle('evgt', a.color); case 'evsuv': return vehicle('evsuv', a.color); case 'old90': return vehicle('old90', a.color); case 'taxi': return taxi(); case 'truck': return vehicle('truck', T.choose([0xe2e4e4, 0xd5d8d9, 0xc9d3da, 0xe2e4e4])); case 'flatbed': return flatbed(); case 'bus': return vehicle('bus', 0xe3e6e5);
+    case 'sedan': return vehicle(['sedan', 'sedan2', 'sedan3'][a.id % 3 | 0] || 'sedan', a.color); case 'sedanL': return vehicle(CAR.psedan ? 'psedan' : 'sedan2', a.color); case 'suv': return vehicle(a.id % 4 ? 'csuv' : 'suv', a.color); case 'hatch': return vehicle('hatch', a.color); case 'mpv': return vehicle('wagon', a.color); case 'ev': return vehicle('evgt', a.color); case 'evsuv': return vehicle('evsuv', a.color); case 'old90': return vehicle('old90', a.color); case 'taxi': return taxi(); case 'truck': return vehicle('truck', T.choose([0xe2e4e4, 0xd5d8d9, 0xc9d3da, 0xe2e4e4])); case 'flatbed': return flatbed(); case 'bus': return vehicle('bus', 0xe3e6e5);
     case 'person': return person({ dark: a.dark }); case 'child': return person({ child: true }); case 'scooter': return scooter(); case 'tricycle': return tricycle(); case 'dog': return beast('dog', false); case 'cow': return beast(a.id % 2 ? 'cow' : 'cow2', true); default: return prop(k);
   }
 }

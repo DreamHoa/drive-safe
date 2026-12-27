@@ -90,12 +90,24 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Cars "ev" and "old90"
+Cars (files evgt, evsuv, csuv, psedan, old90)
 Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
 
-ev: based on "Generic Electric sedan vector" by Antonis_zks
-https://sketchfab.com/3d-models/generic-electric-sedan-vector-95f32d0d23bf4db48b1b28843385685f
-Modified: badges removed, nose, rear lamps, wheels, mirrors and interior rebuilt, resized, simplified.
+evgt: based on "Audi e-Tron GT - made with Blender" by gbarzu
+https://sketchfab.com/3d-models/a48a8c4ac4474c47b8ddf5bba754db40
+Modified: badges and plates removed, nose, lamps and interior rebuilt, resized, simplified, shading baked.
+
+evsuv: based on "2015 Audi Q7" by razor24
+https://sketchfab.com/3d-models/65917c52e0b24f1289126128600ed7aa
+Modified: badges, plates, grille and exhausts removed, nose and lamps rebuilt, surfaces refined, resized, simplified, shading baked.
+
+csuv: based on "2015 Hyundai Tucson" by razor24
+https://sketchfab.com/3d-models/7674a3bd168a451daf73fc0a33d39589
+Modified: badges and plates removed, lamps reworked, surfaces refined, resized, simplified, shading baked.
+
+psedan: based on "Volvo S90 Recharge (Free)" by lazercar
+https://sketchfab.com/3d-models/9462b07c10244fd4a28d86846dc9e3a9
+Modified: badges and lettering removed, interior reduced, lamps reworked, resized, simplified, shading baked. Its seats, dashboard and steering wheel are also used in evgt.
 
 old90: based on "Japanese sedan '86 - Low poly model" by Daniel Zhabotinsky
 https://sketchfab.com/3d-models/japanese-sedan-86-low-poly-model-5c17c582ef9549798f694b660feea42a
