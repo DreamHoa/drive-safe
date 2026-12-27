@@ -28,11 +28,12 @@
 - 旧 sedan.glb、suv.glb 删掉：sedan 的表面朝向数据是坏的，深色车看着像迷彩；suv 太像玩具。`sedan` 现在是 sedan2、sedan3 和缩到 0.95 的新轿车各占三分之一，`suv` 全用 csuv。
 - 别的国家的车：`models.js` 的 LOCAL（车型名 → 做车的函数），菲律宾营运车黄牌写 meta.hire。
 - 夜里近处的车全变白是 world.js 车灯压亮那行造成的，已把试好的写法发给 world。
-- 还剩：最新灯光下重拍 `cars/final` 六张（`bash <工作目录>/final.sh`），交报告。
+- 全部步骤做完。拍真实页面里的车流：工作目录 cars/page.cjs。
 
 ## 4b 车辆清单 fleet.json（主会话新要求）
 - `site/models/fleet.json` 是唯一写车的地方，`site/js/fleet.js` 读它（网页和 node 都行），`traffic.js`、`models.js` 都从那里取。旧的 cars.json 已删。说明在 `交接/换素材.md`，检查用 `node test/fleet.test.mjs`。
 - 改前改后同一个种子的车流完全一样（中国、菲律宾各三种路，各六趟）。缺文件、坏文件都试过，会换别的车顶上。
 
 ## 5 没做到的
+- 12-27 04:00 整页测试的“看回放”和车流测试的平均车速没过，是弯道那边（ego.js、road.js）正在改；只带车辆清单的改动时两项都过。
 - 真实照片只比了两张（黄昏排队、雨天），夜里没有照片可比。
