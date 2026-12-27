@@ -18,10 +18,11 @@ const follow = (S, max, min = 0.9) => { const f = leader(S); if (!f || f.a.role 
 const drop = (S, x, from, to = 1e9) => { S.actors = S.actors.filter((a) => !(a.role === 'traffic' && !a.script && Math.abs(a.x - x) < 2 && a.s > S.ego.s + from && a.s < S.ego.s + to)); };
 const mine = (S, a, k = 1.9) => Math.abs(S.ego.x - a.x) < k;
 const plain = (a) => a.role === 'traffic' && !a.script && !a.lat && dirOf(a) > 0;
+const way = (S) => ENVS[S.env], last = (S) => way(S).lanes.at(-1); // positions across this country's road; last: the lane furthest right
 const near = { day: 1, overcast: 1, dusk: 0.9, rain: 0.8, night: 0.6, fog: 0.52 }; // how far off something flat on the road is noticed
 // On a motorway in the dark or in rain a hole or a rock shows only when it is too late to stop from the speed limit. As in life,
 // somebody has hit it already: they stand on the hard shoulder with the hazard lights on, their triangle by the line further back.
-export const victim = (S, E, x, s) => { if (S.env !== 'hwy' || ['day', 'overcast'].includes(S.look)) return; put(S, pick(S, CARS), 7.5, s + range(S, 14, 30), { solid: true, hazard: true, brake: false }); put(S, 'triangle', x + 1.62, s - 95); if (S.look !== 'fog') E.lit = S.look === 'rain' ? 125 : 165; };
+export const victim = (S, E, x, s) => { if (S.env !== 'hwy' || ['day', 'overcast'].includes(S.look)) return; put(S, pick(S, CARS), way(S).shoulder - 0.1, s + range(S, 14, 30), { solid: true, hazard: true, brake: false }); put(S, 'triangle', x + 1.62, s - 95); if (S.look !== 'fog') E.lit = S.look === 'rain' ? 125 : 165; };
 // Not over before the player is past it or down to walking pace.
 const until = (S, E, a) => { if (E.onset !== null && gapTo(S, a) > -2 && S.ego.v > 6) E.calm = 0; };
 // Gap a driver needs when a slower vehicle moves in ahead: time to react to the closing speed, slowing to its speed, a bit over.
@@ -89,7 +90,7 @@ const FX = {
   },
   lorry(S, a, dt, e) { // parked half in the lane: it gets going again once told to (a.leave), but never while the player is beside it
     if (!a.leave || S.t < a.leave) return; const d = a.s - e.s; if (d < 16 && d > -45 && (dirOf(a) < 0 || d < 7.5 || Math.abs(e.x) > 0.9)) { a.leave = S.t + 0.5; return; } if (dirOf(a) > 0) { a.fx = undefined; return; }
-    Object.assign(a, { leave: 0, fx: undefined, role: 'traffic', v0: 17, T: 1.5, think: 2, hazard: false, big: true }); shift(a, -3.5, 3.5);
+    Object.assign(a, { leave: 0, fx: undefined, role: 'traffic', v0: 17, T: 1.5, think: 2, hazard: false, big: true }); shift(a, way(S).opp[0], 3.5);
   },
   aside(S, a, dt, e) { // someone slow notices the car behind and lets it by
     const g = gapTo(S, a); if (g > 0 && g < 32 && Math.abs(e.x - a.x) < 3 && e.v < a.u + 4.5) a.held = (a.held || 0) + dt; if (a.held > 1.6 && !a.lat) { a.fx = 'verge'; a.v0 ||= a.u; a.role = 'shoulder'; a.a = 0; shift(a, a.ax, a.kind === 'tractor' ? 4.5 : 2); }
@@ -176,7 +177,7 @@ export const MORE = [
     tip: '前车突然扭一下、颠一下，路上多半有坑。看到深色缺口先减速，旁边没车再小幅绕开；绕不开就把速度降下来，松开刹车直着压过去。',
     arm(S, E) {
       const s = S.ego.s + 255, x = laneOf(S, S.ego.x); if (holes(S, E, s, [[pick(S, [-0.62, 0.62]), 0, range(S, 1.0, 1.25), range(S, 1.5, 2.3)], [range(S, -1.2, 1.2), range(S, 5, 8), 0.45, 0.6]], 20) === false) return false;
-      put(S, 'patch', x, s + 3, { l: 20 }); victim(S, E, x, s); if (E.lit || rnd(S) < 0.6) put(S, 'sign', 9.6, s - 110, { sign: 'bump' }); // the broken surface round it shows from further away than the hole
+      put(S, 'patch', x, s + 3, { l: 20 }); victim(S, E, x, s); if (E.lit || rnd(S) < 0.6) put(S, 'sign', way(S).maxX + 0.6, s - 110, { sign: 'bump' }); // the broken surface round it shows from further away than the hole
     },
     tick(S, E) { const a = byID(S, E.a); if (!a) return cancel(S); until(S, E, a); if (E.onset === null && gapTo(S, a) < (E.lit || Math.min(room(S, E), 95 * near[S.look]))) { if (mine(S, a, 2.3)) live(S, E, a); else cancel(S); } },
   },
@@ -192,7 +193,7 @@ export const MORE = [
       const same = Math.abs(c.x - e.x) < 2; if (E.fake || gapTo(S, c) < berth(S, c, 1.5) || (!same && Math.abs(c.x - e.x) > 4.8)) { if (f) f.leave = S.t + 1; Object.assign(c, { v0: 19, hazard: false }); later(S, c, [0, free]); return cancel(S); } // it was only a hot brake
       c.force = -(same ? 4.4 : 3) * Math.min(1, S.mu + 0.1); if (f) { f.size = 1.5; f.burst = 1; f.leave = S.t + 2.2; } const side = same ? E.w : Math.sign(e.x - c.x); shift(c, E.x + side * (same ? 0.75 : 1.25), 0.95);
       for (let i = 0; i < 6; i++) put(S, 'rubber', c.x + E.w * (c.w / 2), c.s - c.l / 2 + 1, { y: 0.5, u: c.u * range(S, 0.55, 0.9), slide: 7, spin: 0, vx: range(S, -3, 3), vy: range(S, 0.5, 3.2), size: range(S, 0.6, 1.4), role: 'debris', leave: S.t + 25 });
-      if (E.x > 1) later(S, c, [1.5, { hazard: true, force: -2 }, [E.x + 0.1, 1.2]], [2.9, { force: c.u < 16 ? -0.3 : -1 }, [7.45, 3.2]], [6.3, { role: 'shoulder', force: undefined, a: -3, brake: true }]); else later(S, c, [1.5, { hazard: true }, [E.x, 1.3]], [3.4, { ...free, v0: 13, big: true }]);
+      if (E.x > 1) later(S, c, [1.5, { hazard: true, force: -2 }, [E.x + 0.1, 1.2]], [2.9, { force: c.u < 16 ? -0.3 : -1 }, [way(S).shoulder - 0.15, 3.2]], [6.3, { role: 'shoulder', force: undefined, a: -3, brake: true }]); else later(S, c, [1.5, { hazard: true }, [E.x, 1.3]], [3.4, { ...free, v0: 13, big: true }]);
       live(S, E, c);
     },
   },
@@ -205,7 +206,7 @@ export const MORE = [
       if (x) { for (let i = 0; i < 9; i++) c.push([d * (-1.75 + (i / 8) * 3.45), i * 7]); for (let i = 1; i < 9; i++) c.push([d * 1.7, 56 + i * 9]); } // slanting across, then along the line
       else { for (let i = 0; i < 6; i++) for (const k of i ? [-1, 1] : [0]) c.push([k * i * 0.34, i * 7]); for (let i = 1; i < 6; i++) c.push([-1.7, 35 + i * 9], [1.7, 35 + i * 9]); }
       const s = e.s + T0, k = x ? 64 : 48; E.a = put(S, 'board', x, s + k, { solid: true, dir: x ? d : 2 }).id; E.k = put(S, 'cones', x, s, { list: c, down: {}, l: 140, fx: 'cones' }).id; E.b = stopper(S, x, s + (x ? 26 : 10)).id; if (x) put(S, 'truck', x, s + k + 24, { solid: true, hazard: true });
-      put(S, 'sign', 8.2, s - 150, { sign: 'works' }); put(S, 'sign', 8.2, s - 60, { sign: 'lane', dir: x ? d : 2 });
+      put(S, 'sign', way(S).shoulder + 0.6, s - 150, { sign: 'works' }); put(S, 'sign', way(S).shoulder + 0.6, s - 60, { sign: 'lane', dir: x ? d : 2 });
     },
     tick(S, E, tt) {
       const b = byID(S, E.b), e = S.ego; if (!b) return cancel(S); const g = gapTo(S, b);
@@ -219,8 +220,8 @@ export const MORE = [
       const e = S.ego, x = laneOf(S, e.x); if (e.v < 17 || x < -1 || Math.abs(e.x - x) > 0.8) return false; const f = leader(S); if (x > 1 && f && f.gap < 45) return false;
       if (S.actors.some((a) => a.kind === 'slip' && a.s > e.s - 200)) return false; E.x = x; E.fake = rnd(S) < 0.17 && !S.tries.ramp_merge;
       if (!x) { const r = S.actors.filter((a) => plain(a) && a.x > 3 && a.s > e.s + 30 + Math.max(0, e.v - a.u) * 7 && a.s < e.s + 215 && a.u < e.v + 2).sort((p, q) => q.s - p.s)[0]; if (!r) return false; scripted(r); E.b = r.id; r.force = 0; } // squeezed out into the player's lane
-      S.actors = S.actors.filter((a) => !(plain(a) && a.x > 3 && a.id !== E.b && a.s > e.s + (x ? 45 : 175))); S.hold = { x: 3.75 }; const big = rnd(S) < 0.6;
-      E.p = put(S, 'slip', 7.35, e.s + 215 + SIZE.slip[0] / 2, {}).id; put(S, 'sign', 9.6, e.s + 190, { sign: 'merge' }); E.c = add(S, { kind: big ? 'truck' : pick(S, CARS), x: 7.35, lane: 99, s: e.s + 240, u: 11, v0: big ? 23 : 27, big, T: 1.2, role: 'traffic', script: 1, force: 0.6, think: 9 }).id;
+      S.actors = S.actors.filter((a) => !(plain(a) && a.x > 3 && a.id !== E.b && a.s > e.s + (x ? 45 : 175))); S.hold = { x: last(S) }; const big = rnd(S) < 0.6;
+      E.p = put(S, 'slip', way(S).shoulder - 0.25, e.s + 215 + SIZE.slip[0] / 2, {}).id; put(S, 'sign', way(S).maxX + 0.6, e.s + 190, { sign: 'merge' }); E.c = add(S, { kind: big ? 'truck' : pick(S, CARS), x: way(S).shoulder - 0.25, lane: 99, s: e.s + 240, u: 11, v0: big ? 23 : 27, big, T: 1.2, role: 'traffic', script: 1, force: 0.6, think: 9 }).id;
     },
     tick(S, E, tt) {
       const c = byID(S, E.c), p = byID(S, E.p), r = E.b ? byID(S, E.b) : null, e = S.ego; if (!c || !p || (E.b && !r)) { if (c) { c.role = 'shoulder'; c.a = -2; } return cancel(S); } if (!E.t2 && !E.x) steady(S); if (E.t2) { if (tt - E.t2 > 4 && c.script) Object.assign(c, free, { think: 6 }); return; }
@@ -229,8 +230,8 @@ export const MORE = [
       const g = c.s - c.l / 2 - (T.s + T.l / 2), y = laneOf(S, e.x); if (Math.abs(y - E.x) > 1) { leave(); return cancel(S); }
       if (!E.t1) { if (g < want + 6 + cl && c.s > p.s - 105) { if (g < want - 9 || g < 2) { c.force = -4; if (g < -c.l - 3 || c.u < 6) { leave(); cancel(S); } return; } E.t1 = tt; c.ind = -1; } else if (c.s > end - 30) { E.t1 = tt; c.ind = -1; } return; }
       if (tt - E.t1 < 1.5) { c.force = 0.2; return; } if (E.fake) { c.ind = 0; leave(); return cancel(S); }
-      if (r) { if (!E.t3) { E.t3 = tt; shift(c, 3.75, 3); } if (tt - E.t3 < 0.6) { r.ind = -1; return; } if (gapTo(S, r) < berth(S, r, 1.5) || !laneFree(S, r, 0, 5, 0) && gapTo(S, r) < 4) { r.force = -4; Object.assign(c, free); later(S, r, [1.5, free]); return cancel(S); } shift(r, 0, 1.9); r.force = -0.5; later(S, r, [2.2, free]); E.b = undefined; E.t2 = tt; live(S, E, r); return; }
-      E.t2 = tt; shift(c, 3.75, 3); c.force = 0.4; later(S, c, [3.4, { ...free, think: 5 }]); live(S, E, c);
+      if (r) { if (!E.t3) { E.t3 = tt; shift(c, last(S), 3); } if (tt - E.t3 < 0.6) { r.ind = -1; return; } if (gapTo(S, r) < berth(S, r, 1.5) || !laneFree(S, r, 0, 5, 0) && gapTo(S, r) < 4) { r.force = -4; Object.assign(c, free); later(S, r, [1.5, free]); return cancel(S); } shift(r, 0, 1.9); r.force = -0.5; later(S, r, [2.2, free]); E.b = undefined; E.t2 = tt; live(S, E, r); return; }
+      E.t2 = tt; shift(c, last(S), 3); c.force = 0.4; later(S, c, [3.4, { ...free, think: 5 }]); live(S, E, c);
       function leave() { c.force = undefined; c.v0 = 9; c.role = 'shoulder'; c.a = -1.5; c.ind = -1; later(S, c, [8, { hidden: true, solid: false }]); if (r) later(S, r, [0, free]); }
     },
   },
@@ -240,7 +241,7 @@ export const MORE = [
     arm(S, E) {
       const e = S.ego, y = laneOf(S, e.x); if (e.v < 16) return false; const c = S.actors.filter((a) => plain(a) && !a.big && a.u > 17 && (a.x - y < 1 && a.x - y > -4.5) && gapTo(S, a) > berth(S, a) + 6 && gapTo(S, a) < 100 + Math.max(0, e.v - a.u) * 6 && (Math.abs(a.x - y) > 1 || slack(S, a) > 1.2)).sort((p, q) => p.s - q.s)[0]; if (!c || S.actors.some((a) => a.kind === 'slip' && a.s > e.s - 200)) return false;
       const s = Math.max(c.s + c.u * (6.5 + clamp((gapTo(S, c) - e.v * 1.9) / 4, 0, 6)), e.s + 215), P = s + 60 - c.u * 1.3, tq = (P - c.s) / c.u; if (S.actors.some((a) => a !== c && a.role === 'traffic' && a.x > c.x + 1 && a.x < 6 && Math.abs(a.s + a.u * tq - P) < 18)) return false; // someone would be in its way when it gets there
-      drop(S, 3.75, 200); if (y < 3) S.hold = { x: 3.75 }; scripted(c); E.c = c.id; E.fake = rnd(S) < 0.2 && !S.tries.missed_exit; c.force = 0; E.p = put(S, 'slip', 7.35, s + SIZE.slip[0] / 2, { out: 1 }).id; put(S, 'sign', 9.7, s + 55, { sign: 'exit' }); put(S, 'sign', 9.7, s - 45, { sign: 'exit1' }); later(S, c, [45, free]);
+      drop(S, last(S), 200); if (y < 3) S.hold = { x: last(S) }; scripted(c); E.c = c.id; E.fake = rnd(S) < 0.2 && !S.tries.missed_exit; c.force = 0; E.p = put(S, 'slip', way(S).shoulder - 0.25, s + SIZE.slip[0] / 2, { out: 1 }).id; put(S, 'sign', way(S).maxX + 0.7, s + 55, { sign: 'exit' }); put(S, 'sign', way(S).maxX + 0.7, s - 45, { sign: 'exit1' }); later(S, c, [45, free]);
     },
     tick(S, E, tt) {
       const c = byID(S, E.c), p = byID(S, E.p), e = S.ego; if (!c || !p) return cancel(S); if (E.onset !== null) return; const d = p.s - SIZE.slip[0] / 2 + 60 - c.s; // to the last point where it can still turn off
@@ -248,7 +249,7 @@ export const MORE = [
       if (d > c.u * 3.6) { const keep = clamp((e.v - c.u) * 0.5 + (e.v * 1.7 + berth(S, c) - gapTo(S, c)) * 0.05, c.u < e.v - 5 ? 0 : -1.8, 1.2); c.force = keep + (d < c.u * 6 ? (tt % 1.7 < 0.6 ? -1.5 : 0.8) : 0); c.ind = d < c.u * 5 && tt % 3 > 1.4 ? 1 : 0; return; } // dawdles, so the player comes up behind
       if (d > c.u * 1.7) { c.ind = 0; c.force = 0.2; return; } // seems to have made up its mind to go on
       const y = laneOf(S, e.x), g = gapTo(S, c); if (g > e.v * 3.2) E.fake = true; const cross = Math.abs(c.x - y) < 1.5 || c.x < y; if ((E.fake || !cross || !clearRight() || g < berth(S, c, 1.7) + 3) && d > c.u * 0.9 && !E.fake) return; if (E.fake || !cross || g < berth(S, c, 1.7) + 3 || !clearRight()) { later(S, c, [0, free]); return cancel(S); }
-      c.ind = 1; c.force = -5.2 * Math.min(1, S.mu + 0.15); shift(c, 7.35, 1.1 + (7.35 - c.x) * 0.24); later(S, c, [1.5, { force: -2 }], [2.6, { role: 'shoulder', force: undefined, a: 0, ind: 1 }], [5, { ind: 0 }], [16, { hidden: true, solid: false }]); live(S, E, c);
+      c.ind = 1; c.force = -5.2 * Math.min(1, S.mu + 0.15); shift(c, way(S).shoulder - 0.25, 1.1 + (way(S).shoulder - 0.25 - c.x) * 0.24); later(S, c, [1.5, { force: -2 }], [2.6, { role: 'shoulder', force: undefined, a: 0, ind: 1 }], [5, { ind: 0 }], [16, { hidden: true, solid: false }]); live(S, E, c);
       function clearRight() { return !S.actors.some((a) => a !== c && a.role === 'traffic' && a.x > c.x + 1 && a.x < 6 && a.s > c.s - 9 - Math.max(0, a.u - c.u + 4) * 1.6 && a.s < c.s + 18); }
     },
   },
@@ -270,8 +271,8 @@ export const MORE = [
     id: 'amber_stop', sit: 1, env: ['city'], stage: wantLeader, follow: 1, name: '绿灯变黄，前车突然停下',
     tip: '绿灯已经亮了很久或者开始闪，就松开油门，把脚放在刹车上。别指望前车会冲过去，它一停你也得停得下来。',
     arm(S, E) {
-      const f = follow(S, 3.6, 1); if (!f || f.a.x < -4) return false; const hs = Math.ceil((f.a.s + 60) / CROSS) * CROSS, D = hs - 14.1 - f.a.s - f.a.l / 2; if (D > 135 || D < f.a.u * 4.4 || S.actors.some((a) => a.kind === 'signal' && a.s >= hs)) return false;
-      E.a = scripted(f.a).id; E.fake = rnd(S) < 0.2; E.k = range(S, 3.9, 5.6) * Math.min(1, S.mu + 0.12); E.lag = range(S, 0.3, 0.6); E.g = put(S, 'signal', 0, hs, { fx: 'signal', st: 0, blink: 0, t0: Infinity, dur: 10, lines: [[0, 1], [-3.3, 1], [-6.6, -1], [-9.9, -1]].map((at) => ({ at })) }).id;
+      const f = follow(S, 3.6, 1); if (!f || f.a.x < way(S).mid) return false; const hs = Math.ceil((f.a.s + 60) / CROSS) * CROSS, D = hs - 14.1 - f.a.s - f.a.l / 2; if (D > 135 || D < f.a.u * 4.4 || S.actors.some((a) => a.kind === 'signal' && a.s >= hs)) return false;
+      E.a = scripted(f.a).id; E.fake = rnd(S) < 0.2; E.k = range(S, 3.9, 5.6) * Math.min(1, S.mu + 0.12); E.lag = range(S, 0.3, 0.6); E.g = put(S, 'signal', 0, hs, { fx: 'signal', st: 0, blink: 0, t0: Infinity, dur: 10, lines: [...way(S).lanes.map((q) => [q, 1]).reverse(), ...way(S).opp.map((q) => [q, -1])].map((at) => ({ at })) }).id;
     },
     tick(S, E, tt) {
       const a = byID(S, E.a), g = byID(S, E.g); if (!a || !g) return cancel(S); const D = g.s - 14.1 - a.s - a.l / 2 - 1.1, need = (a.u * a.u) / (2 * Math.max(D, 0.3)), off = () => { g.t0 = -1e9; g.fx = undefined; g.st = g.blink = 0; };
@@ -289,7 +290,7 @@ export const MORE = [
       const e = S.ego; if (e.v < 6 || Math.abs(e.x) > 0.8) return false; E.fake = rnd(S) < 0.22; const R = room(S, E), f = follow(S, 4, 1.2);
       if (f && (rnd(S) < 0.6 || ['taxi', 'mpv', 'bus'].includes(f.a.kind))) { // someone waving at the kerb
         const c = scripted(f.a), s = Math.max(c.s + c.u * 5.5, e.s + 85); if (Math.abs(s - Math.round(s / CROSS) * CROSS) < 32) { c.script = 0; return false; }
-        E.c = c.id; c.force = 0; E.p = put(S, 'waver', 4.35, s + 1.5, { h: -Math.PI / 2 }).id; E.k = range(S, 3.4, 5) * Math.min(1, S.mu + 0.15); E.dive = 1; later(S, c, [25, free]); return;
+        E.c = c.id; c.force = 0; E.p = put(S, 'waver', way(S).verge - 0.15, s + 1.5, { h: -Math.PI / 2 }).id; E.k = range(S, 3.4, 5) * Math.min(1, S.mu + 0.15); E.dive = 1; later(S, c, [25, free]); return;
       }
       const b = S.actors.find((a) => a.role === 'parked' && a.kind === 'bus' && gapTo(S, a) > R + e.v * 2 && gapTo(S, a) < R + e.v * 2 + 70); if (!b) return false; if (f && f.gap > gapTo(S, b) - 5) return false;
       S.actors = S.actors.filter((a) => !(a.role === 'parked' && a.s > b.s && a.s < b.s + 24)); E.c = b.id; b.ind = 0;
@@ -298,7 +299,7 @@ export const MORE = [
       const c = byID(S, E.c), e = S.ego; if (!c) return cancel(S); if (E.onset !== null) return;
       if (E.dive) {
         const p = byID(S, E.p); if (!p || Math.abs(c.x - e.x) > 2) { later(S, c, [0, free]); return cancel(S); } const D = p.s - 1 - c.s, need = (c.u * c.u) / (2 * Math.max(D, 0.5)); if (need < E.k) return; if (E.fake || slack(S, c) < 0.9) { later(S, c, [0, free]); return cancel(S); }
-        const tight = S.actors.some((a) => a.role === 'parked' && Math.abs(a.s - p.s) < 11), to = tight ? 1.0 : c.kind === 'bus' ? 2.7 : 2.95; c.force = -need; c.ind = rnd(S) < 0.5 ? 1 : 0; shift(c, to, 2.3); c.fx = 'kerb'; c.goT = S.t + c.u / need + range(S, 3.5, 5); c.todo = undefined; live(S, E, c); return;
+        const tight = S.actors.some((a) => a.role === 'parked' && Math.abs(a.s - p.s) < 11), to = way(S).park.x - (tight ? 1.95 : c.kind === 'bus' ? 0.25 : 0); c.force = -need; c.ind = rnd(S) < 0.5 ? 1 : 0; shift(c, to, 2.3); c.fx = 'kerb'; c.goT = S.t + c.u / need + range(S, 3.5, 5); c.todo = undefined; live(S, E, c); return;
       }
       const g = gapTo(S, c), R = room(S, E, 0.9); if (g < R + e.v * 1.7) c.ind = -1; if (g > R) return; if (E.fake || Math.abs(e.x) > 1.5) { return cancel(S); }
       Object.assign(c, { role: 'traffic', v0: 11, T: 1.3, u: 1.6, big: true, force: 1.15, script: 1, think: 5 }); shift(c, 0, 4.6); later(S, c, [5.5, free]); live(S, E, c);
@@ -309,7 +310,7 @@ export const MORE = [
     tip: '刚超过的自行车并没有消失。前面一慢下来，它就会从右边追上来；减速、靠右之前先看右后视镜，再转头确认一眼。',
     arm(S, E) {
       const e = S.ego, f = leader(S); if (e.v < 7 || Math.abs(e.x) > 0.8 || !f || f.a.role !== 'traffic' || f.head > 6 || f.a.lat) return false; const old = S.actors.find((a) => ['scooter', 'bicycle'].includes(a.kind) && !a.script && a.x > 1.2 && a.s > e.s - 12 && a.s < e.s + 60);
-      if (old) E.b = old.id; else { if (S.actors.some((a) => a.x > 1 && a.x < 2.2 && a.s > e.s && a.s < e.s + 170 && a.role === 'rider')) return false; E.b = put(S, 'bicycle', 1.55, e.s + 85, { role: 'rider', solid: true, u: 5 }).id; } const b = byID(S, E.b); b.script = 1; b.fx = 'ride'; b.v0 = range(S, 5.2, 6.4); b.keep = 1; b.lo = 1.46; b.hi = 1.66; E.fake = rnd(S) < 0.2; E.at = range(S, 3, 9);
+      if (old) E.b = old.id; else { if (S.actors.some((a) => a.x > 1 && a.x < 2.2 && a.s > e.s && a.s < e.s + 170 && a.role === 'rider')) return false; E.b = put(S, 'bicycle', way(S).rider + 0.05, e.s + 85, { role: 'rider', solid: true, u: 5 }).id; } const b = byID(S, E.b); b.script = 1; b.fx = 'ride'; b.v0 = range(S, 5.2, 6.4); b.keep = 1; b.lo = way(S).rider - 0.04; b.hi = way(S).rider + 0.16; E.fake = rnd(S) < 0.2; E.at = range(S, 3, 9);
     },
     tick(S, E, tt) {
       const b = byID(S, E.b), e = S.ego; if (!b) return cancel(S); const back = e.s - b.s;
@@ -342,12 +343,12 @@ export const MORE = [
     tip: '进弯之前就把速度降下来，靠自己这边走，不要贴着中线。对方压过来时先减速，再往右让半个车身，方向要稳。',
     arm(S, E) {
       const e = S.ego; if (e.v < 8) return false; const fog = S.look === 'fog', u = range(S, 17, 21) * (fog ? 0.65 : 1), D = 390, sm = e.s + (D * e.v) / (e.v + u); if (Math.abs(curve(sm)) < 0.45 || S.actors.some((a) => a.x < -2 && a.role !== 'works' && a.s > e.s + D - 40 && a.s < e.s + D + 60)) return false;
-      S.hold = { x: -3.5 }; E.a = add(S, { kind: pick(S, ['sedan', 'suv', 'hatch', 'mpv']), x: -3.5, lane: -3.5, s: e.s + D, u, h: Math.PI, role: 'crosser' }).id; E.fake = rnd(S) < 0.22; E.to = range(S, -1.55, -1.05); E.back = rnd(S) < 0.4; E.T = range(S, 4.4, 5.5) * (fog ? 0.85 : 1); // in fog all of it happens nearer, where its lamps show
+      S.hold = { x: way(S).opp[0] }; E.a = add(S, { kind: pick(S, ['sedan', 'suv', 'hatch', 'mpv']), x: way(S).opp[0], lane: way(S).opp[0], s: e.s + D, u, h: Math.PI, role: 'crosser' }).id; E.fake = rnd(S) < 0.22; E.to = way(S).mid + range(S, 0.2, 0.7); E.back = rnd(S) < 0.4; E.T = range(S, 4.4, 5.5) * (fog ? 0.85 : 1); // in fog all of it happens nearer, where its lamps show
       E.wake = range(S, 4.4, 5.4); // when the other driver notices: too late for someone who just drives on, in time for someone who brakes
     },
     tick(S, E) {
       const c = byID(S, E.a), e = S.ego; if (!c) return cancel(S); const g = gapTo(S, c), T = g / (e.v + c.u); if (E.onset === null && T < E.T + 2 && !E.w) { E.w = 1; c.wob = 0.28; } if (E.onset === null) { if (T > E.T) return; c.wob = 0; if (E.fake) { Object.assign(c, { role: 'traffic', v0: c.u, T: 1.4 }); return cancel(S); } shift(c, E.to, 1.8); live(S, E, c); return; }
-      if (!E.done && !c.lat && (g < -c.l || (E.back && T < 1.1) || S.t - E.onset > E.wake)) { E.done = 1; shift(c, -3.4, 1.1); later(S, c, [1.2, { role: 'traffic', v0: c.u, T: 1.4 }]); }
+      if (!E.done && !c.lat && (g < -c.l || (E.back && T < 1.1) || S.t - E.onset > E.wake)) { E.done = 1; shift(c, way(S).opp[0] + 0.1, 1.1); later(S, c, [1.2, { role: 'traffic', v0: c.u, T: 1.4 }]); }
     },
   },
   {
@@ -355,14 +356,14 @@ export const MORE = [
     tip: '路上有泥、有慢行标志，前面多半有拖拉机。它只有二十来公里的时速，看起来不远，其实接近得很快。先降到它的速度，等视线好、对向没车再超。',
     arm(S, E) {
       const e = S.ego, f = leader(S); if (e.v < 9 || (f && f.gap < 55) || S.actors.some((a) => a.kind === 'tractor')) return false; drop(S, 0, 140); S.hold = { x: 0 }; const u = range(S, 4.2, 6);
-      E.a = add(S, { kind: 'tractor', x: 0.15, lane: 0, s: e.s + 245, u, v0: u, T: 1.6, big: true, role: 'traffic', script: 1, think: 9, fx: 'aside', ax: 4.75 }).id; put(S, 'mud', 0.2, e.s + 205, {}); put(S, 'sign', 4.7, e.s + 170, { sign: 'farm' });
+      E.a = add(S, { kind: 'tractor', x: 0.15, lane: 0, s: e.s + 245, u, v0: u, T: 1.6, big: true, role: 'traffic', script: 1, think: 9, fx: 'aside', ax: way(S).maxX - 0.25 }).id; put(S, 'mud', 0.2, e.s + 205, {}); put(S, 'sign', way(S).maxX - 0.3, e.s + 170, { sign: 'farm' });
     },
     tick(S, E, tt) { const t = byID(S, E.a); if (!t) return cancel(S); if (E.onset === null) { const f = leader(S), a = f && f.a.s < t.s ? f.a : t, cl = Math.max(0, S.ego.v - a.u); if (gapTo(S, a) < Math.max(cl * 3.4 + (cl * cl) / 14 + 8, 30) * (E.vary ??= range(S, 0.95, 1.3))) { if (cl > 2.5) live(S, E, ...(a === t ? [t] : [a, t])); else if (gapTo(S, t) < 25) cancel(S); } else if (tt > 45) cancel(S); } },
   },
   {
     id: 'pothole_rural', clear: 1, env: ['rural'], name: '乡村路上的坑洼和塌陷',
     tip: '路面颜色突然变深、变花，或者别人都在绕着走，就先减速。看清对面没车再借道绕过去，对面有车就慢慢从坑边压过去。',
-    arm(S, E) { const s = S.ego.s + 215, k = pick(S, [1, -1]); if (holes(S, E, s, [[0.5 * k, 0, 1.25, 1.9], [-0.55 * k, 5.5, 0.95, 1.3], [0.75 * k, 10.5, 1.15, 1.6], [-0.9 * k, 14, 0.6, 0.8]], 12.5, 60) === false) return false; put(S, 'patch', 0.1, s + 7, { l: 22 }); const dim = !['day', 'overcast'].includes(S.look); if (dim || rnd(S) < 0.5) put(S, 'sign', 4.7, s - 55, { sign: 'bump' });
+    arm(S, E) { const s = S.ego.s + 215, k = pick(S, [1, -1]); if (holes(S, E, s, [[0.5 * k, 0, 1.25, 1.9], [-0.55 * k, 5.5, 0.95, 1.3], [0.75 * k, 10.5, 1.15, 1.6], [-0.9 * k, 14, 0.6, 0.8]], 12.5, 60) === false) return false; put(S, 'patch', 0.1, s + 7, { l: 22 }); const dim = !['day', 'overcast'].includes(S.look); if (dim || rnd(S) < 0.5) put(S, 'sign', way(S).maxX - 0.3, s - 55, { sign: 'bump' });
       if (dim) put(S, 'cones', 0.5 * k, s - 1.5, { list: [[0, 0], [-0.5 * k, 3.6]], down: {}, l: 6, fx: 'cones', one: 1 }); }, // somebody has stood a cone or two by it: in the dark or in fog nobody could make out the hole itself in time
     tick(S, E) { const a = byID(S, E.a); if (!a) return cancel(S); until(S, E, a); if (E.onset === null && gapTo(S, a) < Math.min(room(S, E, 1.05), 72 * near[S.look])) { if (mine(S, a, 2.3)) live(S, E, a, ...S.actors.filter((b) => b.kind === 'pothole' && b.s > a.s && b.s < a.s + 16 && b.w > 0.7)); else cancel(S); } },
   },
@@ -371,8 +372,8 @@ export const MORE = [
     tip: '前面被大车占住半边、对面又有车来，就在宽的地方停下让它先过。别抢着同时挤过去，也不要停得太近，留出绕行的角度。',
     arm(S, E) {
       const e = S.ego, f = leader(S); if (e.v < 9 || (f && f.gap < 120)) return false; drop(S, 0, 115); S.hold = { all: 1 }; E.far = rnd(S) < 0.35; const s = e.s + 235, tp = 235 / e.v; S.actors = S.actors.filter((a) => !(a.role === 'traffic' && dirOf(a) < 0 && a.s > e.s + 235));
-      const kind = pick(S, ['truck', 'flatbed']); E.b = add(S, { kind, x: E.far ? -4.35 : 0.95, lane: 99, s, h: E.far ? Math.PI : 0, hazard: true, role: 'static', fx: 'lorry' }).id; put(S, 'sign', E.far ? 4.7 : 2.6, s - (E.far ? 60 : 34), { sign: 'narrow' }); if (!E.far) put(S, 'triangle', 0.7, s - 45);
-      const u = range(S, 14, 18); E.a = add(S, { kind: pick(S, CARS), x: -3.5, lane: -3.5, s: s + (E.far ? 30 : 5) + u * tp * (E.far ? 0.62 : 1), u, v0: u, h: Math.PI, role: 'traffic', T: 1.3, script: 1, think: 9 }).id;
+      const kind = pick(S, ['truck', 'flatbed']); E.b = add(S, { kind, x: E.far ? way(S).opp[0] - 0.85 : 0.95, lane: 99, s, h: E.far ? Math.PI : 0, hazard: true, role: 'static', fx: 'lorry' }).id; put(S, 'sign', E.far ? way(S).maxX - 0.3 : way(S).edges[1] + 0.85, s - (E.far ? 60 : 34), { sign: 'narrow' }); if (!E.far) put(S, 'triangle', 0.7, s - 45);
+      const u = range(S, 14, 18); E.a = add(S, { kind: pick(S, CARS), x: way(S).opp[0], lane: way(S).opp[0], s: s + (E.far ? 30 : 5) + u * tp * (E.far ? 0.62 : 1), u, v0: u, h: Math.PI, role: 'traffic', T: 1.3, script: 1, think: 9 }).id;
       if (E.far) byID(S, E.a).blind = E.b;
     },
     tick(S, E, tt) {
@@ -381,8 +382,8 @@ export const MORE = [
         if (d > 12 && g > 5) c.v0 = clamp(d / Math.max(g / Math.max(e.v, 4) + 0.3, 1), 12, 19); if (E.onset === null) { if (g < Math.min(room(S, E, 1.15), S.look === 'fog' ? 65 : 999)) { if (mine(S, b, 2.6)) live(S, E, b, c); else cancel(S); } return; }
         if (d > -8 && S.t - E.onset < 10.5) E.calm = Math.min(E.calm, 0.4); return;
       }
-      if (E.onset === null) { c.v0 = d > 34 ? clamp((d - 26) / Math.max((g - 88) / Math.max(e.v, 4), 0.8), 10, 19) : 13; if (d > 30) return; if (c.s - e.s < 62 + e.v * 2.4 || g < 25) { c.force = -5; later(S, c, [9, { ...free, blind: undefined }]); return cancel(S); } shift(c, -1.15, 1.6); c.force = 1.2; live(S, E, c, b); return; } // it comes round the lorry on the player's side
-      if (c.u > 17) c.force = 0; if (d < -8 && !E.back) { E.back = 1; shift(c, -3.5, 1.3); c.force = 0; later(S, c, [1.5, { ...free, blind: undefined }]); }
+      if (E.onset === null) { c.v0 = d > 34 ? clamp((d - 26) / Math.max((g - 88) / Math.max(e.v, 4), 0.8), 10, 19) : 13; if (d > 30) return; if (c.s - e.s < 62 + e.v * 2.4 || g < 25) { c.force = -5; later(S, c, [9, { ...free, blind: undefined }]); return cancel(S); } shift(c, way(S).mid + 0.6, 1.6); c.force = 1.2; live(S, E, c, b); return; } // it comes round the lorry on the player's side
+      if (c.u > 17) c.force = 0; if (d < -8 && !E.back) { E.back = 1; shift(c, way(S).opp[0], 1.3); c.force = 0; later(S, c, [1.5, { ...free, blind: undefined }]); }
     },
   },
   {
@@ -390,8 +391,8 @@ export const MORE = [
     tip: '夜里会车时灯光刺眼，对方灯前闪过的黑影可能是人或没开灯的车。会车前就减速，近光只照得到几十米，车速要和它配得上。',
     arm(S, E) {
       const e = S.ego, f = leader(S); if (e.v < 8 || (f && f.gap < 130)) return false; drop(S, 0, 125); S.hold = { x: 0 }; const p = rnd(S) < 0.5, u = p ? 1.3 : range(S, 6, 8);
-      E.a = put(S, p ? 'person' : 'moto', p ? 1.05 : 0.75, e.s + (p ? 225 : 175), { role: 'crosser', solid: true, u, dark: true, lamp: 0, fx: 'aside', ax: p ? 3.4 : 2.3, rt: 0.8 }).id; if (p) put(S, 'bag', 1.05, e.s + 225, { fx: 'on', on: E.a, ds: 0, dx: pick(S, [-0.27, 0.27]) }); // dark clothes, but the shopping in one hand is pale and hangs where the dipped beam reaches
-      if (!S.actors.some((a) => a.role === 'traffic' && dirOf(a) < 0 && a.s > e.s + 330 && a.s < e.s + 430)) add(S, { kind: pick(S, CARS), x: -3.5, lane: -3.5, s: e.s + 400, u: 16, v0: 16, T: 1.4, h: Math.PI, role: 'traffic', think: 9 }); // its headlights show the silhouette
+      E.a = put(S, p ? 'person' : 'moto', way(S).edges[1] - (p ? 0.7 : 1), e.s + (p ? 225 : 175), { role: 'crosser', solid: true, u, dark: true, lamp: 0, fx: 'aside', ax: way(S).shoulder + (p ? 0.3 : -0.8), rt: 0.8 }).id; if (p) put(S, 'bag', way(S).edges[1] - 0.7, e.s + 225, { fx: 'on', on: E.a, ds: 0, dx: pick(S, [-0.27, 0.27]) }); // dark clothes, but the shopping in one hand is pale and hangs where the dipped beam reaches
+      if (!S.actors.some((a) => a.role === 'traffic' && dirOf(a) < 0 && a.s > e.s + 330 && a.s < e.s + 430)) add(S, { kind: pick(S, CARS), x: way(S).opp[0], lane: way(S).opp[0], s: e.s + 400, u: 16, v0: 16, T: 1.4, h: Math.PI, role: 'traffic', think: 9 }); // its headlights show the silhouette
     },
     tick(S, E, tt) { const a = byID(S, E.a); if (!a) return cancel(S); if (E.onset === null) { if (gapTo(S, a) < 55 * (E.vary ??= range(S, 0.9, 1.05))) { if (mine(S, a, 2.4)) live(S, E, a); else cancel(S); } else if (tt > 45) cancel(S); } },
   },
@@ -399,8 +400,8 @@ export const MORE = [
     id: 'water_rock', clear: 1, env: ['rural', 'hwy'], stage(S) { if (S.env === 'rural') for (const a of S.actors) if (plain(a) && Math.abs(a.x - S.ego.x) < 2 && a.s > S.ego.s + 15 && a.s < S.ego.s + 260) coax(S, a, S.ego.v + 7); }, name: '积水或落石挡在路上',
     tip: '路面发亮、映出天空，就是积水。提前松油门，握直方向慢慢过，水里不要刹车打方向。看到落石标志就降速，石头后面可能还有。',
     arm(S, E) {
-      const e = S.ego, f = leader(S), x = laneOf(S, e.x), hw = S.env === 'hwy', wet = S.look === 'rain' ? rnd(S) < 0.75 : S.look === 'overcast' ? rnd(S) < 0.4 : false; if (e.v < 9 || (f && f.gap < 60 && wet)) return false; const s = e.s + 250, sx = hw ? 9.7 : 4.7; if (S.actors.some((a) => ['water', 'rock'].includes(a.kind) && a.s > e.s)) return false; if (!wet && !openLane(S, x, 125)) return false; E.wet = wet;
-      if (wet) { const l = range(S, 14, 22); E.a = put(S, 'water', x + 0.2, s, { l, fx: 'water' }).id; put(S, 'sign', sx, s - 75, { sign: 'water' }); if (hw) victim(S, E, x, s); else if (S.look === 'rain') put(S, 'cones', x + 1.5, s - l / 2 - 2, { list: [[0, 0], [-0.1, 4]], down: {}, l: 6, fx: 'cones', one: 1 }); return; } // in the rain the whole road shines: a car that slid off it, or cones at its edge, show where the deep water is
+      const e = S.ego, f = leader(S), x = laneOf(S, e.x), hw = S.env === 'hwy', wet = S.look === 'rain' ? rnd(S) < 0.75 : S.look === 'overcast' ? rnd(S) < 0.4 : false; if (e.v < 9 || (f && f.gap < 60 && wet)) return false; const s = e.s + 250, sx = way(S).maxX + (hw ? 0.7 : -0.3); if (S.actors.some((a) => ['water', 'rock'].includes(a.kind) && a.s > e.s)) return false; if (!wet && !openLane(S, x, 125)) return false; E.wet = wet;
+      if (wet) { const l = range(S, 14, 22); E.a = put(S, 'water', x + 0.2, s, { l, fx: 'water' }).id; put(S, 'sign', sx, s - 75, { sign: 'water' }); if (hw) victim(S, E, x, s); else if (S.look === 'rain') put(S, 'cones', way(S).edges[1] - 0.25, s - l / 2 - 2, { list: [[0, 0], [-0.1, 4]], down: {}, l: 6, fx: 'cones', one: 1 }); return; } // in the rain the whole road shines: a car that slid off it, or cones at its edge, show where the deep water is
       S.hold = { x }; const k = hw ? range(S, -0.5, 0.6) : range(S, -0.7, 0.1); // on a narrow road there is room to pass on the right
       E.a = put(S, 'rock', x + k, s, { solid: true, role: 'debris', size: 1 }).id; put(S, 'rock', x + k + 1.35, s + 2.2, { solid: true, role: 'debris', size: 0.6, l: 0.55, w: 0.55 }); put(S, 'rubble', x + 1.5, s + 1, {}); put(S, 'sign', sx, s - 80, { sign: 'rocks' }); victim(S, E, x, s);
     },
