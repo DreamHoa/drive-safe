@@ -1,6 +1,7 @@
 // Game flow: input, timing, on-screen panels, explanations, scores.
 import { EVENTS, ENVS, LOOKS, byId, createDrive, step, leader, chaser, laneFree, laneOf, me } from './sim.js';
 import { nextBend, sight } from './road.js';
+import { failed, NO3D } from './startup.js';
 import { World } from './world.js';
 import { Sound } from './sound.js';
 
@@ -403,11 +404,13 @@ addEventListener('resize', () => world && world.resize(innerWidth, innerHeight))
 
 const wait = () => new Promise((r) => setTimeout(r, 30)), bar = (p) => ($('l-bar').style.width = p + '%');
 async function boot() {
+  let why;
   try {
-    paintOpts(); await wait(); world = new World($('c')); world.calm = matchMedia('(prefers-reduced-motion:reduce)').matches; await world.load((k) => bar(4 + k * 70)); setLite(); if (!lands()) opt.country = 'cn'; else if (opt.country !== 'cn') { $('l-msg').textContent = `正在下载${LANDS[opt.country]}的道路…`; try { await fetchLand(opt.country, (k) => bar(k * 100)); } catch (e) { console.warn('country', e); opt.country = 'cn'; } } paintOpts();
+    paintOpts(); await wait(); why = NO3D; world = new World($('c')); why = undefined; world.calm = matchMedia('(prefers-reduced-motion:reduce)').matches; await world.load((k) => bar(4 + k * 70)); setLite(); if (!lands()) opt.country = 'cn'; else if (opt.country !== 'cn') { $('l-msg').textContent = `正在下载${LANDS[opt.country]}的道路…`; try { await fetchLand(opt.country, (k) => bar(k * 100)); } catch (e) { console.warn('country', e); opt.country = 'cn'; } } paintOpts();
     $('l-msg').textContent = '正在铺设道路…'; for (const [e, p] of [['city', 82], ['rural', 90], ['hwy', 97]]) { await wait(); scene(e, 'day', 'R'); bar(p); }
+    if (world.r.getContext().isContextLost()) { why = NO3D; throw new Error('WebGL context lost'); }
     menu(); requestAnimationFrame(frame);
-  } catch (e) { console.error(e); $('l-msg').textContent = '这个浏览器没能启动 3D 画面。请换用新版 Chrome 或 Edge，并确认已开启硬件加速。'; $('l-track').hidden = true; }
+  } catch (e) { mode = 'load'; show('load'); failed(e, why); }
 }
 boot();
 export const debug = { get S() { return S; }, get mode() { return mode; }, get trip() { return trip; }, get world() { return world; }, get input() { return inp; }, get opt() { return opt; }, snd, trace, setOpt, input, advance, startTrip, go, journey, hud, crashed, replay, play, think, kept, film, get rp() { return rp; }, get land() { return land; } };

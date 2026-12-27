@@ -16,9 +16,9 @@ button.main{background:var(--sign);border-color:#fff;font-weight:600;font-size:1
 <canvas id="c" tabindex="0" aria-label="驾驶视角画面"></canvas><div id="black"></div>
 
 <style>
-#load{inset:0;display:grid;place-content:center;gap:14px;text-align:center;background:#24303a}#load h1{font-size:32px}#l-track{width:min(320px,70vw);height:6px;border-radius:3px;background:rgba(255,255,255,.18);margin:auto;overflow:hidden}#l-bar{height:100%;width:8%;background:#fff;transition:width .3s}#l-msg{max-width:32em;padding:0 20px;color:var(--dim)}
+#load{inset:0;display:grid;place-content:center;gap:14px;text-align:center;background:#24303a}#load h1{font-size:32px}#l-track{width:min(320px,70vw);height:6px;border-radius:3px;background:rgba(255,255,255,.18);margin:auto;overflow:hidden}#l-bar{height:100%;width:8%;background:#fff;transition:width .3s}#l-msg{max-width:32em;padding:0 20px;color:var(--dim)}#l-detail{max-width:min(90vw,32em);margin:auto;font-size:13px;color:var(--dim);overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}#l-detail:empty{display:none}#l-retry{justify-self:center}
 </style>
-<div id="load" class="panel"><h1>Drive-Safe</h1><p id="l-msg">正在准备道路和车辆…</p><div id="l-track"><div id="l-bar"></div></div></div>
+<div id="load" class="panel"><h1>Drive-Safe</h1><p id="l-msg">正在准备道路和车辆…</p><div id="l-track"><div id="l-bar"></div></div><p id="l-detail"></p><button id="l-retry" class="main" hidden>重新加载</button></div>
 
 <style>
 #menu{left:0;top:0;bottom:0;width:min(520px,100%);padding:clamp(20px,5vh,54px) clamp(18px,3vw,42px);background:linear-gradient(90deg,rgba(13,17,20,.92) 76%,rgba(13,17,20,0));display:flex;flex-direction:column;gap:18px}
@@ -113,5 +113,5 @@ button.main{background:var(--sign);border-color:#fff;font-weight:600;font-size:1
 <section id="replay" class="panel" hidden aria-label="回放"><div id="rp-cap" hidden></div><div id="rp-tag" hidden><span>危险</span></div><div id="rp-bar"><div id="rp-info"><span id="rp-say"></span><span id="rp-v"></span></div><div id="rp-line"><div id="rp-ticks"></div><div id="rp-head"></div></div><div id="rp-marks"></div><div class="row"><button id="rp-seat">驾驶座</button><button id="rp-above">车后上方</button><button id="rp-on">暂停</button><button id="rp-slow">慢放</button><button id="rp-x">跳过</button></div></div></section>
 <section id="retry-ready" class="panel" hidden><p>已回到危险刚出现的时候。准备好了再接着开。</p><button id="takeover" class="main">开始接管</button></section>
 <section id="pause" class="panel" hidden><h2 style="font-size:34px">已暂停</h2><button id="resume" class="main">继续</button><button id="p-re">回放刚才的危险</button><div class="row" style="justify-content:center"><button data-opt="mirror">后视镜</button><button data-opt="sound">声音</button><button class="full">全屏</button><button id="quit">结束，看成绩</button></div></section>
-<script type="module" src="js/game.js"></script>
+<script type="module" src="js/startup.js"></script>
 </body></html>

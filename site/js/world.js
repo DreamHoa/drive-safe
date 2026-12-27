@@ -1,4 +1,5 @@
 // Scene: sky, light, weather, road surroundings, first-person camera, final image.
+import { asset, data } from './assets.js';
 import * as THREE from '../lib/three.module.js';
 import * as T from './tex.js';
 import * as CARS from './models.js';
@@ -207,9 +208,9 @@ export class World {
   }
   async load(tick) {
     let n = 0; const skies = ['day', 'overcast', 'rain', 'dusk'], img = ['asphalt', 'asphalt_n', 'grass', 'grass_n', 'dirt', 'dirt_n', 'pave', 'pave_n', 'concrete', 'concrete_n', 'f_tower', 'f_tower_n', 'f_brick', 'f_brick_n', 'f_old', 'f_old_n', 'f_office', 'f_office_n', 'shop', 'shop_n'], kinds = ['oak', 'ash', 'aspen', 'pine', 'bush', 'bush2'], total = img.length + skies.length + kinds.length * 3 + FILES, step = () => tick(++n / total); this.tx = {};
-    const TL = new THREE.TextureLoader(), get = async (f, o = {}) => { const t = await TL.loadAsync(BASE + 'img/' + f + '.webp'); if (o.srgb !== false) t.colorSpace = THREE.SRGBColorSpace; if (o.repeat !== false) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = o.aniso ?? 16; step(); return t; };
-    const lib = await fetch(BASE + 'img/trees.json').then((r) => r.json()); this.trees = {};
-    await Promise.all([loadModels(step), ...skies.map(async (k) => { const t = (this.tx['sky_' + k] = await get('sky_' + k, { srgb: false, repeat: false, aniso: 1 })); t.wrapS = THREE.RepeatWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; }), ...img.map(async (f) => { this.tx[f] = await get(f, { srgb: !/^(asphalt|grass|dirt|pave|concrete)_n$/.test(f) }); }), ...kinds.map(async (k) => { const [bin, bark, leaf] = await Promise.all([fetch(BASE + `img/tree_${k}.bin`).then((r) => r.arrayBuffer()).then((b) => (step(), b)), get('bark_' + k), get('leaf_' + k, { repeat: false, aniso: 4 })]); this.trees[k] = this.treeKind(lib[k], bin, bark, leaf); })]);
+    const TL = new THREE.TextureLoader(), get = async (f, o = {}) => { const t = await asset(BASE + 'img/' + f + '.webp', (u) => TL.loadAsync(u)); if (o.srgb !== false) t.colorSpace = THREE.SRGBColorSpace; if (o.repeat !== false) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = o.aniso ?? 16; step(); return t; };
+    const lib = await data(BASE + 'img/trees.json'); this.trees = {};
+    await Promise.all([loadModels(step), ...skies.map(async (k) => { const t = (this.tx['sky_' + k] = await get('sky_' + k, { srgb: false, repeat: false, aniso: 1 })); t.wrapS = THREE.RepeatWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; }), ...img.map(async (f) => { this.tx[f] = await get(f, { srgb: !/^(asphalt|grass|dirt|pave|concrete)_n$/.test(f) }); }), ...kinds.map(async (k) => { const [bin, bark, leaf] = await Promise.all([data(BASE + `img/tree_${k}.bin`, 'arrayBuffer').then((b) => (step(), b)), get('bark_' + k), get('leaf_' + k, { repeat: false, aniso: 4 })]); this.trees[k] = this.treeKind(lib[k], bin, bark, leaf); })]);
     this.buildSky(); this.buildLights(); this.buildMaterials(); this.buildCar(); this.carG.traverse((q) => { if (q.material && !q.material.isShaderMaterial) q.material = this.still(q.material); }); this.buildRain(); this.buildPost();
   }
   // ---- trees: full models close by, two crossed pictures of the same model further off, painted here when the game loads

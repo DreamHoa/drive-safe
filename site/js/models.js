@@ -1,5 +1,6 @@
 // Vehicles, people, animals and debris. Detailed models are loaded from models/;
 // see credits in index.html. Local axes: forward -z, right +x, up +y, origin on the ground.
+import { asset, data } from './assets.js';
 import * as THREE from '../lib/three.module.js';
 import { GLTFLoader } from '../lib/GLTFLoader.js';
 import { MeshoptDecoder } from '../lib/meshopt_decoder.module.js';
@@ -15,19 +16,19 @@ export const M = {}, CAR = {}, WHO = {}; let CLIPS = {};
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const CARFILES = filesFor('cn'), PEOPLE = ['m1', 'm2', 'm3', 'm4', 'f1', 'f2', 'k1', 'k2', 'cow', 'cow2', 'dog'];
 
+const glb = (n) => asset(BASE + `models/${n}.glb`, (u) => loader.loadAsync(u));
 export async function loadModels(tick) {
-  const json = (f) => fetch(f).then((r) => { if (!r.ok) throw new Error(f); return r.json(); });
-  const clips = await json(BASE + 'models/clips.json');
+  const clips = await data(BASE + 'models/clips.json');
   materials();
   // decode textures through <img>: pages in a sandbox may not fetch blob: addresses
   const cib = self.createImageBitmap; try { self.createImageBitmap = undefined; } catch { /* read-only here */ }
-  const jobs = [...CARFILES.map((n) => loadCar(n).then(tick)), ...PEOPLE.map((n) => loader.loadAsync(BASE + `models/${n}.glb`).then((g) => { WHO[n] = prepBody(n, g.scene); tick(); }))];
+  const jobs = [...CARFILES.map((n) => loadCar(n).then(tick)), ...PEOPLE.map((n) => glb(n).then((g) => { WHO[n] = prepBody(n, g.scene); tick(); }))];
   await Promise.all(jobs); if (!Object.keys(CAR).length) throw new Error('no vehicles'); try { self.createImageBitmap = cib; } catch { /* same */ } for (const k in clips) CLIPS[k] = clips[k];
 }
 export const FILES = CARFILES.length + PEOPLE.length;
 // One vehicle file. Missing or broken: a warning, and build() takes another car of the same class (modelOf in fleet.js)
 export async function loadCar(n) {
-  try { if (!CAR[n]) CAR[n] = prepCar(n, (await loader.loadAsync(BASE + `models/${n}.glb`)).scene, META[n]); return true; } catch (e) { delete CAR[n]; console.warn(`car file ${n}: ${e?.message || e}; another one takes its place`); return false; }
+  try { if (!CAR[n]) CAR[n] = prepCar(n, (await glb(n)).scene, META[n]); return true; } catch (e) { delete CAR[n]; console.warn(`car file ${n}: ${e?.message || e}; another one takes its place`); return false; }
 }
 
 function materials() {
