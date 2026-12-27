@@ -202,6 +202,17 @@ export function populate(S, first) {
       S.pk += range(S, 6.2, 11);
     }
     if (S.actors.filter((a) => a.role === 'walker').length < 9) add(S, { kind: 'person', x: range(S, ...W), s: first ? e.s + range(S, 0, F) : end, u: 1.3, h: rnd(S) < 0.5 ? 0 : Math.PI, role: 'walker', solid: false });
+    // A two-wheeler can come up between two queues, but never between
+    // opposing lanes. Enter from the back of the scene, already on that line.
+    if (S.level === 'natural' && ENVS.city.lanes.length > 1 && !S.ev && S.next > S.t + 12 &&
+        e.v < 6 && S.t > (S.filterAfter ?? 4) && !S.actors.some((a) => a.filtering)) {
+      S.filterAfter = S.t + range(S, 18, 32);
+      const lanes = ENVS.city.lanes, x = (lanes[0] + lanes[1]) / 2;
+      const s = e.s - B + 4;
+      if (!S.actors.some((b) => b.solid && Math.abs(b.s - s) < 15 && Math.abs(b.x - x) < 2.5)) {
+        add(S, { kind: kindOf(S, 'bike') || 'scooter', x, lane: 99, s, u: 7, role: 'rider', filtering: true });
+      }
+    }
     if (S.actors.filter((a) => a.rider).length < 2 && S.t > (S.nextRider || 0)) { S.nextRider = S.t + range(S, 6, 14); add(S, { kind: kindOf(S, 'bike') || 'scooter', x: ENVS.city.rider, lane: 99, s: first ? e.s + 140 : end, u: range(S, 5.2, 7.2), role: 'rider', rider: 1 }); }
   }
 }
@@ -302,6 +313,25 @@ function drive(S, a, dt) { // intelligent-driver model: real closing speeds, rea
   if (mine && a.role === 'traffic' && S.env !== 'city') { a.push = a.v0 > S.ego.v + 3 && g < 9 + a.u * 0.6 ? (a.push || 0) + dt : 0; a.flash = a.push > 2 && (a.push % 5) < 1.1; } else if (!a.rush) a.flash = false;
 }
 
+function ride(S, a) {
+  const f = ahead(S, a, a.s, a.x, 1);
+  if (S.level !== 'natural' || !a.filtering && (!a.rider || S.ev)) {
+    a.a = f && f.g - 0.9 < 4 + a.u && f.v < a.u ? -3 : a.u < 6 ? 0.8 : 0;
+    return;
+  }
+  // Look for a closing gap before riding past a bus or a signalling car.
+  let speed = a.filtering ? 8.2 : 5.8 + (a.id % 4) * 0.45;
+  for (const b of S.actors) {
+    if (a === b || b.hidden || !b.solid || b.x < a.x - 2.3 || b.x > a.x + 2.3) continue;
+    const gap = b.s - a.s - (b.l + a.l) / 2;
+    if (gap < -b.l || gap > 18) continue;
+    if (b.ind * (a.x - b.x) > 0 || b.big || b.kind === 'bus') speed = Math.min(speed, 4.5);
+    if (gap > 0 && b.lat && Math.abs(b.lat.x1 - a.x) <= Math.abs(b.x - a.x)) speed = Math.min(speed, b.u);
+  }
+  if (f) speed = Math.min(speed, Math.max(0, f.v + (f.g - a.l / 2 - 2 - a.u) * 0.65));
+  a.a = clamp((speed - a.u) * 1.6, -4, 1.1);
+}
+
 export function stepActors(S, dt) {
   S.thinkT = (S.thinkT || 0) + dt; const th = S.thinkT > 0.25; if (th) S.thinkT = 0;
   for (const a of S.actors) {
@@ -325,7 +355,7 @@ export function stepActors(S, dt) {
       drive(S, a, dt);
     }
     else if (a.ghost) { if (a.u < 9 && !a.lat && !a.off1 && a.x > -2 && !S.actors.some((b) => b !== a && b.role === 'traffic' && a.s - b.s < 14 + b.u * 1.5 && b.s - a.s < 14 && b.x > a.x + 1) && !(S.ego.x > a.x + 1 && S.ego.s - a.s < 12 && a.s - S.ego.s < 25 + S.ego.v * 6)) { a.off1 = 1; shift(a, 7.6, a.x > 2 ? 2.5 : 4); } const f = ahead(S, a, a.s, a.x, -1); a.a = f && f.g - a.l / 2 < 5 + (a.u * a.u) / 9 ? -7 : clamp(((Math.abs(S.ego.x - a.x) < 2.2 && a.s > S.ego.s && a.s - S.ego.s < 95 ? 3 : 7.5) - a.u) * 2, -4, 1.5); a.hazard = true; } // going the wrong way and has noticed: creeps on, stops for what is in front, gets onto the shoulder when it can
-    else if (a.role === 'rider' && !a.script) { const f = ahead(S, a, a.s, a.x, 1); a.a = f && f.g - 0.9 < 4 + a.u && f.v < a.u ? -3 : a.u < 6 ? 0.8 : 0; }
+    else if (a.role === 'rider' && !a.script) ride(S, a);
     if (a.slide) { a.vy -= G * dt; a.y += a.vy * dt; if (a.y <= 0) { a.y = 0; a.vy = a.vy < -1.2 ? -a.vy * 0.32 : 0; a.u = Math.max(0, a.u - a.slide * dt); a.vx *= 1 - 0.9 * dt; } if (a.u > 0) { a.x += a.vx * dt; a.spin += a.u * dt * 0.5; } }
     a.u += a.a * dt; if (a.u < 0) { a.u = 0; a.a = 0; }
     a.h += a.yaw * dt; a.s += (a.u * Math.cos(a.h) * dt) / Math.max(0.3, 1 - curve(S.env, S.country, a.s) * a.x); if (!a.slide) a.x += a.u * Math.sin(a.h) * dt; a.sway = 0;
