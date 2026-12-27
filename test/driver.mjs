@@ -1,18 +1,19 @@
 // A scripted driver used by the tests. o: speed (km/h), head (s behind the car in front),
 // r (reaction time, s), looks (checks mirrors and side lanes), wander (changes lane every so many seconds),
 // straight (only ever brakes for a danger, never steers round it).
-import { createDrive, step, leader, chaser, laneFree, laneOf, halfW, freeSide, me, byId, ENVS, KMH, G, gapTo, gapBehind } from '../site/js/sim.js';
+import { createDrive, step, leader, chaser, laneFree, laneOf, halfW, freeSide, me, easySpeed, byId, ENVS, KMH, G, gapTo, gapBehind } from '../site/js/sim.js';
 export function drive(o) {
   const S = createDrive({ env: o.env, look: o.look || 'day', level: o.level || 'max', seed: o.seed, only: o.only || null, used: o.used || {}, side: 'R', country: o.country }), dt = 1 / 60, M = { lane: laneOf(S, 0), moveT: 0, clash: 0, n: 0 };
-  const V = o.speed * KMH, ls = ENVS[o.env].lanes, shoulder = o.env === 'rural' ? ENVS.rural.shoulder : undefined; S.ego.v = Math.min(S.ego.v, V);
+  const V0 = o.speed * KMH; let V = V0; const ls = ENVS[o.env].lanes, shoulder = o.env === 'rural' ? ENVS.rural.shoulder : undefined; S.ego.v = Math.min(S.ego.v, V);
   // looks over the shoulder: room in that lane now, and nobody arriving there within five seconds
   const letIn = (x) => S.ego.v < 4 && S.actors.some((a) => a.yield === 'ego' && Math.abs(a.x - x) < 1.9 && a.u < 7 && gapBehind(S, a) > 7) && !S.actors.some((a) => a.solid && !['walker', 'parked'].includes(a.role) && (Math.abs(a.x - x) < 1.9 || (a.lat && Math.abs(a.lat.x1 - x) < 1.9)) && gapBehind(S, a) < 7 && gapTo(S, a) < 4); // standing still, and someone has slowed down to let us in
   const clear = (x, front, back) => letIn(x) || laneFree(S, me(S), x, front, back) && !S.actors.some((a) => { if (!a.solid || a.role === 'walker' || a.role === 'parked' || Math.abs(a.x - x) > 1.9) return false; const u = a.u * Math.cos(a.h), b = a.s < S.ego.s, c = b ? u - S.ego.v : S.ego.v - u; return c > 0.5 && (b ? gapBehind(S, a) : gapTo(S, a)) / c < 5; });
   const side = (front, back) => { const i = ls.indexOf(laneOf(S, S.ego.x)); return [ls[i - 1], ls[i + 1]].find((x) => x !== undefined && clear(x, front, back)); };
   const turn = (x) => { if (x !== undefined && x !== M.lane) { M.lane = x; M.n++; M.moveT = S.t + 3; } };
   while (S.t < o.time && S.state !== 'done') {
+    V = Math.min(V0, easySpeed(S, S.ego.s) * (o.bend ?? (o.looks ? 1 : 1.25))); // slows down for bends
     const e = S.ego, E = S.ev, on = E && E.onset !== null, seen = on && S.t - E.onset >= o.r, f1 = leader(S), unseen = f1 && E && !seen && (f1.a.role === 'traffic' ? (E.ids || []).includes(f1.a.id) : [E.a, E.b, ...E.haz].includes(f1.a.id)), f0 = unseen ? null : f1, // whatever lies or stands in the way counts only once it has been noticed
-      out = f0 && ['static', 'works', 'debris'].includes(f0.a.role) && ls.length > 1 && ls.includes(M.lane) && f0.gap < 14 && (f0.gap > 4 || f0.a.kind === 'block') && e.v < 6 && Math.abs(M.lane - e.x) > 0.5, f = out ? null : f0, g = S.mu * G, settled = Math.abs(M.lane - e.x) < 0.5; let need = 0, thr = e.v < V - 0.3 ? Math.min(1, (V - e.v) * 0.5) : 0, soft = 0;
+      out = f0 && ['static', 'works', 'debris'].includes(f0.a.role) && ls.length > 1 && ls.includes(M.lane) && f0.gap < 14 && (f0.gap > 4 || f0.a.kind === 'block') && e.v < 6 && Math.abs(M.lane - e.x) > 0.5, f = out ? null : f0, g = S.mu * G, settled = Math.abs(M.lane - e.x) < 0.5; let need = 0, thr = e.v < V - 0.3 ? Math.min(1, (V - e.v) * 0.5) : 0, soft = V < V0 && e.v > V + 0.4 ? Math.min(3.5, (e.v - V) * 1.3) : 0;
     if (out) thr = e.v < 3 ? 0.4 : 0; // stopped short of it: now pull out round it at walking pace
     if (f && f.gap < 160) { // ordinary following
       const stand = ls.length > 1 && ['static', 'works'].includes(f.a.role) ? 9 : 3, want = e.v * o.head + stand, close = Math.max(0, f.rel); if (f.gap < want + close * 2) thr = 0; if (f.gap < want * 0.8 && f.rel > -1.5) soft = 0.6 + (want * 0.8 - f.gap) * 0.1;

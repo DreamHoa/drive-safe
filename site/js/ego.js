@@ -1,5 +1,7 @@
 // The player's car: pedals, engine and gearbox, tyres, stability control.
-// Metres, seconds, radians. x and headings are positive to the right.
+// Metres, seconds, radians. x and headings are positive to the right. s runs along the road and psi is measured from its
+// direction, so on a bend the road turns away under a car that goes straight on.
+import { curve } from './road.js';
 export const G = 9.81;
 export const KMH = 1 / 3.6;
 export const VMAX = 180 * KMH;
@@ -50,27 +52,31 @@ function controls(S, inp, dt) {
   if (Math.abs(e.p) < 1e-4) e.p = 0; if (Math.abs(e.th) < 1e-4) e.th = 0;
 }
 // Lateral acceleration the driver asks for: gentle at first, harder the longer the key is held.
-function wanted(S, inp) {
+function wanted(S, inp, turn) { // turn: how fast the road itself is turning, rad/s
   const e = S.ego, on = Math.abs(inp.steer) > 0.05;
   if (S.hit) return 0;
   if (on) return inp.steer * (inp.analog ? 1.2 + 6.8 * Math.abs(inp.steer) : clamp(2.7 + (e.ht - 0.3) * 6, 2.7, 11));
-  return clamp(-(e.psi - e.beta) * e.v * 2.1 - e.r * e.v * 0.25, -4.2, 4.2); // hands ease the car straight along the lane again
+  return clamp(-(e.psi - e.beta) * e.v * 2.1 - (e.r - turn) * e.v * 0.25, -4.2, 4.2); // hands ease the car straight along the lane again
 }
 
-export function stepEgo(S, inp, env, dt) {
+// On a bend the hands follow the road most of the way by themselves; the rest is the player's: without steering the car
+// drifts slowly outwards. They never pull harder than a calm driver would, so a bend taken too fast runs wide.
+const HANDS = 0.86, CALM = 0.42;
+// bend: a comfortable speed here, with room to slow down for what is coming; cruise control keeps to it
+export function stepEgo(S, inp, env, dt, bend = 99) {
   const e = S.ego, mu = S.mu, mg = mu * G; controls(S, inp, dt);
   // --- forward
   const drive = gearbox(e, dt); let a;
   if (e.p > 0.01) { a = -e.p * mg * 1.02 - drag(e.v); S.set = null; }
   else if (e.th > 0.02) { a = drive * e.th - drag(e.v); if (S.set !== null) S.set = Math.max(S.set, e.v); }
-  else if (S.set !== null) a = clamp((S.set - e.v) * 1.2, -1.2, Math.min(1.6, thrust(e.v)));
+  else if (S.set !== null) a = clamp((Math.min(S.set, bend) - e.v) * 1.2, bend < S.set ? -2 : -1.2, Math.min(1.6, thrust(e.v)));
   else a = e.v > 1.5 ? -(drag(e.v) + 0.16 + 0.00006 * e.rpm) : -0.6; // engine braking
   if (S.hit) a = S.hit.push ?? -14;
   a = clamp(a, -mg, mg * 0.62); // the driven wheels carry about 60% of the weight
   e.abs = e.p > 0.88 && e.v > 2 ? 1 : 0;
 
   // --- sideways: single-track model with tyres that let go, in small steps
-  const want = wanted(S, inp), v2 = Math.max(e.v * e.v, 9), full = 0.52; const slide = e.v > 5 ? Math.atan(e.vy / e.v) : 0, over = Math.sign(slide) * Math.max(0, Math.abs(slide) - 0.03);
+  const k0 = curve(S.env, S.country, e.s), pull = S.hit ? 0 : clamp(k0 * e.v * e.v * HANDS, -mg * CALM, mg * CALM) / (1 + Math.max(0, 0.95 - mu) * 0.0255 * e.v), want = wanted(S, inp, k0 * e.v) + pull, v2 = Math.max(e.v * e.v, 9), full = 0.52; const slide = e.v > 5 ? Math.atan(e.vy / e.v) : 0, over = Math.sign(slide) * Math.max(0, Math.abs(slide) - 0.03);
   const goal = clamp(want * (WB / v2 + 0.0026) + over * 0.8, -full, full); // in a slide the hands turn into it by themselves
   const rate = (0.35 + 9 / Math.max(e.v, 6)) * 1.25; e.dl = (e.dl || 0) + clamp(goal - (e.dl || 0), -rate * dt, rate * dt);
   e.st += (clamp(want / 7, -1, 1) - e.st) * Math.min(1, dt * 9);
@@ -88,8 +94,8 @@ export function stepEgo(S, inp, env, dt) {
       const ref = clamp((e.dl * vx) / (WB + 0.0026 * vx * vx), -mg / vx, mg / vx), esc = clamp((ref - e.r) * 16000, -4200 * mu, 4200 * mu); // stability control
       e.vy += ((ff + fr) / MASS - e.r * vx) * h; e.r += ((LF * ff - LR * fr + esc) / IZ) * h; ay = (ff + fr) / MASS; used = Math.max(used, Math.abs(af), Math.abs(ar));
     }
-    e.psi = clamp(e.psi + e.r * h, -1.2, 1.2);
-    e.s += (e.v * Math.cos(e.psi) - e.vy * Math.sin(e.psi)) * h; e.x += (e.v * Math.sin(e.psi) + e.vy * Math.cos(e.psi)) * h; S.dist += e.v * h;
+    const ds = (e.v * Math.cos(e.psi) - e.vy * Math.sin(e.psi)) / Math.max(0.3, 1 - k0 * e.x); // the inside of a bend is shorter
+    e.psi = clamp(e.psi + (e.r - k0 * ds) * h, -1.2, 1.2); e.s += ds * h; e.x += (e.v * Math.sin(e.psi) + e.vy * Math.cos(e.psi)) * h; S.dist += e.v * h;
   }
   if (used > 0.09 && e.v > 6) e.v = Math.max(0, e.v - (used - 0.09) * 9 * dt); // sliding tyres scrub off speed
   e.beta = e.v > 3 ? -Math.atan(e.vy / e.v) : 0; e.slip = used; e.skid = Math.max(clamp((used - 0.075) * 14, 0, 1), e.abs * 0.6);
