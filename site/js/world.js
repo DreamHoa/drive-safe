@@ -4,34 +4,100 @@ import * as T from './tex.js';
 import * as CARS from './models.js';
 import { buildCabin, mergeG, bar } from './cabin.js';
 import { Surround } from './reflect.js';
+import * as ROAD from './road.js';
 const { M, build, egoHood, loadModels, FILES, BASE, rb, mesh: part } = CARS;
 
 // ---- Road alignment -------------------------------------------------------
-// The simulation runs along a straight axis; the vertex shader bends the open road
-// into long curves and gentle crests, measured from the driver so nothing near moves.
-// City streets use negative road positions (positive z) and stay straight.
+// Everything is modelled along a straight axis (x across, z = -s) and turned onto the real centre line of road.js by the vertex
+// shader: place, direction and normals. The picture's origin is the player's spot on that line, looking along the road there, so
+// nothing near the car moves and all cameras, lamps and shadows share one space. The line is handed over as NODES points
+// around the player: x, z (relative), heading, and packed the reach of the land to the right and to the left.
+// Three kinds of object: scenery is bent point by point; what carries the attribute pin (x, z, half its length) is turned as one
+// stiff piece about that spot (houses); what stands LIFT metres up has been put in its true place by World.put() (traffic).
+const NODES = 96, LIFT = 1024, LAND = 170; // LAND: how far out the scenery goes
+const LINE = new Float32Array(NODES * 4), LINE0 = { x: 0, y: 0, z: 0, w: 0 }; // LINE0: s of the player, s of node 0, 1 / spacing (0 = leave everything straight), height of the crests
 const BEND = `
+uniform vec4 uRoad[${NODES}]; uniform vec4 uRoad0; attribute vec3 pin;
+#ifdef STANDARD
+varying vec4 vRoad; // where this is on the straight road: x, z; and the direction of the road there: sin, cos
+#endif
+// place (x, z from the player) and direction (sin, cos) of the centre line at s, and the reach of the land (right, left)
+void roadLine(float s, out vec2 c, out vec2 h, out vec2 lim){
+  float u = (s - uRoad0.y) * uRoad0.z, i = clamp(floor(u), 0., ${NODES - 2}.), t = u - i, d = 1. / uRoad0.z; vec4 a = uRoad[int(i)], b = uRoad[int(i) + 1];
+  lim = mix(vec2(fract(a.w) * 1024., floor(a.w)), vec2(fract(b.w) * 1024., floor(b.w)), clamp(t, 0., 1.)); vec2 ha = vec2(sin(a.z), cos(a.z)), hb = vec2(sin(b.z), cos(b.z));
+  if (t < 0.) { h = ha; c = a.xy + t * d * vec2(h.x, -h.y); return; } if (t > 1.) { h = hb; c = b.xy + (t - 1.) * d * vec2(h.x, -h.y); return; }
+  vec2 ta = d * vec2(ha.x, -ha.y), tb = d * vec2(hb.x, -hb.y), e = b.xy - a.xy; float q = t * t;
+  c = a.xy + t * ta + q * (3. * e - 2. * ta - tb) + q * t * (ta + tb - 2. * e);
+  vec2 v = ta + 2. * t * (3. * e - 2. * ta - tb) + 3. * q * (ta + tb - 2. * e); h = normalize(vec2(v.x, -v.y));
+}
+// on the inside of a bend the land is drawn together, so that it ends where the land of the next stretch begins
+float roadSide(float x, vec2 lim){ float a = abs(x), L = x > 0. ? lim.x : lim.y, k = L * .45; if (a <= k || L > ${LAND}.) return x; float c = 1. / (L - k) - 1. / (${LAND}. - k); return sign(x) * (k + (a - k) / (1. + c * (a - k))); }
+float roadRise(float s){ float a = s / 222.817, b = uRoad0.x / 222.817; return uRoad0.w * (sin(a) - sin(b) - cos(b) * (a - b)); }
 vec3 roadBend(vec3 p){
-  float z0 = -cameraPosition.z; if (z0 < 0.0) return p;
-  float z = -p.z, d = clamp(z - z0, -1300.0, 1300.0); z = z0 + d; // 2800 m and 1400 m waves: the road repeats after 16.8 km
-  p.x += 60.0*(sin(z/445.634) - sin(z0/445.634) - cos(z0/445.634)*d/445.634);
-  p.y += 3.0*(sin(z/222.817) - sin(z0/222.817) - cos(z0/222.817)*d/222.817);
-  return p;
-}`;
+  if (uRoad0.z == 0.) return p; vec2 c, h, lim; roadLine(-p.z, c, h, lim); float x = roadSide(p.x, lim);
+  return vec3(c.x + h.y * x, p.y + roadRise(-p.z), c.y + h.x * x - uRoad0.x);
+}
+// direction (sin, cos) by which something at p has been turned
+vec2 roadTurn(vec3 p){
+  #ifdef NOBEND
+    return vec2(0., 1.);
+  #endif
+  if (uRoad0.z == 0. || modelMatrix[3].y > ${LIFT / 2}.) return vec2(0., 1.); vec2 c, h, lim; roadLine(pin.z > 0. ? -(modelMatrix * vec4(0., 0., pin.y, 1.)).z : -p.z, c, h, lim); return h;
+}
+vec3 roadSpin(vec3 v, vec2 h){ return vec3(h.y * v.x - h.x * v.z, v.y, h.x * v.x + h.y * v.z); }
+// the true place of a point of the straight world
+vec3 roadPlace(vec3 p){
+  #ifdef NOBEND
+    return p;
+  #endif
+  if (modelMatrix[3].y > ${LIFT / 2}.) return p - vec3(0., ${LIFT}., 0.);
+  if (pin.z > 0. && uRoad0.z > 0.) {
+    vec3 q = (modelMatrix * vec4(pin.x, 0., pin.y, 1.)).xyz; vec2 c, h, lim, c1, h1, l1; roadLine(-q.z, c, h, lim); roadLine(-q.z + 6., c1, h1, l1);
+    float x = roadSide(q.x, lim), k = (h1.x * h.y - h1.y * h.x) / 6.; x += sign(x) * max(0., k * sign(x)) * pin.z * pin.z * .5; // inside a bend a long front stands back, or its ends would reach over the kerb
+    vec3 v = roadSpin(p - vec3(q.x, 0., q.z), h); return vec3(c.x + h.y * x + v.x, v.y + roadRise(-q.z), c.y + h.x * x - uRoad0.x + v.z);
+  }
+  return roadBend(p);
+}
+// for street lamps on traffic: back from the true place to the straight road
+vec4 roadBack(vec3 p){ vec2 q = vec2(p.x, p.z + uRoad0.x), c, h, l; float s = uRoad0.x - q.y; for (int i = 0; i < 4; i++) { roadLine(s, c, h, l); s += clamp(dot(q - c, vec2(h.x, -h.y)), -40., 40.); } roadLine(s, c, h, l); return vec4(dot(q - c, vec2(h.y, h.x)), -s, h); }
+`;
 THREE.ShaderChunk.fog_pars_vertex += '\n#ifndef BEND_FN\n#define BEND_FN\n' + BEND + '\n#endif\n';
+for (const k in THREE.ShaderLib) if (/fog_pars_vertex|project_vertex|worldpos_vertex/.test(THREE.ShaderLib[k].vertexShader)) { const s = THREE.ShaderLib[k]; if (!s.vertexShader.includes('fog_pars_vertex')) s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n#include <fog_pars_vertex>'); s.uniforms.uRoad = { value: LINE }; s.uniforms.uRoad0 = { value: LINE0 }; } // shared by reference: written once a frame
+const PLAIN = 'vec4 rawPlace = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\n rawPlace = instanceMatrix * rawPlace;\n#endif\n rawPlace = modelMatrix * rawPlace;';
+THREE.ShaderChunk.defaultnormal_vertex += `
+#ifdef BEND_FN
+  { vec4 q = vec4(position, 1.);
+    #ifdef USE_INSTANCING
+      q = instanceMatrix * q;
+    #endif
+    vec2 h = roadTurn((modelMatrix * q).xyz); mat3 v = mat3(viewMatrix); transformedNormal = v * roadSpin(transformedNormal * v, h); }
+#endif`;
+THREE.ShaderChunk.worldpos_vertex = THREE.ShaderChunk.worldpos_vertex.replace('worldPosition = modelMatrix * worldPosition;', `worldPosition = modelMatrix * worldPosition;
+	#ifdef BEND_FN
+	  worldPosition.xyz = roadPlace(worldPosition.xyz);
+	#endif`);
 THREE.ShaderChunk.project_vertex = THREE.ShaderChunk.project_vertex.replace('mvPosition = modelViewMatrix * mvPosition;', `
 #if defined(BEND_FN)
   mvPosition = modelMatrix * mvPosition;
   #ifdef ROAD_FX
     vRaw = mvPosition.xyz;
   #endif
+  #ifdef STANDARD
+    vRoad = vec4(mvPosition.x, mvPosition.z, 0., 1.);
+  #endif
   #ifdef HIDE_NEAR
-    { float dz = cameraPosition.z - (modelMatrix * instanceMatrix * vec4(0.,0.,0.,1.)).z, dx = abs(instanceMatrix[3].x + 4.5); if (dx < NEAR_X && dz < HIDE_NEAR && dz > -14.0 && !isOrthographic) mvPosition.y -= 500.0; }
+    { float dz = -uRoad0.x - (modelMatrix * instanceMatrix * vec4(0.,0.,0.,1.)).z, dx = abs(instanceMatrix[3].x + 4.5); if (dx < NEAR_X && dz < HIDE_NEAR && dz > -14.0 && uRoad0.z > 0. && !isOrthographic) mvPosition.y -= 500.0; }
   #endif
   #ifdef HIDE_FAR
-    if (abs(cameraPosition.z - mvPosition.z) > HIDE_FAR) mvPosition.y -= 500.0;
+    if (abs(-uRoad0.x - mvPosition.z) > HIDE_FAR) mvPosition.y -= 500.0;
   #endif
-  if (!isOrthographic) mvPosition.xyz = roadBend(mvPosition.xyz);
+  #ifdef STANDARD
+    vRoad.zw = roadTurn(mvPosition.xyz);
+  #endif
+  mvPosition.xyz = roadPlace(mvPosition.xyz);
+  #if defined(STANDARD) && !defined(NOBEND)
+    if (uRoad0.z > 0. && modelMatrix[3].y > ${LIFT / 2}.) vRoad = roadBack(mvPosition.xyz);
+  #endif
   #ifdef ROAD_FX
     vBent = mvPosition.xyz;
   #endif
@@ -39,12 +105,12 @@ THREE.ShaderChunk.project_vertex = THREE.ShaderChunk.project_vertex.replace('mvP
 #else
   mvPosition = modelViewMatrix * mvPosition;
 #endif`);
-THREE.ShaderLib.sprite.vertexShader = THREE.ShaderLib.sprite.vertexShader.replace('vec4 mvPosition = modelViewMatrix[ 3 ];', `vec4 mvPosition = viewMatrix * vec4(roadBend(modelMatrix[3].xyz), 1.0);`)
+THREE.ShaderLib.sprite.vertexShader = THREE.ShaderLib.sprite.vertexShader.replace('vec4 mvPosition = modelViewMatrix[ 3 ];', `vec4 mvPosition = viewMatrix * vec4(roadPlace(modelMatrix[3].xyz), 1.0);`)
   // FACING: a lamp only shines the way it points (+1 = backwards like a tail lamp, -1 = forwards), and its glare
   // shrinks more slowly than the car with distance, which is how far-off headlights look to the eye.
   .replace('#include <common>', '#include <common>\n#ifdef FACING\nvarying float vFace;\n#endif')
   .replace('#ifndef USE_SIZEATTENUATION', `#ifdef FACING
-    { vec3 lampDir = normalize(mat3(modelMatrix) * vec3(0.0, 0.0, FACING)), eye = cameraPosition - roadBend(modelMatrix[3].xyz); float d = length(eye); vFace = smoothstep(-0.05, 0.4, dot(eye / d, lampDir)); scale *= max(1.0, pow(d / 45.0, 0.5)); }
+    { vec3 lampDir = normalize(mat3(modelMatrix) * vec3(0.0, 0.0, FACING)), eye = cameraPosition - roadPlace(modelMatrix[3].xyz); float d = length(eye); vFace = smoothstep(-0.05, 0.4, dot(eye / d, lampDir)); scale *= max(1.0, pow(d / 45.0, 0.5)); }
   #endif
   #ifndef USE_SIZEATTENUATION`)
   // drawn a little nearer than it is, so the road and the car's own nose do not slice the glare
@@ -74,9 +140,9 @@ THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begi
     reflectedLight.directDiffuse += diffuseColor.rgb * vec3(.85, .8, .6) * uStreet.w; // what street and house fronts throw back lights the whole crown
   #endif
   if (uStreet.x > 0.) { // street lamps every 30 m on both kerbs, and the light that falls out of the shops: x lamps, y side of the road, z shops
-    vec3 at = cameraPosition + geometryPosition * mat3(viewMatrix); IncidentLight lamp; lamp.visible = true; float dz = (fract(at.z / 30.) - .5) * 30.;
+    vec3 at = vec3(vRoad.x, cameraPosition.y + dot(geometryPosition, viewMatrix[1].xyz), vRoad.y); IncidentLight lamp; lamp.visible = true; float dz = (fract(at.z / 30.) - .5) * 30.;
     for (int i = 0; i < 2; i++) { vec3 l = vec3((i == 0 ? 2.5 : -12.4) * uStreet.y - at.x, 8.5 - at.y, -dz); float d = length(l), fade = 1. - abs(dz * dz * dz) / 3375.; l /= d;
-      lamp.color = vec3(1., .67, .37) * uStreet.x * smoothstep(-.15, .3, l.y) * (.25 + .75 * max(l.y, 0.) * max(l.y, 0.)) * 270. / (d * d + 14.) * fade; lamp.direction = normalize((viewMatrix * vec4(l, 0.)).xyz);
+      lamp.color = vec3(1., .67, .37) * uStreet.x * smoothstep(-.15, .3, l.y) * (.25 + .75 * max(l.y, 0.) * max(l.y, 0.)) * 270. / (d * d + 14.) * fade; lamp.direction = normalize((viewMatrix * vec4(vRoad.w * l.x - vRoad.z * l.z, l.y, vRoad.z * l.x + vRoad.w * l.z, 0.)).xyz);
       #ifdef LEAF
         lamp.color *= vec3(.62, .74, .9);
       #endif
@@ -85,7 +151,7 @@ THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begi
   }
   #endif`;
 const STREET = { x: 0, y: 1, z: 0, w: 0 }; for (const k of ['standard', 'physical']) THREE.ShaderLib[k].uniforms.uStreet = { value: STREET }; // one object for all materials
-THREE.ShaderChunk.lights_pars_begin = '#ifdef STANDARD\nuniform vec4 uStreet;\n#endif\n' + THREE.ShaderChunk.lights_pars_begin;
+THREE.ShaderChunk.lights_pars_begin = '#ifdef STANDARD\nuniform vec4 uStreet; varying vec4 vRoad;\n#endif\n' + THREE.ShaderChunk.lights_pars_begin;
 THREE.ShaderChunk.opaque_fragment = '#ifdef STANDARD\noutgoingLight = min(outgoingLight, vec3(9.));\n#endif\n' + THREE.ShaderChunk.opaque_fragment; // no single glint may flood the picture
 // Haze glows towards a low sun.
 THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace('#ifdef USE_FOG', `#ifdef USE_FOG
@@ -94,7 +160,6 @@ THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace('#ifdef 
     fogTint += directionalLights[0].color * .1 * pow(max(dot(-normalize(vViewPosition), directionalLights[0].direction), 0.), 9.);
   #endif
   #define fogColor fogTint`);
-const bendX = (camZ, z) => { const z0 = -camZ; if (z0 < 0) return 0; const d = Math.max(-1300, Math.min(1300, -z - z0)); return 60 * (Math.sin((z0 + d) / 445.634) - Math.sin(z0 / 445.634) - Math.cos(z0 / 445.634) * d / 445.634); }; // roadBend() for the CPU
 
 const col = (h) => new THREE.Color(h), V3 = (...a) => new THREE.Vector3(...a);
 // hor: haze and far hills, the colour the photograph has just above the horizon. pic: photograph of the sky (image, brightness of red, green, blue).

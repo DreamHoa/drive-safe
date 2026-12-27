@@ -92,3 +92,14 @@ export function sight(S, s, x = 0) {
 }
 // How far along the road a thing at offset x comes into view, looking no further than far.
 export function sightLine(S, x = 0, far = 400) { let d = 10; while (d < far && sight(S, S.ego.s + d, x)) d += 5; return d; }
+
+// How far to each side the land still belongs to this stretch of road: beyond, on the inside of a bend, it would run into the
+// land of the next stretch. For the picture. Metres to the right and to the left, one entry every REACH metres.
+export const REACH = 10;
+export function reach(env, country) {
+  const q = road(env, country); if (q.reach) return q.reach; const n = WRAP / REACH, out = [new Float32Array(n), new Float32Array(n)], raw = [new Float32Array(n), new Float32Array(n)], far = 70;
+  const P = []; for (let i = -far; i < n + far; i++) P.push(point(env, country, i * REACH));
+  for (let i = 0; i < n; i++) { const a = P[i + far], nf = -Math.sin(a.h), nr = Math.cos(a.h); let r = 900, l = 900; for (let j = i; j <= i + 2 * far; j++) { if (j === i + far) continue; const b = P[j], f = b.f - a.f, s = b.r - a.r, d = f * nf + s * nr, c = (f * f + s * s) / (2 * d); if (d > 1e-6) r = Math.min(r, c); else if (d < -1e-6) l = Math.min(l, -c); } raw[0][i] = r; raw[1][i] = l; }
+  for (const k of [0, 1]) for (let i = 0; i < n; i++) out[k][i] = Math.min(raw[k][i], raw[k][(i + 1) % n], raw[k][(i + n - 1) % n]);
+  return (q.reach = out);
+}
