@@ -147,7 +147,8 @@ const ROADS = {
 let here = 'cn', LANES = ROADS.cn, PASS;
 // Everything that asks ENVS for the limit follows the country of the drive that is being stepped (sim.js calls this).
 export function setCountry(c = 'cn') { if (c === here) return; here = ROADS[c] ? c : 'cn'; LANES = ROADS[here]; PASS = PASSING[here]; fill(); }
-function fill() { for (const k in ENVS) Object.assign(ENVS[k], LANES.road[k], { limit: LANES.limit[k], start: LANES.start[k] }); for (const e in ENVS) MIX[e] = Object.fromEntries(CLASSES.map((c) => [c, mix(c, e, here)])); for (const k in FAST) delete FAST[k]; Object.assign(FAST, hasty(here)); CARS.splice(0, CARS.length, ...plainList(here)); }
+// those in a hurry: elsewhere as common among the fast ones as on that country's motorways
+function fill() { for (const k in ENVS) Object.assign(ENVS[k], LANES.road[k], { limit: LANES.limit[k], start: LANES.start[k] }); for (const e in ENVS) MIX[e] = Object.fromEntries(CLASSES.map((c) => [c, mix(c, e, here)])); for (const k in FAST) delete FAST[k]; Object.assign(FAST, hasty(here)); if (here !== 'cn') for (const k in FAST) FAST[k] *= (MIX.hwy.car[k] || 0) / (mix('car', 'hwy', 'cn')[k] || 1); CARS.splice(0, CARS.length, ...plainList(here)); }
 const hurry = () => LANES.hurry; // km/h of those who come up from behind far too fast,
 export const rushing = () => LANES.rush; // and of the one that is a danger (events.js)
 export const FAR = { hwy: 520, city: 300, rural: 430 }, BACK = { hwy: 340, city: 170, rural: 230 };
@@ -221,12 +222,12 @@ export function easySpeed(S, s, dir = 1) { const t = bendTable(S), n = WRAP / ST
 // looks, indicates and moves off once nobody is coming. a.kerb: { at: s, x, on: 0 coming in, 1 standing, 2 moving off, till, lane }
 function transit(S, a) { // every quarter of a second
   if (S.env === 'hwy') return; const R = ENVS[S.env], d = dirOf(a), K = a.kerb;
-  if (a.script || a.force !== undefined) { a.hail = S.t + 10; if (K && K.on < 2) { K.on = 2; K.go = S.t; } return; } // has a part in a danger
+  if (a.script || a.force !== undefined) { a.hail = S.t + 10; if (K && !K.out) { K.on = 2; K.go = S.t; K.out = 1; if (K.in) a.lat = { x0: a.x, x1: K.lane, t: 0, d: 3 }; } return; } // has a part in a danger
   if (!K) {
     a.hail ??= S.t + range(S, 3, 30); if (S.t < a.hail || S.ev || a.lat || a.u < 3) return; a.hail = S.t + 1.5;
     const at = a.s + d * (6 + (a.u * a.u) / 2.4), lane = a.lane, busy = (x) => S.actors.some((b) => b !== a && b.solid && !b.hidden && Math.abs(b.x - x) < (b.w + a.w) / 2 + 0.1 && (b.s - at) * d > -20 && (b.s - at) * d < 13);
     if (S.env === 'city' && Math.abs(at - Math.round(at / CROSS) * CROSS) < 24) return; // not at a junction
-    const kerb = d > 0 ? (S.env === 'city' ? R.maxX - a.w / 2 - 0.12 : R.shoulder) : S.env === 'city' ? R.minX + a.w / 2 + 0.12 : R.opp[0] - R.shoulder, edge = d > 0 ? R.edges[1] - a.w / 2 - 0.05 : R.edges[0] + a.w / 2 + 0.05;
+    const kerb = d > 0 ? (S.env === 'city' ? R.maxX - a.w / 2 - 0.12 : R.shoulder) : S.env === 'city' ? R.minX + a.w / 2 + 0.12 : R.opp[0] - R.shoulder, edge = d > 0 ? R.edges[1] - a.w / 2 - 0.15 : R.edges[0] + a.w / 2 + 0.15;
     const x = !busy(kerb) ? kerb : S.env === 'city' && rnd(S) < 0.25 ? edge : null; if (x === null) return;
     if (!sight({ env: S.env, country: S.country, ego: { s: at - d * 50, x: lane } }, at, x)) return; // nor where a bend hides it from whoever comes behind
     a.kerb = { at, x, on: 0, till: 0, lane, wait: 0 }; a.ind = 1; return;
@@ -234,12 +235,12 @@ function transit(S, a) { // every quarter of a second
   const left = (K.at - a.s) * d;
   if (K.on === 0) {
     a.ind = 1; if (!K.in && left < Math.max(11, a.u * 2.6)) { K.in = 1; a.lat = { x0: a.x, x1: K.x, t: 0, d: 2.4 }; }
-    if (a.u < 0.3 && left < 1.6) { K.on = 1; K.till = S.t + range(S, 5, 12); alight(S, a, d); } else if (a.u < 0.3 && (K.wait += 0.25) > 3) { K.on = 2; K.go = S.t; } // held up before it got there: forget it
+    if (a.u < 0.3 && left < 1.6) { K.on = 1; K.till = S.t + range(S, 5, 12); alight(S, a, d); } else if (a.u < 0.3 && (K.wait += 0.25) > 3) { K.on = 2; K.go = S.t; K.out = K.in ? 0 : 1; } // held up before it got there: forget it
   } else if (K.on === 1) { if (S.t > K.till - 1.5) a.ind = -1; if (S.t > K.till) { K.on = 2; K.go = S.t; } }
   else if (!K.out) { // looks: nobody beside it or coming up in the lane, the player included, and room in front
-    a.ind = -1; const clear = Math.abs(K.x - K.lane) < 1 || ![...S.actors, { s: S.ego.s, x: S.ego.x, l: EGO.l, w: EGO.w, u: S.ego.v, solid: true, h: 0 }].some((b) => { if (b === a || !b.solid || b.hidden || b.role === 'walker' || b.role === 'parked' || Math.abs(b.x - K.lane) > 1.8) return false; const f = (b.s - a.s) * d, v = b.u * Math.cos(b.h) * d; return f > 0 ? f < (b.l + a.l) / 2 + 5 : -f < (b.l + a.l) / 2 + 8 + Math.max(0, v - a.u) * 3.6; });
+    a.ind = -1; const clear = Math.abs(K.x - K.lane) < 1 || ![...S.actors, { s: S.ego.s, x: S.ego.x, l: EGO.l, w: EGO.w, u: S.ego.v, solid: true, h: 0 }].some((b) => { if (b === a || !b.solid || b.hidden || b.role === 'walker' || b.role === 'parked' || Math.abs(b.x - K.lane) > 1.8) return false; const f = (b.s - a.s) * d, v = b.u * Math.cos(b.h) * d; return f > 0 ? f < (b.l + a.l) / 2 + 5 : -f < (b.l + a.l) / 2 + 5 + Math.max(0, v - a.u) * (S.t - K.go > 6 ? 2.9 : 3.6); });
     if (clear && S.t >= K.go && !S.actors.some((b) => b.round === a.id)) { K.out = 1; a.lat = { x0: a.x, x1: K.lane, t: 0, d: 3 }; }
-  } else if (!a.lat) { if (Math.abs(a.x - K.lane) > 0.15) a.lat = { x0: a.x, x1: K.lane, t: 0, d: 2 }; else { a.lane = K.lane; a.ind = 0; a.kerb = undefined; a.hail = S.t + (S.env === 'city' ? range(S, 14, 40) : range(S, 30, 75)); } }
+  } else if (!a.lat) { if (Math.abs(a.x - K.lane) > 0.15) a.lat = { x0: a.x, x1: K.lane, t: 0, d: 2 }; else { a.lane = K.lane; a.ind = 0; a.kerb = undefined; a.hail = S.t + (S.env === 'city' ? range(S, 14, 40) : range(S, 20, 50)); } }
 }
 function alight(S, a, d) { // out at the open back and onto the pavement or verge; whoever is walking there already gets in
   const R = ENVS[S.env], to = d > 0 ? (R.walk ? range(S, ...R.walk) : R.verge + 0.5) : (R.walk ? R.mid * 2 - R.walk[0] - 0.4 : R.mid * 2 - R.verge - 0.5), n = rnd(S) < 0.3 ? 0 : rnd(S) < 0.65 ? 1 : 2;
@@ -250,7 +251,7 @@ function round(S, a) {
   const o = a.round && byID(S, a.round); if (a.round) { if (!o || a.s - a.l / 2 > o.s + o.l / 2 + 2.5) { a.round = 0; a.ind = 1; a.lat = { x0: a.x, x1: a.lane, t: 0, d: 2.2 }; } return; }
   const f = !a.lat && a.u < 1.5 && ahead(S, a, a.s, a.x, 1), K = f && f.a && f.a.kerb; if (!K || K.on !== 1 || K.till - S.t < 3 || a.big || f.g - a.l / 2 > 9) { a.held = 0; return; }
   a.nerve ??= rnd(S) < 0.5 ? range(S, 1.5, 4) : 99; a.held = (a.held || 0) + 0.25; if (a.held < a.nerve) return; const x = f.a.x - f.a.w / 2 - a.w / 2 - 0.55, e = S.ego;
-  if (S.actors.some((b) => b !== a && b !== f.a && b.solid && !b.hidden && b.role !== 'parked' && Math.abs(b.x - x) < 1.9 && b.s > a.s - 12 && b.s - a.s < 40 + b.u * 7) || (Math.abs(e.x - x) < 1.9 && e.s > a.s - 14 - e.v * 3 && e.s - a.s < 50)) return;
+  if (S.actors.some((b) => b !== a && b !== f.a && b.solid && !b.hidden && b.role !== 'parked' && Math.abs(b.x - x) < 1.9 && b.s > a.s - 12 && b.s - a.s < 24 + b.u * 5) || (Math.abs(e.x - x) < 1.9 && e.s > a.s - 14 - e.v * 3 && e.s - a.s < 50)) return;
   a.round = f.a.id; a.ind = -1; a.lat = { x0: a.x, x1: x, t: 0, d: 2 };
 }
 
@@ -302,7 +303,7 @@ function drive(S, a, dt) { // intelligent-driver model: real closing speeds, rea
   if (f && g < 120 && (f.a ? f.a.a < -2.5 : f.dec)) { const b = S.mu * G * 0.9, need = (a.u * a.u) / (2 * Math.max(g - 2 + (v * v) / (2 * b), 1)); if (need > 2.2) acc = Math.min(acc, -need * 1.15); } // brake lights and a dipping nose: brakes just as hard
   if (v < a.u && g < 140) { const need = (a.u - v) ** 2 / (2 * Math.max(g - 1.5, 0.3)); if (need > 2.6) acc = Math.min(acc, -need * 1.15); }
   const w = a.yield === 'ego' ? S.ego : a.yield && byID(S, a.yield); if (w && w.s > a.s + 8) acc = Math.min(acc, clamp((16 - a.u * a.u) / (2 * Math.max(w.s - a.s - 12, 2)), -2.5, 0.5));
-  if (a.kerb && a.kerb.on < 2) { const left = (a.kerb.at - a.s) * d; acc = a.kerb.on ? -3 : Math.min(acc, left < 0.6 ? -2.5 : clamp((Math.sqrt(2 * 1.2 * left) - a.u) * 2, -3, A)); } // rolls gently to where it means to stop
+  if (a.kerb && !a.kerb.out) { const left = (a.kerb.at - a.s) * d; acc = a.kerb.on ? -3 : Math.min(acc, left < 0.6 ? -2.5 : clamp((Math.sqrt(2 * 1.2 * left) - a.u) * 2, -3, A)); } // rolls gently to where it means to stop
   a.a = clamp(acc, -S.mu * G * 0.94, A); a.brake = a.a < -0.9 || a.u < 0.3;
   if (mine && a.role === 'traffic' && S.env !== 'city') { a.push = a.v0 > S.ego.v + 3 && g < 9 + a.u * 0.6 ? (a.push || 0) + dt : 0; a.flash = a.push > 2 && (a.push % 5) < 1.1; } else if (!a.rush) a.flash = false;
 }
