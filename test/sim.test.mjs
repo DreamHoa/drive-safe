@@ -7,6 +7,7 @@ import { fork } from 'node:child_process';
 import { EVENTS, ENVS, createDrive, step, leader, laneFree, laneOf, freeSide, me, latestBrake, overlap, gapBehind, easySpeed, KMH, EGO, WRAP } from '../site/js/drive/index.js';
 import { add, rnd, shift, populate, FAR, stepActors } from '../site/js/sim/index.js';
 import { MORE } from '../site/js/dangers/index.js';
+import { cancel } from '../site/js/dangers/kit/live.js';
 import { curve, bends, sight } from '../site/js/sim/road.js';
 import { drive } from './driver.mjs';
 const dt = 1 / 60; let bad = 0;
@@ -45,6 +46,11 @@ const parts = {
     shift(stopped, 3.75, 2.4);
     for (let i = 0; i < 300; i++) stepActors(S, dt);
     check(stopped.x > 3.6 && stopped.u > 1, 'a stopped car can merge around roadworks');
+
+    { // called off before anybody saw it: everything that lay on the road goes, or the lane is blocked for good
+      let n = 0, left = 0; for (let i = 1; i <= 4; i++) { const S = createDrive({ env: 'rural', seed: i * 5, only: 'debris' }); while (S.t < 30 && !S.ev) cruise(S, 60 * KMH); if (!S.ev) continue; n++; S.next = 1e9; cancel(S); S.next = 1e9; for (let k = 0; k < 120; k++) cruise(S, 60 * KMH); left += S.actors.filter((a) => a.role === 'debris' && a.solid && !a.hidden).length; }
+      check(n > 0 && left === 0, 'debris called off leaves nothing behind', `${left} pieces left, ${n} drives`);
+    }
   },
 
   car() {
