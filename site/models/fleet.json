@@ -17,6 +17,7 @@
   "old90": {"name": "九十年代旧轿车", "class": "car", "size": [4.4, 1.74], "models": [{"file": "old90", "share": 1}], "share": {"cn": {"hwy": 0.3, "city": 0.3, "rural": 1}}, "slow": 1},
   "flatbed": {"name": "敞篷货车", "class": "lorry", "size": [9.6, 2.6], "models": [{"file": "flatbed", "share": 1}], "share": {"cn": {"hwy": 0.45, "city": 0.45, "rural": 0.7}}, "colors": [["#9fa9b0", 1]], "extra": "crates"},
   "truck": {"name": "厢式货车", "class": "lorry", "size": [9.6, 2.6], "models": [{"file": "truck", "share": 1}], "share": {"cn": {"hwy": 0.55, "city": 0.55, "rural": 0.3}}, "colors": [["#e2e4e4", 2], ["#d5d8d9", 1], ["#c9d3da", 1]]},
+  "jeepney": {"name": "吉普尼", "class": "bus", "size": [6.74, 1.8], "share": {"ph": {"hwy": 0, "city": 9, "rural": 4}}},
   "bus": {"name": "公交车", "class": "bus", "size": [11.5, 2.5], "models": [{"file": "bus", "share": 1}], "share": {"cn": {"hwy": 1, "city": 1, "rural": 1}}, "colors": [["#e3e6e5", 1]]},
   "tricycle": {"name": "电动三轮", "class": "trike", "size": [2.9, 1.2], "share": {"cn": {"hwy": 1, "city": 1, "rural": 1}}},
   "scooter": {"name": "外卖电动车", "class": "bike", "size": [1.8, 0.7], "share": {"cn": {"hwy": 1, "city": 1, "rural": 1}}}
