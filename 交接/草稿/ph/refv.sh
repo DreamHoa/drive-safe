@@ -1,0 +1,1 @@
+cd /tmp/claude-0/s/030704002320/scratchpad/ph; sleep 240; for q in "Jeepneys|jeep" "Tricycles in the Philippines|trike" "UV Express|uv" "Jeepneys in Metro Manila|jeep2" "Motorcycles in the Philippines|mc"; do python3 -I cat.py "${q%|*}" "${q#*|}" 7 1; sleep 90; done; echo ALLDONE

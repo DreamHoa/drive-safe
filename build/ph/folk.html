@@ -1,0 +1,11 @@
+<!DOCTYPE html><canvas id=c></canvas><script type=module>
+import * as THREE from '/site/lib/three.module.js'; import * as M from '/site/js/models.js';
+await M.loadModels(() => {});
+// still figures: who, and turns (x, y, z) added to bones after sitting down
+window.dump = (list) => list.map(({ who, turn = {}, legs }) => {
+  const g = M.KIT.person({ seated: true, who }); g.updateMatrixWorld(true);
+  g.traverse((o) => { for (const n in turn) if (o.isBone && o.name.endsWith('_' + n)) { const [x, y, z] = turn[n]; o.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z))); } }); g.updateMatrixWorld(true);
+  const out = []; g.traverse((o) => { if (!o.isMesh) return; const a = o.geometry, n = a.attributes.position.count, P = [], U = [], v = new THREE.Vector3(); o.skeleton?.update(); for (let i = 0; i < n; i++) { o.getVertexPosition(i, v); v.applyMatrix4(o.matrixWorld); P.push(+v.x.toFixed(4), +v.y.toFixed(4), +v.z.toFixed(4)); U.push(+a.attributes.uv.getX(i).toFixed(5), +a.attributes.uv.getY(i).toFixed(5)); } const im = o.material.map?.image, c = document.createElement('canvas'); c.width = c.height = 512; if (im) c.getContext('2d').drawImage(im, 0, 0, 512, 512); out.push({ P, U, I: [...a.index.array], map: im ? c.toDataURL('image/png') : null, size: im && [im.width, im.height] }); });
+  const B = {}; g.traverse((o) => { if (o.isBone) { const p = o.getWorldPosition(new THREE.Vector3()); B[o.name] = [p.x, p.y, p.z].map((q) => +q.toFixed(3)); } }); return { who, parts: out, bones: B }; });
+window.ready = 1;
+</script>
