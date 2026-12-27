@@ -1,6 +1,6 @@
 # dl.py uid-prefix... -> g/<prefix>/m.glb (every file in its own directory)
 import json,gzip,sys,subprocess,os
-P=json.load(gzip.open('../cars/obj/paths.json.gz'));V={x['u'][:8]:x['u'] for x in json.load(open('veh.json'))}
+P=json.load(gzip.open('../cars/obj/paths.json.gz'));V={u[:8]:u for u in P}
 l=[]
 for k in sys.argv[1:]:
     u=V.get(k[:8]);
