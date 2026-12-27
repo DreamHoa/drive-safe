@@ -13,7 +13,7 @@ def dusk():
     y=((90-src)/90*H0-.5).clip(0,H0-1); i=np.floor(y).astype(int).clip(0,H0-2); f=(y-i)[:,None,None]; a=a[i]*(1-f)+a[i+1]*f
     L=(a@lum)[...,None]; a=a/1.0; k=2.0; S=np.where(L>k,k+(M*.92-k)*(1-np.exp(-(L-k)/6)),L)/np.maximum(L,1e-6); a=a*S
     e=el[:,None,None]; x=(np.arange(W0)/W0-.5)*360; near=np.exp(-(x/75.)**2)[None,:,None]
-    pink=np.array([1.13,.95,.92],np.float32); L=(a@lum)[...,None]; w=np.clip(1-e/60,0,1); a=a*(1-w)+a*pink*w # evening red reaches up into the clouds
+    pink=np.array([1.07,.97,.90],np.float32); L=(a@lum)[...,None]; w=np.clip(1-e/60,0,1); a=a*(1-w)+a*pink*w # evening red reaches up into the clouds
     a=a+near*np.exp(-(e/13.)**1.3)*np.array([.42,.15,.03],np.float32); sun=near*np.exp(-(e/11.)); a[...,1:2]*=1-.16*sun; a[...,2:3]*=1-.05*sun
     put(a,'sky_dusk')
 def rain():
