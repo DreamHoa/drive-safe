@@ -34,8 +34,9 @@ const fake = (S, E, p) => rnd(S) < p && !S.tries[E.id]; // only the warning sign
 const onRoad = (S) => S.ego.v > 6;
 const way = (S) => ENVS[S.env]; // positions across this country's road
 const midblock = (s) => Math.abs(s - Math.round(s / CROSS) * CROSS) > 30;
+const town = (S) => Math.min(1, ENVS[S.env].limit / 60); // narrow streets where everybody does 30 count as moving at lower speeds
 // Someone the player is following. Never sprung on a driver who is still closing in and could not stop in time.
-const follow = (S, max, min = 0.9) => { const f = leader(S); if (!f || f.a.role !== 'traffic' || f.a.script || f.a.lat || S.ego.v < 7 || f.a.u < 6 || f.head > max) return null; return slack(S, f.a) > min || (f.rel < 2 && f.gap > 3) ? f : null; };
+const follow = (S, max, min = 0.9) => { const f = leader(S); if (!f || f.a.role !== 'traffic' || f.a.script || f.a.lat || S.ego.v < 7 * town(S) || f.a.u < 6 * town(S) || f.head > max) return null; return slack(S, f.a) > min || (f.rel < 2 && f.gap > 3) ? f : null; };
 // Nobody stays in this lane between the player and `to` metres ahead: drivers further on saw the thing first and
 // have moved over; whatever is still only a dot may simply go. False if someone cannot get out of the way.
 function clearLane(S, x, to, keep) {
@@ -62,7 +63,7 @@ const merge = (S, a, x) => { a.plan = x; a.planT = S.t + 1.1; a.ind = Math.sign(
 const nearest = (S, ok) => { let b = null; for (const a of S.actors) if (a.s > S.ego.s && (!b || a.s < b.s) && ok(a)) b = a; return b; };
 // Someone to follow: a car alongside merges in front, or one further on dawdles until the player has caught up.
 function wantLeader(S) {
-  const e = S.ego, f = leader(S), x = laneOf(S, e.x); if (e.v < 8 || Math.abs(e.x - x) > 1) return f;
+  const e = S.ego, f = leader(S), x = laneOf(S, e.x); if (e.v < 8 * town(S) || Math.abs(e.x - x) > 1) return f;
   if (f && f.a.role === 'traffic' && f.head < 2.8) { if (free(f.a) && !f.a.big && f.a.v0 < S.cruise) ease(S, f.a, S.cruise + 0.3); return f; }
   const c = nearest(S, (a) => free(a) && !a.big && Math.abs(a.x - x) > 2.6 && Math.abs(a.x - x) < 4.4 && gapTo(S, a) > 6 + e.v * 0.5);
   if (c && gapTo(S, c) < e.v * 2.6) { ease(S, c, S.cruise + 0.3, 25); if (c.u > e.v - 2.5 && laneFree(S, c, x, 10, 6 + e.v * 0.4)) merge(S, c, x); }

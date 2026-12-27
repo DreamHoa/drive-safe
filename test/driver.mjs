@@ -50,7 +50,7 @@ export function drive(o) {
     }
     if (seen && !settled && Math.abs(M.lane - e.x) > 1 && E.id === 'wrong_way') need = Math.min(need, g * 0.4); // moving out of its way matters more than stopping
     if (still && M.lane === shoulder && !settled && gapTo(S, still) > e.v * 1.7) need = 0; // slow enough to steer past it
-    if (!ls.includes(M.lane) && f && Math.abs(f.a.x - M.lane) > (f.a.w + 1.84) / 2 + 0.1) { soft = Math.min(soft, 0); thr = e.v < (settled ? 9 : 2.5) ? 0.4 : 0; if (seen && f.a.u < 1) need = 0; } // creeping past it
+    if (!ls.includes(M.lane) && f && Math.abs(f.a.x - M.lane) > (f.a.w + 1.84) / 2 + 0.1 && (settled || f.a.role !== 'traffic' || f.a.u < 0.3 || f.gap > 3 + Math.max(0, f.rel) * 2)) { soft = Math.min(soft, 0); thr = e.v < (settled ? 9 : 2.5) ? 0.4 : 0; if (seen && f.a.u < 1) need = 0; } // creeping past it
     const brk = Math.min(1, Math.max(need > 1 ? need * 1.15 : 0, soft) / g), err = M.lane - e.x, urgent = on && seen, want = Math.max(-1, Math.min(1, (err * (urgent ? 1.6 : 0.9) - e.v * Math.sin(e.psi) * 1.5) * 0.22));
     step(S, { thr: brk ? 0 : thr, brk: brk > 0.02 ? brk : 0, steer: Math.abs(want) < 0.06 ? 0 : want, analog: true }, dt); if (o.each) o.each(S, M);
   }
