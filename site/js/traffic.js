@@ -28,6 +28,7 @@ export const LOOKS = {
 // How often something happens. The danger itself is the same in both: speeds, distances and
 // other drivers' reactions are as in real life, only far more frequent.
 export const LEVELS = {
+  natural: { name: '自然', rest: [25, 48], wait: 6, busy: 1.15, chain: 0 },
   max: { name: '频繁', rest: [4, 9], wait: 3, busy: 1, chain: 0.1 },
   hell: { name: '密集', rest: [0.8, 3], wait: 1.5, busy: 0.6, chain: 0.4 },
 };

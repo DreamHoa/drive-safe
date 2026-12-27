@@ -10,7 +10,7 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } c
 const pick = (a) => a[Math.floor(Math.random() * a.length)], kmh = (v) => Math.round(v * 3.6), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // ---- options. Anything saved by an older version that no longer exists falls back to the default.
-const CHOICES = { env: ['any', 'hwy', 'city', 'rural'], look: ['any', 'day', 'overcast', 'rain', 'dusk', 'night', 'fog'], level: ['max', 'hell'], side: ['R', 'L'], country: ['cn', 'ph'] };
+const CHOICES = { env: ['any', 'hwy', 'city', 'rural'], look: ['any', 'day', 'overcast', 'rain', 'dusk', 'night', 'fog'], level: ['natural', 'max', 'hell'], side: ['R', 'L'], country: ['cn', 'ph'] };
 const opt = { env: 'any', look: 'any', level: 'max', side: 'R', country: 'cn', gap: true, mirror: true, sound: true, lite: false };
 for (const k in opt) { const v = store.opt?.[k]; if (k in CHOICES ? CHOICES[k].includes(v) : typeof v === 'boolean') opt[k] = v; }
 
@@ -102,7 +102,14 @@ function cruise() { S.set = S.set === null ? S.ego.v : null; $('b-cruise').setAt
 // ---- options panel
 function setOpt(k, v) { opt[k] = v; store.opt = opt; save(); if (k === 'sound') snd.set(v); if (k === 'mirror' && world) world.mirrorOn = v; if (k === 'lite' && world) setLite(); paintOpts(); }
 function setLite() { world.lite = opt.lite; world.quality = opt.lite ? 0.62 : 1; world.resize(innerWidth, innerHeight); }
-function paintOpts() { for (const b of document.querySelectorAll('[data-opt]')) b.setAttribute('aria-pressed', String(!!opt[b.dataset.opt])); for (const b of document.querySelectorAll('[data-set]')) { const [k, v] = b.dataset.set.split(':'); b.setAttribute('aria-pressed', String(opt[k] === v)); } $('o-side').hidden = !sides(); $('o-land').hidden = !lands(); }
+const paceNote = {
+  natural: '有时一路平静，有时接连遇到状况。',
+  max: '间隔较短，适合集中练习。',
+  hell: '间隔最短，情况可能接连出现。',
+};
+function paintOpts() {
+  $('pace-note').textContent = paceNote[opt.level];
+  for (const b of document.querySelectorAll('[data-opt]')) b.setAttribute('aria-pressed', String(!!opt[b.dataset.opt])); for (const b of document.querySelectorAll('[data-set]')) { const [k, v] = b.dataset.set.split(':'); b.setAttribute('aria-pressed', String(opt[k] === v)); } $('o-side').hidden = !sides(); $('o-land').hidden = !lands(); }
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-opt]'), v = e.target.closest('[data-set]'); if (b) { setOpt(b.dataset.opt, !opt[b.dataset.opt]); b.blur(); } if (v) { const [k, x] = v.dataset.set.split(':'); setOpt(k, x); if (k === 'country') goLand(); else if (k !== 'level') startDemo(); } });
 function goLand() { // chosen in the menu: fetch, then show it behind the menu; the last choice wins
   const c = opt.country, note = (t) => ($('o-load').textContent = t); note(''); if (c === 'cn' || c === land) { fetching = null; land = c; paintOpts(); if (demo) startDemo(); return Promise.resolve(); }

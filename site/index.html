@@ -31,13 +31,13 @@ button.main{background:var(--sign);border-color:#fff;font-weight:600;font-size:1
 </style>
 <main id="menu" class="panel" hidden>
 <h1>突发路况<br>反应训练</h1>
-<p>真实开车五六年才碰到一次的情况，这里几分钟就会碰到。只是更常见，并不更难：常看前后左右，就能平稳开过去。</p>
+<p>留意前车、后视镜和路边的动静。想自在开一段，选「自然」。想多练几次，选「频繁」或「密集」。</p>
 <div class="row"><button id="go" class="main">开始开车</button><button id="pickone">专项练习</button></div>
 <p id="past"></p>
 <div class="set land" id="o-land" hidden><span>地区</span><div class="row"><button data-set="country:cn">中国</button><button data-set="country:ph">菲律宾</button><small id="o-load" role="status"></small></div></div>
 <div class="set"><span>道路</span><div class="row"><button data-set="env:any">随机</button><button data-set="env:hwy">高速</button><button data-set="env:city">城市</button><button data-set="env:rural">乡村</button></div>
 <span>天气</span><div class="row"><button data-set="look:any">随机</button><button data-set="look:day">晴</button><button data-set="look:overcast">阴</button><button data-set="look:rain">雨</button><button data-set="look:dusk">黄昏</button><button data-set="look:night">夜</button><button data-set="look:fog">雾</button></div>
-<span>突发</span><div class="row"><button data-set="level:max">频繁</button><button data-set="level:hell">密集</button><small>只改变多久来一次，危险本身都和现实一样</small></div></div>
+<span>突发</span><div class="row"><button data-set="level:natural">自然</button><button data-set="level:max">频繁</button><button data-set="level:hell">密集</button><small id="pace-note" aria-live="polite"></small></div></div>
 <div class="set side" id="o-side" hidden><span>行驶</span><div class="row"><button data-set="side:R">靠右</button><button data-set="side:L">靠左</button></div></div>
 <dl class="keys"><dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd>油门、刹车：轻按轻踩，按住加重</dd><dt><kbd>空格</kbd></dt><dd>急刹（快速连按两下 ↓ 也行）</dd><dt><kbd>←</kbd><kbd>→</kbd></dt><dd>打方向：轻点小幅，按住加大，松手回正</dd><dt><kbd>Q</kbd><kbd>E</kbd></dt><dd>按住转头看左边、右边</dd><dt><kbd>C</kbd><kbd>H</kbd><kbd>M</kbd><kbd>Esc</kbd></dt><dd>定速、喇叭、后视镜、暂停</dd><dt><kbd>R</kbd></dt><dd>回放刚才的危险</dd></dl>
 <dl class="keys touch"><dt>左手</dt><dd>在方向条上左右滑动打方向，松手回正</dd><dt>右手</dt><dd>油门和刹车。刹车轻点是轻刹，手指滑得越远越重，连点两下急刹</dd><dt>转头</dt><dd>按住“看左”“看右”</dd></dl>

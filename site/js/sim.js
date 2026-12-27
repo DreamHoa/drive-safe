@@ -24,7 +24,7 @@ const seenBy = (S) => (d) => (S.used[d.id] || 0) + (S.tries[d.id] || 0) * 0.4;
 // further on, a car merges in front. All of it is ordinary driving and none of it is a danger by itself.
 function stage(S, dt) {
   S.cruise = Math.max(S.ego.v, ENVS[S.env].limit * KMH * 0.75, (S.cruise || 0) - dt * 0.1); // the speed the player has been driving at lately
-  S.stT = (S.stT || 0) + dt; if (S.stT < 0.4 || S.ev || S.next > S.t + 30 || (S.env === 'hwy' && S.ego.v < 17)) return; // let a hold-up dissolve first
+  S.stT = (S.stT || 0) + dt; if (S.stT < 0.4 || S.ev || S.next > S.t + (S.level === 'natural' ? 6 : 30) || (S.env === 'hwy' && S.ego.v < 17)) return; // let a hold-up dissolve first
   S.stT = 0; const n = seenBy(S);
   const L = pool(S).filter((d) => d.stage).sort((a, b) => n(a) - n(b)); for (const d of L.slice(0, 2)) if (n(d) <= n(L[0]) + 1) d.stage(S);
 }
@@ -33,6 +33,11 @@ function director(S, dt) {
     const E = S.ev; byId[E.id].tick(S, E, S.t - E.t0); if (S.ev !== E) return;
     if (E.onset === null) { if (S.t - E.t0 > (byId[E.id].patience ?? 50) || (byId[E.id].patience && S.ego.v < 4)) cancel(S); } // the moment has passed
     else watch(S, E, dt); return;
+  }
+  // Waiting in a queue should not use up the entire quiet stretch.
+  if (S.level === 'natural' && S.ego.v < 2) {
+    S.next = Math.max(S.t + 3, S.next + dt);
+    return;
   }
   if (S.t < S.next) return; S.tick += dt; if (S.tick < 0.1) return; S.tick = 0;
   const all = pool(S); if (!all.length) return;
@@ -53,16 +58,33 @@ function resolve(S, how) {
   if (E.ids) for (const a of S.actors) if (E.ids.includes(a.id)) a.release = S.t + 1; // the queue starts moving again
   for (const a of S.actors) if (a.role === 'static' || a.role === 'debris') a.leave ??= S.t + (a.role === 'debris' ? 4 : 5); // broken-down cars get going again, debris is cleared
   if (how === 'avoid') for (const a of S.actors) if (a.role === 'crosser' && (E.haz.includes(a.id) || a.id === E.p)) a.go = S.t + 0.9; // whoever froze now clears the road
-  const R = LEVELS[S.level], r = R.rest; S.ev = null; S.hold = null; S.waitT = null; S.next = S.t + (rnd(S) < R.chain ? range(S, 0.4, 1) : range(S, r[0], r[1]));
+  S.ev = null; S.hold = null; S.waitT = null;
+  S.next = S.t + restTime(S);
+}
+
+// These are minimum gaps. A suitable traffic situation still has to arise.
+// Short pairs are possible, but never three in a row or two long lulls in a row.
+function restTime(S) {
+  const R = LEVELS[S.level];
+  if (S.level !== 'natural') return rnd(S) < R.chain ? range(S, 0.4, 1) : range(S, ...R.rest);
+  const roll = rnd(S);
+  const gap = roll < 0.2 && S.lastGap !== 'short' ? 'short'
+    : roll > 0.74 && S.lastGap !== 'long' ? 'long' : 'normal';
+  S.lastGap = gap;
+  if (gap === 'short') return range(S, 9, 16);
+  if (gap === 'long') return range(S, 54, 82);
+  return range(S, ...R.rest);
 }
 
 // ---- drive --------------------------------------------------------------
 export function createDrive({ env, look = 'day', level = 'max', only = null, seed = 1, used = {}, side = 'R', country = 'cn', at = null }) { // at: start at this s instead of somewhere along the road
+  // A targeted exercise should not make the driver wait for a quiet stretch.
+  if (only && level === 'natural') level = 'max';
   setCountry(country);
   const V = ENVS[env].start * KMH, S = { env, look, level, only, side, country, seed: seed | 0, t: 0, dist: 0, actors: [], hist: [], nextId: 1, want: {}, used, tries: {}, done: [], ev: null, hold: null, next: 0, tick: 0, waitT: null, hit: null, scrape: 0, state: 'drive', inp: { thr: 0, brk: 0, steer: 0 }, mu: LOOKS[look].mu, set: null, ego: newEgo(V) };
   rnd(S); const r = rnd(S); S.ego.s = env === 'city' ? -WRAP + CROSS * Math.floor(r * 65) + 20 : 600 + Math.floor(r * (env === 'hwy' ? 20 : 38)) * 420; // in town just past a junction
   if (at !== null) S.ego.s = at; else for (let i = 0; i < 20 && env !== 'city' && easySpeed(S, S.ego.s) < V; i++) S.ego.s += 20; S.ego.v = Math.min(V, easySpeed(S, S.ego.s)); // not in the middle of a sharp bend
-  S.next = only ? 3 : range(S, 4, 8); populate(S, true); return S;
+  S.next = only ? 3 : level === 'natural' ? range(S, 16, 35) : range(S, 4, 8); populate(S, true); return S;
 }
 function corners(s, x, l, w, h) { const c = Math.cos(h), n = Math.sin(h), o = []; for (const [i, j] of [[1, 1], [1, -1], [-1, -1], [-1, 1]]) { const f = (i * l) / 2, r = (j * w) / 2; o.push([s + f * c - r * n, x + f * n + r * c]); } return o; }
 export function overlap(A, B) {
