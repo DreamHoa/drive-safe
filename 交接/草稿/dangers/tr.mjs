@@ -1,5 +1,5 @@
 // trace each danger: node tr.mjs env id look speed seeds [straight]
-import { leader, byId, gapTo } from '/home/claude/drive-safe/site/js/sim.js'; import { drive } from '/home/claude/drive-safe/test/driver.mjs';
+import { leader, byId, gapTo } from '/home/user/drive-safe/site/js/sim.js'; import { drive } from '/home/user/drive-safe/test/driver.mjs';
 const [, , env, id, look, sp, seeds, st] = process.argv; for (const i of seeds.split(',')) { let last = null, on = null; console.log('--- run', i);
  const { S } = drive({ env, only: id, look, seed: i * 31 + 5, speed: +sp, head: 2, r: 1.2, looks: true, wander: 14, time: 60, straight: st ? st === '1' : i % 2 === 0, each: (S, M) => { const e = S.ego, E = S.ev, p = (t) => { const f = leader(S), h = E && S.actors.find((a) => a.id === (E.haz[0] ?? E.a)); console.log(`  ${S.t.toFixed(1)} ${t} v${(e.v * 3.6).toFixed(0)} x${e.x.toFixed(1)} lane ${M.lane} lead ${f ? f.a.kind + ' ' + f.a.role + ' ' + f.gap.toFixed(0) + ' u' + (f.a.u * 3.6).toFixed(0) : '-'}` + (h ? ` haz ${h.kind} ${gapTo(S, h).toFixed(0)}m x${h.x.toFixed(1)} u${(h.u*3.6).toFixed(0)}` : '')); };
   if (E !== last) { p(E ? 'arm' : 'end'); last = E; on = null; } else if (E && E.onset !== null && (on === null || S.t - on > 1)) { p(on === null ? 'LIVE' : '   '); on = S.t; } } });

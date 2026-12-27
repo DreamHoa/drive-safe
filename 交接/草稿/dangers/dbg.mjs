@@ -1,5 +1,5 @@
-import { byId, laneOf, leader } from '/home/claude/drive-safe/site/js/sim.js';
-import { drive } from '/home/claude/drive-safe/test/driver.mjs';
+import { byId, laneOf, leader } from '/home/user/drive-safe/site/js/sim.js';
+import { drive } from '/home/user/drive-safe/test/driver.mjs';
 const [, , id, env, look = 'day', n = 3, looks = 1] = process.argv, SP = { hwy: 108, city: 50, rural: 62 };
 for (let i = 1; i <= n; i++) { let last = null, armed = 0; const seed = i * 31 + 5; console.log('--- seed', seed);
   const d = byId[id], arm = d.arm; let calls = 0; d.arm = (S, E) => { calls++; return arm(S, E); };

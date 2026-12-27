@@ -1,5 +1,5 @@
 // crashes of long mixed trips, one line each: node cause.mjs env trips who(0 careful,1 normal) [seed offset]
-import { gapTo, leader, KMH } from '/home/claude/drive-safe/site/js/sim.js'; import { MORE } from '/home/claude/drive-safe/site/js/events-more.js'; import { drive } from '/home/claude/drive-safe/test/driver.mjs';
+import { gapTo, leader, KMH } from '/home/user/drive-safe/site/js/sim.js'; import { MORE } from '/home/user/drive-safe/site/js/events-more.js'; import { drive } from '/home/user/drive-safe/test/driver.mjs';
 const [, , env, trips = 10, who = 0, off = 0] = process.argv, LIM = { hwy: 120, city: 55, rural: 70 }[env], LOOK = ['day', 'rain', 'night', 'dusk', env === 'city' ? 'day' : 'fog'], slow = { rain: 0.82, fog: 0.6, night: 0.92 };
 const o = [{ head: 2.2, r: 0.9, looks: true, wander: 5, k: 0.97 }, { head: 1.4, r: 1.3, looks: true, wander: 5, k: 1.02 }][who], mine = new Set(MORE.map((d) => d.id)), used = {}, by = {}, cr = {}; let ot = 0, T = 0;
 for (let k = 1; k <= +trips; k++) { const look = LOOK[k % 5], L = []; let last;
