@@ -14,9 +14,9 @@ const scenes = {
 (async () => {
   await new Promise((r) => srv.listen(PORT, r)); fs.mkdirSync(out, { recursive: true });
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: +(process.env.DPR || 1) });
-  p.on('pageerror', (e) => console.log('PAGE ERROR', e.message)); p.on('console', (m) => /error|warn/i.test(m.type()) && !/GPU stall|swiftshader/i.test(m.text()) && console.log(m.type(), m.text().slice(0, 900)));
-  await p.goto(`http://localhost:${PORT}/test/ph.html${old ? '?old' : ''}`); await p.waitForFunction('window.ready', null, { timeout: 120000 });
+  p.setDefaultTimeout(300000); p.on('pageerror', (e) => console.log('PAGE ERROR', e.message)); p.on('console', (m) => /error|warn/i.test(m.type()) && !/GPU stall|swiftshader/i.test(m.text()) && console.log(m.type(), m.text().slice(0, 900)));
+  await p.goto(`http://localhost:${PORT}/test/ph.html${old ? '?old' : ''}`); await p.waitForFunction('window.ready', null, { timeout: 300000 });
   const list = process.env.SCENES ? JSON.parse(process.env.SCENES) : scenes; // SCENES: a JSON object of scenes to try by hand
-  for (const [n, o] of Object.entries(list)) { if (only && !only.includes(n)) continue; const r = await p.evaluate((q) => shot(q), o); await p.screenshot({ path: path.join(out, n + '.png') }); console.log(n.padEnd(11), 'draw calls', r.calls.join(' '), ' triangles', r.tris.join(' ')); }
+  for (const [n, o] of Object.entries(list)) { if (only && !only.includes(n)) continue; const r = await p.evaluate((q) => shot(q), o); await p.screenshot({ path: path.join(out, n + '.png'), timeout: 180000 }); console.log(n.padEnd(11), 'draw calls', r.calls.join(' '), ' triangles', r.tris.join(' ')); }
   await b.close(); srv.close();
 })();
