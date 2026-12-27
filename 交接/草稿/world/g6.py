@@ -1,0 +1,9 @@
+from ed import W
+w=W()
+w.rep("this.mesh(tile, mergeG(cb), m.curb);","for (const g of cb) { const u = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < u.count; i++) u.setXY(i, p.getZ(i) / 1.6, (p.getX(i) + p.getY(i)) / 1.6); } this.mesh(tile, mergeG(cb), m.curb);")
+w.rep("this.shop.forEach((s) => (s.emissiveIntensity = p.night * 0.95 + Math.max(0, p.lamps - p.night) * 0.6));","this.shop.forEach((s) => (s.emissiveIntensity = p.night * 0.36 + Math.max(0, p.lamps - p.night) * 0.26)); this.m.halo.opacity = Math.min(1, p.lamps * 1.1) * (0.35 + 0.65 * p.night); if (this.env === 'city' && p.night > 0.05) { this.skyU.hor.value.lerp(col(0x3a3430), p.night * 0.7); this.scene.fog.color.copy(this.skyU.hor.value); } /* a town lights its own haze */")
+w.rep("this.town.intensity = this.env === 'city' ? p.night * 0.3 : 0;","this.town.intensity = this.env === 'city' ? p.night * 0.17 : 0;")
+w.rep("color: 0xffc98a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }) };","color: 0xffd3a0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }),\n      halo: new THREE.PointsMaterial({ map: T.glow(), color: col(0xffd7a8).multiplyScalar(2.2), size: 3.4, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }) };")
+w.rep("this.mesh(tile, mergeG(lh), m.lamp);","this.mesh(tile, mergeG(lh), m.lamp); { const h = new THREE.BufferGeometry(); h.setAttribute('position', new THREE.Float32BufferAttribute(lh.flatMap((g) => { g.computeBoundingBox(); const b = g.boundingBox; return [(b.min.x + b.max.x) / 2, b.min.y - 0.05, (b.min.z + b.max.z) / 2]; }), 3)); const q = new THREE.Points(h, m.halo); q.frustumCulled = false; q.renderOrder = 5; tile.add(q); }")
+w.rep("pools.push(new THREE.PlaneGeometry(17, 21)","pools.push(new THREE.PlaneGeometry(19, 25)")
+w.save()
