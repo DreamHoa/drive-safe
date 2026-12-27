@@ -4,7 +4,7 @@ declare -A P=(
  [sim]="site/js/sim.js site/js/traffic.js site/js/events.js site/js/ego.js test/fair.mjs test/cover.mjs test/driver.mjs test/sim.test.mjs"
  [game]="site/js/game.js site/js/sound.js site/index.html test/play.cjs"
  [dangers]="site/js/events-more.js site/js/props.js test/more.mjs test/props.html test/props.cjs"
- [ph]="site/js/ph.js site/models/ph site/tex/ph build/ph test/ph.html test/ph.cjs"
+ [ph]="site/js/ph.js site/models/ph site/img/ph build/ph test/ph.html test/ph.cjs"
  [fleet]="build/fleet.md"
  [cars]="site/js/models.js site/models build site/licenses.txt test/cars.html test/cars.cjs :(exclude)site/models/ph :(exclude)build/ph :(exclude)build/fleet.md"
 )

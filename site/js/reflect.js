@@ -6,7 +6,7 @@
 //                left and right (so near things pass quickly), and mixes them into the one texture all materials use
 import * as THREE from '../lib/three.module.js';
 
-const PLACES = 3, STEP = 60, SIZE = 128, LEVELS = 5; // metres between places; levels: 128, 64 .. 8 pixels, smooth to rough
+const PLACES = 3, STEP = 60, SIZE = 256, LEVELS = 6; // metres between places; levels: 256, 128 .. 8 pixels, smooth to rough
 const cube = (n, o) => new THREE.WebGLCubeRenderTarget(n, { type: THREE.HalfFloatType, colorSpace: THREE.LinearSRGBColorSpace, minFilter: THREE.LinearMipmapLinearFilter, ...o });
 
 export class Surround {
