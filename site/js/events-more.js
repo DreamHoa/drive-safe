@@ -123,6 +123,9 @@ const FX = {
     if (!a.leave || S.t < a.leave) return; const d = a.s - e.s; if (d < 16 && d > -45 && (dirOf(a) < 0 || d < 7.5 || Math.abs(e.x) > 0.9)) { a.leave = S.t + 0.5; return; } const v0 = Math.min(17, ENVS[S.env].limit * KMH);
     Object.assign(a, { leave: 0, fx: undefined, role: 'traffic', v0, T: 1.5, think: 2, hazard: false, big: true }); shift(a, dirOf(a) > 0 ? laneOf(S, a.x) : way(S).opp[0], 3.5);
   },
+  dodge(S, a) { // out over the middle line round a parked vehicle: back to its own side once past it, danger over or not
+    const b = byID(S, a.by); if (b && a.s - b.s > -(b.l + a.l) / 2 - 1) return; a.fx = undefined; shift(a, way(S).opp[0], 1.4); later(S, a, [1.4, { ...free, blind: undefined }]);
+  },
   aside(S, a, dt, e) { // someone slow notices the car behind and lets it by
     const g = gapTo(S, a); if (g > 0 && g < 32 && Math.abs(e.x - a.x) < 3 && e.v < a.u + 4.5) a.held = (a.held || 0) + dt; if (a.held > 1.6 && !a.lat) { a.fx = 'verge'; a.v0 ||= a.u; a.role = 'shoulder'; a.a = 0; shift(a, a.ax, a.kind === 'tractor' ? 4.5 : 2); }
   },
@@ -390,13 +393,13 @@ export const MORE = [
       E.a = add(S, { kind: pick(S, CARS), x: R.opp[0], lane: R.opp[0], s: s + 16 + u * ((D - 60) / e.v), u, v0: u, h: Math.PI, role: 'traffic', T: 1.3, script: 1, think: 9, blind: b.id }).id;
     },
     tick(S, E, tt) {
-      const c = byID(S, E.a), b = byID(S, E.b), e = S.ego; if (!c || !b) return cancel(S); const g = gapTo(S, b), d = c.s - b.s - (c.l + b.l) / 2, home = way(S).opp[0], go = (t = 1.4) => later(S, c, [t, { ...free, blind: undefined }]), off = () => { b.leave = S.t + 2; go(0); cancel(S); }; // off: the parked one drives on, the other just follows it
+      const c = byID(S, E.a), b = byID(S, E.b), e = S.ego; if (!c || !b) return cancel(S); const g = gapTo(S, b), d = c.s - b.s - (c.l + b.l) / 2, go = (t = 1.4) => later(S, c, [t, { ...free, blind: undefined }]), off = () => { b.leave = S.t + 2; go(0); cancel(S); }; // off: the parked one drives on, the other just follows it
       if (E.onset === null) {
         if (g < 6) return off(); c.v0 = clamp((d - 6) / Math.max((g - 70) / Math.max(e.v, 3), 0.6), 3, 11); if (d > 7) return; const f = leader(S), T = (c.s - e.s - 5) / (e.v + 9);
         if (T < 2.8 || !inSight(S, c) || (f && f.a !== b && f.a.s > e.s && f.a.s < c.s + 5)) { c.force = c.u > 0 ? -5 : 0; if (T < 2.8 || g < 20) off(); return; }
-        if (T > 6.5) { c.force = c.u > 2 ? -3 : 0; return; } c.force = c.u < 8 ? 1.6 : 0; shift(c, E.to, 1.5); live(S, E, c, b); return;
+        if (T > 6.5) { c.force = c.u > 2 ? -3 : 0; return; } c.force = c.u < 8 ? 1.6 : 0; shift(c, E.to, 1.5); c.fx = 'dodge'; c.by = b.id; live(S, E, c, b); return;
       }
-      if (c.force !== undefined && (c.u > 9 || S.t - E.onset > 1.3)) c.force = undefined; if (d < -b.l - c.l - 1 && !E.back) { E.back = 1; shift(c, home, 1.4); go(); }
+      if (c.force !== undefined && (c.u > 9 || S.t - E.onset > 1.3)) c.force = undefined; if (c.fx && gapTo(S, c) > 0) E.calm = 0; // not over while it is still on this side
     },
   },
   {
