@@ -1,0 +1,1 @@
+import { drive } from './driver.mjs'; const [,,env,sp,n]=process.argv; let o=[]; for (let i=1;i<=+n;i++){ const {S}=drive({env,seed:i*19+4,speed:+sp,head:2,r:1.1,looks:true,wander:5,time:170}); o.push((S.dist/S.t*3.6)); } const m=o.reduce((a,b)=>a+b,0)/o.length; console.log(env,m.toFixed(1),'sd',Math.sqrt(o.reduce((a,b)=>a+(b-m)**2,0)/o.length).toFixed(1));
