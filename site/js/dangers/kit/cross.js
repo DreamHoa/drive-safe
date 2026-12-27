@@ -1,5 +1,6 @@
 // People, animals and vehicles crossing the road, and the other cars: nothing drives through anything.
 import { dirOf, gapTo } from '../../sim/around.js';
+import { rnd } from '../../sim/random.js';
 import { inSight } from './sight.js';
 
 const lane = (S, b) => Math.abs(b.x - S.ego.x) < 1.9 && b.s < S.ego.s; // behind the player in the same lane: the player is in between
@@ -11,7 +12,7 @@ export function clash(S, s, x0, u, to = -99) {
   });
 }
 // The moment for whoever waits at the roadside: 0 not yet (a car in the way, or the player cannot see this spot yet), 1 now, -1 there was always a car in the way, not this time. R: room(S, E, …) of this danger.
-export function ready(S, E, a, R, u, to) { const g = gapTo(S, a), R0 = R / E.vary; if (g >= Math.max(R, R0 * 1.12)) return 0; if (E.fake || (inSight(S, a) && !clash(S, a.s, a.x - a.l / 2, u, to))) return 1; return g < R0 * 0.96 ? -1 : 0; }
+export function ready(S, E, a, R, u, to) { const g = gapTo(S, a), R0 = R / E.vary; if (g >= R && (E.fake || g > R0 * 1.35 || rnd(S) > 0.012)) return 0; /* sometimes a little early: more moments without a car in the way */ if (E.fake || (inSight(S, a) && !clash(S, a.s, a.x - a.l / 2, u, to))) return 1; return g < R0 * 0.96 ? -1 : 0; }
 // Everybody else brakes for someone on the way into their lane, not only for who is in it already.
 export function heed(S) {
   const l = S.actors.filter((a) => (a.role === 'crosser' || (a.role === 'rider' && a.script)) && a.solid && !a.hidden && Math.abs(Math.sin(a.h)) > 0.5 && a.kind !== 'door');
