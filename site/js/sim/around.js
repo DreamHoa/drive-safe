@@ -32,7 +32,7 @@ export function ahead(S, me, s, x, dir, skipEgo) {
   let best = null, bg = 1e9;
   for (const b of S.actors) {
     if (b === me || !b.solid || b.role === 'walker' || b.role === 'parked' || b.hidden || (me && me.blind !== undefined && (me.blind === b.id || me.blind === b.pal))) continue;
-    const xs = b.lat ? [b.x, b.lat.x1] : [b.x], w = me && b.role === 'crosser' && b.l > 3 ? halfW(b) : b.w / 2; if (!xs.some((q) => Math.abs(q - x) < w + 0.85)) continue; // a car across the road counts as wide as it stands
+    const xs = b.lat ? [b.x, b.lat.x1] : [b.x], w = (me && b.role === 'crosser' && b.l > 3) || (b.lat && b.u < 0.5) ? halfW(b) : b.w / 2; if (!xs.some((q) => Math.abs(q - x) < w + 0.85)) continue; // a car across the road, or stopped at an angle, counts as wide as it stands
     const g = (b.s - s) * dir - b.l / 2; if ((b.s - s) * dir > 0 && g < bg) { bg = g; best = { a: b, g, v: b.u * Math.cos(b.h) * dir }; }
   }
   if (!skipEgo) {
