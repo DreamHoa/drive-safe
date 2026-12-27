@@ -9,5 +9,6 @@ const s={
  p2:{country:'ph',env:'rural',s:600,cars:ru},p3:{country:'ph',env:'rural',s:670,cars:ru},ptop:{country:'ph',env:'rural',s:670,cars:ru,top:[60,90,25]},
 };
 Object.assign(s,{hw:{s:10085,cars:hw},rw:{env:"rural",s:1935,cars:ru},cw:{env:"city",s:2198,cars:st},c4:{env:"city",s:6580,cars:st},c4b:{env:"city",s:6625,cars:st}});
+Object.assign(s,{Lr3:{...s.r3,side:'L'},Lc3:{...s.c3,side:'L'},Lh3:{...s.h3,side:'L'},Lrw:{...s.rw,side:'L'}});
 for(const k of ['h3','r3','c3','p3','r3w'])s[k+'rep']={...s[k],rep:1,ego:{psi:s[k].env==='hwy'?0:.02}};
 fs.writeFileSync('sc.json',JSON.stringify(s));
