@@ -19,7 +19,7 @@ export const close_follow = {
     if (E.onset === null) {
       const g = gapBehind(S, c), x = laneOf(S, S.ego.x); if (Math.abs(x - c.x) > 1.5 && !c.lat && (E.after || 0) < 3 && g > 5 && Math.abs(x - S.ego.x) < 1.2 && laneFree(S, c, x, 4, 5)) { E.after = (E.after || 0) + 1; c.ind = Math.sign(x - c.x); shift(c, x, 2.2); } else if (Math.abs(x - c.x) < 1) E.off = undefined; // stays on the bumper
       if (g < -3 || (Math.abs(x - c.x) > 1.5 && !c.lat && (E.after > 2 || g < 5 || S.t - (E.off ??= S.t) > 6))) { c.v0 = Math.max(12, c.u); return cancel(S); }
-      steady(S); if (g < 8 + c.u * 0.6) E.t1 ??= tt; if (E.t1 === undefined || tt - E.t1 < E.wait) return; if (E.fake) return cancel(S);
+      steady(S); if (g < 8 + c.u * 0.6) E.t1 ??= tt; if (E.t1 === undefined && tt > 24) { c.v0 = Math.max(12, c.u); return cancel(S); } if (E.t1 === undefined || tt - E.t1 < E.wait) return; if (E.fake) return cancel(S);
       const f = follow(S, 2.9, 1.2); if (!f) wantLeader(S); if (!f || Math.abs(c.x - S.ego.x) > 1.5) { if (tt - E.t1 > 16) cancel(S); return; } E.a = scripted(f.a).id; f.a.force = -S.mu * G * E.hard; live(S, E, f.a);
     } else { const a = byID(S, E.a); if (a && a.script && a.u < E.v0 * E.to) { a.force = undefined; a.script = 0; } }
   },
