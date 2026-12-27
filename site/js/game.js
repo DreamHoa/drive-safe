@@ -1,5 +1,7 @@
 // Game flow: input, timing, on-screen panels, explanations, scores.
 import { EVENTS, ENVS, LOOKS, byId, createDrive, step, leader, chaser, laneFree, laneOf, me } from './sim.js';
+import { EGO } from './ego.js';
+import { isCity, phase, stopLine, upcoming } from './signals.js';
 import { curve, nextBend } from './road.js';
 import { World } from './world.js';
 import { Sound } from './sound.js';
@@ -267,14 +269,14 @@ function keep(r) { // cut the seconds around this danger out of the film
   if (t0 !== null) { add('see', t0); if (r.brake !== null && !r.early) add('brake', t0 + r.brake); if (r.steer !== null) add('steer', t0 + r.steer); }
   else { const l = frames.filter((f) => f.t < hit.t); let i = l.findLastIndex((f) => f.ego.p > 0.08); if (i > 0 && hit.t - l[i].t < 1.5) { while (i > 0 && l[i - 1].ego.p > 0.08) i--; if (i) add('brake', l[i].t); } if (hit.lane || r.title?.startsWith('变道')) { const x = l.at(-1)?.ego.x, q = l.findLast((f) => Math.abs(f.ego.x - x) > 0.9); if (q) add('steer', q.t, '你开始变道'); } }
   if (hit) add('hit', hit.t); const old = [...kept.values()].filter((q) => q.clip); if (old.length >= CLIPS) old[0].clip = null;
-  k.clip = { env: S.env, look: world.look ?? S.look, frames, from, end, t0, marks, hit, haz: hit && !t0 ? [hit.id] : [...(lastEv?.haz ?? [])], rear: !!(r.rear || hit?.rear) };
+  k.clip = { country: S.country, level: S.level, lightOffset: S.lightOffset, env: S.env, look: world.look ?? S.look, frames, from, end, t0, marks, hit, haz: hit && !t0 ? [hit.id] : [...(lastEv?.haz ?? [])], rear: !!(r.rear || hit?.rear) };
 }
 const lastClip = () => [...kept].findLast(([, k]) => k.clip)?.[0];
 const mix = (a, b, k) => a + (b - a) * k, TWO = Math.PI * 2, bend = (a, b, k) => a + ((((b - a) % TWO) + Math.PI * 3) % TWO - Math.PI) * k;
 function between(A, B, k) { // the drive at a moment between two snapshots
   const d = B.ego.s - A.ego.s, j = Math.abs(d) > 100 ? Math.round(d - A.ego.v * (B.t - A.t)) : 0, ego = { ...A.ego }; for (const q of ['x', 'v', 'psi', 'vy', 'beta', 'st', 'p', 'th', 'a', 'ay', 'rpm']) ego[q] = mix(A.ego[q], B.ego[q], k); ego.s = mix(A.ego.s, B.ego.s - j, k);
   const actors = []; for (const [id, a] of A.m) { const b = B.m.get(id); if (!b || a === b) { actors.push(a); continue; } const o = { ...a }; for (const q of ['x', 'y', 'u', 'sway', 'open', 'spin']) if (typeof a[q] === 'number' && typeof b[q] === 'number') o[q] = mix(a[q], b[q], k); o.s = mix(a.s, b.s - j, k); o.h = bend(a.h, b.h, k); actors.push(o); }
-  return { t: mix(A.t, B.t, k), env: rp.c.env, look: rp.c.look, side: S.side, ego, actors, set: A.set, scrape: A.scrape, spray: A.spray, ev: null, hit: null };
+  return { t: mix(A.t, B.t, k), env: rp.c.env, country: rp.c.country, level: rp.c.level, lightOffset: rp.c.lightOffset, look: rp.c.look, side: S.side, ego, actors, set: A.set, scrape: A.scrape, spray: A.spray, ev: null, hit: null };
 }
 function replay(r, back) {
   const c = r && kept.get(r)?.clip; if (!c) return; rp = { r, c, back, t: c.from, on: true, slow: false, view: 'seat', first: true, dirty: true, moved: false };
@@ -379,10 +381,22 @@ function manners(dt) {
   if (S.t > ire.next) for (const a of S.actors) if (a.role === 'traffic' && Math.cos(a.h) < 0 && Math.abs(a.x - e.x) < 1.8 && a.s > e.s && (a.s - e.s) / (a.u + e.v + 0.1) < 3.2) { ire.next = S.t + 2; snd.honk(a.id, 1.3, S); break; }
 }
 let hudT = 0;
+function intersectionHUD() {
+  const panel = $('junction'), lamp = $('phase'), c = upcoming(S.ego.s);
+  const d = c - S.ego.s - stopLine(S) - EGO.l / 2;
+  const warning = S.t < S.redUntil;
+  panel.hidden = !isCity(S) || !!S.hit || (!warning && (d > 105 || d < -3));
+  if (panel.hidden) return;
+  const state = warning ? 'red' : phase(S, c).main;
+  lamp.dataset.state = state;
+  lamp.textContent = warning ? '红灯越线 · 留意横向来车' :
+    ({ red: '红灯', amber: '黄灯', green: '绿灯' })[state] + ' · ' + (d < 1 ? '停止线' : Math.ceil(d) + ' m');
+}
+
 function hud(dt) {
   const e = S.ego, v = kmh(e.v); if (v !== prevV) { $('v').textContent = v; prevV = v; } if (hintT > 0 && (hintT -= dt) <= 0) { $('hint').textContent = ''; if (guide.length) hint(guide.shift(), 4.6); } if (toastT > 0 && (toastT -= dt) <= 0) $('toast').hidden = true;
   $('p-b').style.transform = `scaleY(${e.p.toFixed(3)})`; $('p-g').style.transform = `scaleY(${e.th.toFixed(3)})`;
-  if ((hudT -= dt) > 0) return; hudT = 0.12; if (!demo) bendHint(); $('l-abs').dataset.on = e.abs ? 1 : 0; $('l-skid').dataset.on = !e.abs && e.skid > 0.25 ? 1 : 0; if ((S.set !== null) !== ($('b-cruise').getAttribute('aria-pressed') === 'true')) $('b-cruise').setAttribute('aria-pressed', String(S.set !== null));
+  if ((hudT -= dt) > 0) return; hudT = 0.12; if (!demo) { bendHint(); intersectionHUD(); } $('l-abs').dataset.on = e.abs ? 1 : 0; $('l-skid').dataset.on = !e.abs && e.skid > 0.25 ? 1 : 0; if ((S.set !== null) !== ($('b-cruise').getAttribute('aria-pressed') === 'true')) $('b-cruise').setAttribute('aria-pressed', String(S.set !== null));
   $('clean').textContent = `无事故 ${((trip.clean + S.dist - (S.counted || 0)) / 1000).toFixed(1)} 公里`; const f = opt.gap ? leader(S) : null, ok = f && f.gap < 180 && f.gap > 0; $('gap').hidden = !ok; if (ok) { const r = kmh(f.rel); $('g-m').textContent = f.gap.toFixed(0) + ' 米'; $('g-s').textContent = e.v > 3 ? f.head.toFixed(1) + ' 秒' : ''; $('g-r').textContent = Math.abs(r) < 2 ? '同速' : r > 0 ? `你快 ${r} km/h` : `你慢 ${-r} km/h`; $('gap').dataset.near = e.v > 8 && f.head < 1 ? 1 : 0; }
 }
 function frame(stamp) {

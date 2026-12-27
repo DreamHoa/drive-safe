@@ -7,8 +7,8 @@ import { assignDriver, pullAway } from './drivers.js';
 import { curve } from './road.js';
 import { KINDS, colorsOf, sizeOf, mix, hasty, plainList } from './fleet.js';
 
-export const WRAP = 16800; // the road repeats exactly after this distance
-export const CROSS = 240; // city junction spacing
+import { CROSS, WRAP, isCity, nearest, obeySignal, phase, stopLine } from './signals.js';
+export { CROSS, WRAP };
 
 // The road of the country in use (setCountry below fills this in; read it when needed, do not copy it). x of everything
 // across the road, metres to the right of the default lane:
@@ -67,6 +67,10 @@ export function add(S, o) {
   // rt: this driver's reaction time to what the player does
   const a = { id: S.nextId++, s: 0, x: 0, y: 0, u: 0, h: 0, a: 0, yaw: 0, l, w, vy: 0, brake: false, ind: 0, hazard: false, flash: false, role: 'prop', solid: true, color, lat: null, sway: 0, off: 0, wob: 0, rt: range(S, 0.6, 1.1), ...o };
   if (S.level === 'natural' && !a.script && (a.role === 'traffic' || a.role === 'rider')) assignDriver(a);
+  if (isCity(S) && a.driver && !a.script) {
+    const c = nearest(a.s), d = (c - a.s) * dirOf(a) - stopLine(S) - a.l / 2;
+    if (d >= 0 && phase(S, c).main !== 'green') a.u = Math.min(a.u, Math.sqrt(4 * Math.max(0, d - 1)));
+  }
   S.actors.push(a); return a;
 }
 export const byID = (S, id) => S.actors.find((a) => a.id === id);
@@ -248,6 +252,9 @@ export function easySpeed(S, s, dir = 1) { const t = bendTable(S), n = WRAP / ST
 const open = (S, a, x, front, back) => laneFree(S, a, x, front, back) && !S.actors.some((b) => b.role === 'static' && Math.abs(b.x - x) < 2 && b.s > a.s && b.s - a.s < 60 + a.u * 7);
 function think(S, a) { // lane choice of an ordinary driver
   if (a.lat || a.script || a.role !== 'traffic' || dirOf(a) < 0) return;
+  if (isCity(S) && Math.abs(nearest(a.s) - a.s) < 38) {
+    a.ind = 0; a.plan = a.beg = a.yield = undefined; return;
+  }
   const lanes = ENVS[S.env].lanes, mid = laneOf(S, a.x); if (a.u > 3 && !a.wob && !a.off && Math.abs(a.x - mid) > 0.3) return shift(a, mid, 2.5); // ended up off centre after swerving: ease back
   if (lanes.length < 2) return;
   if (a.plan !== undefined) { if (S.t > a.planT) { if (a.driver?.name === 'learner' && !a.reconsidered) {
@@ -373,12 +380,17 @@ export function stepActors(S, dt) {
         }
       }
       drive(S, a, dt);
-      if (a.driver && !a.script && a.force === undefined) pullAway(S, a);
     }
     else if (a.ghost) { if (a.u < 9 && !a.lat && !a.off1 && a.x > -2 && !S.actors.some((b) => b !== a && b.role === 'traffic' && a.s - b.s < 14 + b.u * 1.5 && b.s - a.s < 14 && b.x > a.x + 1) && !(S.ego.x > a.x + 1 && S.ego.s - a.s < 12 && a.s - S.ego.s < 25 + S.ego.v * 6)) { a.off1 = 1; shift(a, 7.6, a.x > 2 ? 2.5 : 4); } const f = ahead(S, a, a.s, a.x, -1); a.a = f && f.g - a.l / 2 < 5 + (a.u * a.u) / 9 ? -7 : clamp(((Math.abs(S.ego.x - a.x) < 2.2 && a.s > S.ego.s && a.s - S.ego.s < 95 ? 3 : 7.5) - a.u) * 2, -4, 1.5); a.hazard = true; } // going the wrong way and has noticed: creeps on, stops for what is in front, gets onto the shoulder when it can
     else if (a.role === 'rider' && !a.script) ride(S, a);
+    if (!a.script && a.force === undefined && (a.role === 'traffic' || a.role === 'rider')) {
+      const dir = dirOf(a);
+      if (isCity(S)) obeySignal(S, a, dir, ahead(S, a, a.s, a.x, dir), dt);
+      if (a.driver && a.role === 'traffic') pullAway(S, a);
+    }
     if (a.slide) { a.vy -= G * dt; a.y += a.vy * dt; if (a.y <= 0) { a.y = 0; a.vy = a.vy < -1.2 ? -a.vy * 0.32 : 0; a.u = Math.max(0, a.u - a.slide * dt); a.vx *= 1 - 0.9 * dt; } if (a.u > 0) { a.x += a.vx * dt; a.spin += a.u * dt * 0.5; } }
     a.u += a.a * dt; if (a.u < 0) { a.u = 0; a.a = 0; }
+    if (a.role === 'cross' && (a.x - a.exitAt) * Math.sign(a.h) > 0) a.hidden = true;
     a.h += a.yaw * dt; a.s += (a.u * Math.cos(a.h) * dt) / Math.max(0.3, 1 - curve(S.env, S.country, a.s) * a.x); if (!a.slide) a.x += a.u * Math.sin(a.h) * dt; a.sway = 0;
     if (a.lat) { const L = a.lat; if (a.u > 0.5 || a.role !== 'traffic') L.t += dt; const k = clamp(L.t / L.d, 0, 1); a.x = L.x0 + (L.x1 - L.x0) * k * k * k * (k * (6 * k - 15) + 10); const dx = ((L.x1 - L.x0) * 30 * k * k * (k - 1) * (k - 1)) / L.d; a.sway = Math.atan2(dx, Math.max(a.u, 3)) * (Math.cos(a.h) < 0 ? -1 : 1); if (k >= 1) { a.lat = null; if (!a.script) a.ind = 0; } }
     else if (a.wob || a.off) { const o = a.off + ((a.wob || 0) * Math.sin(S.t * 2.1 + a.id) - a.off) * Math.min(1, dt * 2.5); a.x += o - a.off; a.sway = (o - a.off) / dt / Math.max(a.u, 5); a.off = Math.abs(o) < 0.004 && !a.wob ? 0 : o; } // wandering in the lane

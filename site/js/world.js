@@ -5,6 +5,7 @@ import * as CARS from './models.js';
 import { buildCabin, mergeG, bar } from './cabin.js';
 import { Surround } from './reflect.js';
 import * as ROAD from './road.js';
+import { displayLights } from './signal-model.js';
 import { BUS_STOP } from './street-sites.js';
 const { M, build, egoHood, loadModels, FILES, BASE, rb, mesh: part } = CARS;
 
@@ -473,7 +474,6 @@ export class World {
     by.forEach((l, i) => l.length && this.mesh(tile, mergeG(l), this.fac[i], true)); this.mesh(tile, mergeG(sh), this.shop[0]); this.mesh(tile, mergeG(cap), m.concrete, true); this.small(this.mesh(tile, mergeG(tank), m.rail));
     const t = [], pit = []; for (const s of [1, -1]) for (let z = 24; z < H - 2; z += 9) { t.push([5.6, s * z, rr(6.4, 8.4), rr(0, 6), 0.1], [-15.5, s * z, rr(6.4, 8.4), rr(0, 6), 0.1]); pit.push(box(1.2, 0.02, 1.2, 5.6, 0.155, s * z), box(1.2, 0.02, 1.2, -15.5, 0.155, s * z)); } this.plant(tile, env, 'ash', t.filter((_, i) => i % 5 < 3)); this.plant(tile, env, 'oak', t.filter((_, i) => i % 5 > 2)); this.small(this.mesh(tile, mergeG(pit), m.dirt));
     const lp = [], lh = [], pools = [], bin = []; for (const s of [1, -1]) for (const z of [15, 45, 75, 105]) for (const [x, d] of [[4.9, -1], [-14.8, 1]]) { lp.push(new THREE.CylinderGeometry(0.06, 0.11, 8.5, 14).translate(x, 4.2, s * z), new THREE.CylinderGeometry(0.16, 0.18, 0.7, 14).translate(x, 0.45, s * z), new THREE.CylinderGeometry(0.035, 0.05, 2.4, 10).rotateZ(Math.PI / 2 - d * 0.12).translate(x + d * 1.15, 8.55, s * z)); lh.push(box(0.75, 0.08, 0.26, x + d * 2.4, 8.62, s * z)); pools.push(new THREE.PlaneGeometry(19, 25).rotateX(-Math.PI / 2).translate(x + d * 3, 0.03, s * z)); } for (const s of [1, -1]) for (const z of [31, 72]) bin.push(rb(0.5, 0.95, 0.42, 0.05).translate(6.8, 0.62, s * z), rb(0.5, 0.95, 0.42, 0.05).translate(-16.6, 0.62, s * z)); this.mesh(tile, mergeG(lp), m.dark, true); this.mesh(tile, mergeG(lh), m.lamp); { const h = new THREE.BufferGeometry(); h.setAttribute('position', new THREE.Float32BufferAttribute(lh.flatMap((g) => { g.computeBoundingBox(); const b = g.boundingBox; return [(b.min.x + b.max.x) / 2, b.min.y - 0.05, (b.min.z + b.max.z) / 2]; }), 3)); const q = new THREE.Points(h, m.halo); q.frustumCulled = false; q.renderOrder = 5; tile.add(q); } this.mesh(tile, mergeG(pools), m.pool, false, false); this.small(this.mesh(tile, mergeG(bin), m.dark, true));
-    const sg = [], bx = [], gr = [], of = []; for (const s of [-1, 1]) { const px = s < 0 ? 4.9 : -14.8, d = s < 0 ? -1 : 1, z = s * 13.4; sg.push(new THREE.CylinderGeometry(0.09, 0.14, 6.6, 16).translate(px, 3.3, z), new THREE.CylinderGeometry(0.05, 0.08, 6.4, 12).rotateZ(Math.PI / 2).translate(px + d * 3.2, 6.2, z)); for (const k of [3, 5.8]) { const x = px + d * k; bx.push(rb(1.35, 0.46, 0.2, 0.06).translate(x, 6.2, z)); for (let i = 0; i < 3; i++) (i === 2 ? gr : of).push(new THREE.CylinderGeometry(0.15, 0.15, 0.06, 24).rotateX(Math.PI / 2).translate(x - s * (i - 1) * 0.42, 6.2, z - s * 0.12)); } } this.mesh(tile, mergeG(sg), m.dark, true); this.mesh(tile, mergeG(bx), m.off, true); this.mesh(tile, mergeG(gr), m.green); this.mesh(tile, mergeG(of), m.off);
   }
   // ---- the car around the driver
   buildCar() {
@@ -604,6 +604,7 @@ export class World {
   sync(S, dt, time) {
     if (this.to) { this.k = Math.min(1, this.k + dt / this.secs); const k = this.k * this.k * (3 - 2 * this.k), a = this.from, b = this.to; for (const q of NUM) this.P[q] = a[q] + (b[q] - a[q]) * k; for (const q of COL) this.P[q].copy(a[q]).lerp(b[q], k); this.P.sun.copy(a.sun).lerp(b.sun, k).normalize(); this.P.pa = a.pa; this.P.pb = b.pa; this.P.mix = k; const sw = k > 0.5 && this.look !== this.next; if (sw) this.look = this.next; this.applyLook(sw); if (this.k >= 1) this.to = null; }
     if (S.side && S.side !== this.side) this.setSide(S.side); const sd = this.sd, e = S.ego; this.line(e.s); this.lightAt(-e.s); const z = -e.s, ex = e.x * sd, yaw = (e.psi + (e.beta || 0)) * sd, P = this.P, C = this.cam, b = (f, p) => Math.sin(time * f + p); this.time = time;
+    displayLights(this, S);
     // Weight transfer of a well-damped saloon: the nose dips when braking (and rocks back once as the car stops), squats
     // when pulling away, leans out of a lane change. Only a faint slow float otherwise, no buzz.
     const soft = this.calm ? 0.35 : 1, rough = this.env === 'rural' ? 1.5 : 1, hy = this.calm ? 0 : (b(7.3, 0) + b(11.9, 1) * 0.5) * Math.min(1, e.v / 30) * 0.0009 * rough, pitch = (this.pitch = this.spring(this.sway.pitch, e.a * (e.a < 0 ? 0.0046 : 0.0044) * soft, 1.5, 0.62, dt)), roll = (this.roll = this.spring(this.sway.roll, e.ay * 0.0062 * soft, 1.7, 0.7, dt));
