@@ -7,7 +7,7 @@ await MeshoptDecoder.ready; await MeshoptEncoder.ready; await MeshoptSimplifier.
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
 const SRC = '../vendor/fleet/src/', OUT = '../site/models/'; fs.mkdirSync(OUT, { recursive: true });
 const CARS = { sedan2: ['dz_kiri10', 4.55, 0], sedan3: ['dz_tozzo', 4.6, 0], hatch: ['dz_ace', 4.05, 0], wagon: ['dz_sigil', 4.5, 0], truck: ['dz_lct07', 9.6, 0], flatbed: ['dz_lct07', 9.6, 0] };
-const only = process.argv[2]; const meta = fs.existsSync(OUT + 'cars.json') ? JSON.parse(fs.readFileSync(OUT + 'cars.json')) : {};
+const only = process.argv[2]; const meta = {}; // printed at the end: copy into "files" of site/models/fleet.json
 for (const [name, [src, LEN, target]] of Object.entries(CARS)) {
   if (only && only !== name) continue;
   const doc = await io.read(SRC + src + '.json'), root = doc.getRoot(); await doc.transform(dequantize(), flatten()); for (const n of root.listNodes()) if (n.getMesh()) clearNodeTransform(n);
@@ -49,4 +49,4 @@ for (const [name, [src, LEN, target]] of Object.entries(CARS)) {
   meta[name] = { l: +L.toFixed(2), w: +(W * 2).toFixed(2), h: +H.toFixed(2), plate: pp.r, plateF: pp.f, tail: c3(cen.tail), head: c3(cen.head) };
   await D.transform(dedup(), prune(), weld(), meshopt({ encoder: MeshoptEncoder, level: 'medium' })); await io.write(OUT + name + '.glb', D); console.log(name, 'tris', tri | 0, triL | 0, 'prims', hiM.listPrimitives().length, (fs.statSync(OUT + name + '.glb').size / 1024) | 0, 'KB', JSON.stringify(meta[name]));
 }
-fs.writeFileSync(OUT + 'cars.json', JSON.stringify(meta));
+console.log(JSON.stringify(meta));

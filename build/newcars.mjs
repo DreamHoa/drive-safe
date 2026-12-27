@@ -11,7 +11,7 @@ function simp(p, ratio, error, wn = 0.5, lock = false) {
 }
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder }), OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../site/models/');
 const CARS = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'newcars.json')));
-const metaF = OUT + 'cars.json';
+// sizes are printed: copy them into "files" of site/models/fleet.json
 for (const [name, c] of Object.entries(CARS)) {
   if (only && only !== name) continue; const src = await io.read(`${WORK}/${name}_raw.glb`); await src.transform(dequantize());
   const D = new Document(), buf = D.createBuffer(), scene = D.createScene('s'), hiM = D.createMesh('hi'), loM = D.createMesh('lo'), rep = [];
@@ -28,7 +28,7 @@ for (const [name, c] of Object.entries(CARS)) {
   }
   await D.transform(weld()); let tri = 0, triL = 0; for (const p of hiM.listPrimitives()) { const a = p.getIndices().getCount() / 3; if (p._r < 1) simp(p, p._r, 0.02, 0.5, /paint|gloss|glassd/.test(p.getMaterial().getName())); const b = p.getIndices().getCount() / 3; tri += b; rep.push(`${p.getMaterial().getName()} ${a}>${b}`); } for (const p of loM.listPrimitives()) { simp(p, p._r, 1, 0.02, 2); triL += p.getIndices().getCount() / 3; }
   scene.addChild(D.createNode('hi').setMesh(hiM)); scene.addChild(D.createNode('lo').setMesh(loM));
-  const meta = JSON.parse(fs.readFileSync(metaF)); meta[name] = { l: +(Z[1] - Z[0]).toFixed(2), w: +(W * 2).toFixed(2), h: +H.toFixed(2), ...c.meta };
-  await D.transform(dedup(), prune(), weld(), meshopt({ encoder: MeshoptEncoder, level: 'medium' })); await io.write(OUT + name + '.glb', D); fs.writeFileSync(metaF, JSON.stringify(meta));
+  const meta = {}; meta[name] = { l: +(Z[1] - Z[0]).toFixed(2), w: +(W * 2).toFixed(2), h: +H.toFixed(2), ...c.meta };
+  await D.transform(dedup(), prune(), weld(), meshopt({ encoder: MeshoptEncoder, level: 'medium' })); await io.write(OUT + name + '.glb', D); console.log(JSON.stringify(meta));
   console.log(name, 'tris', tri, triL, 'prims', hiM.listPrimitives().length, (fs.statSync(OUT + name + '.glb').size / 1024) | 0, 'KB', JSON.stringify(meta[name]), rep.join(' | '), Object.entries(tex).map(([k, t]) => k + ' ' + (t.getImage().length / 1024 | 0) + 'KB').join(' '));
 }

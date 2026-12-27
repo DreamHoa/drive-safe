@@ -30,5 +30,9 @@
 - 夜里近处的车全变白是 world.js 车灯压亮那行造成的，已把试好的写法发给 world。
 - 还剩：最新灯光下重拍 `cars/final` 六张（`bash <工作目录>/final.sh`），交报告。
 
+## 4b 车辆清单 fleet.json（主会话新要求）
+- `site/models/fleet.json` 是唯一写车的地方，`site/js/fleet.js` 读它（网页和 node 都行），`traffic.js`、`models.js` 都从那里取。旧的 cars.json 已删。说明在 `交接/换素材.md`，检查用 `node test/fleet.test.mjs`。
+- 改前改后同一个种子的车流完全一样（中国、菲律宾各三种路，各六趟）。缺文件、坏文件都试过，会换别的车顶上。
+
 ## 5 没做到的
 - 真实照片只比了两张（黄昏排队、雨天），夜里没有照片可比。
