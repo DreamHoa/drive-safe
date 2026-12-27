@@ -1,4 +1,5 @@
 // Scene: sky, light, weather, road surroundings, first-person camera, final image.
+import { asset, data } from './assets.js';
 import * as THREE from '../lib/three.module.js';
 import * as T from './tex.js';
 import * as CARS from './models.js';
@@ -198,11 +199,12 @@ const SMALL = 1, GROUND = 2; // render layers: 0 everything, small things only t
 const ABROAD = { ph: () => import('./ph.js') }; // countries beside China
 
 export class World {
-  constructor(canvas) {
-    const r = (this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.info.autoReset = false;
+  constructor(canvas, lite = false) {
+    this.lite = lite;
+    const r = (this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: lite ? 'default' : 'high-performance' })); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.info.autoReset = false;
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(58, 1, 0.1, 6000); this.cam.rotation.order = 'YXZ'; this.scene.add(this.cam); this.rcam = new THREE.PerspectiveCamera(); this.rcam.rotation.order = 'YXZ';
     this.cam.layers.enable(SMALL); this.cam.layers.enable(GROUND);
-    this.mir = MIRRORS.map((m) => { const cam = new THREE.PerspectiveCamera(2 * Math.atan(Math.tan(m.fov * Math.PI / 360) * m.h / m.w) * 180 / Math.PI, m.w / m.h, 0.1, 1500); cam.rotation.order = 'YXZ'; cam.layers.enable(GROUND); return { ...m, cam, rt: new THREE.WebGLRenderTarget(256, 128, { samples: 4, type: THREE.HalfFloatType }) }; }); this.mirN = 0;
+    this.mir = MIRRORS.map((m) => { const cam = new THREE.PerspectiveCamera(2 * Math.atan(Math.tan(m.fov * Math.PI / 360) * m.h / m.w) * 180 / Math.PI, m.w / m.h, 0.1, 1500); cam.rotation.order = 'YXZ'; cam.layers.enable(GROUND); return { ...m, cam, rt: new THREE.WebGLRenderTarget(256, 128, { samples: this.lite ? 0 : 4, type: THREE.HalfFloatType }) }; }); this.mirN = 0;
     this.side = 'R'; this.sd = 1; this.headTarget = 0; this.carInv = new THREE.Matrix4(); this.head = { x: 0, v: 0 }; this.sway = { pitch: { x: 0, v: 0 }, roll: { x: 0, v: 0 } }; this.things = [];
     this.rrt = new THREE.WebGLRenderTarget(512, 288, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     this.country = 'cn'; this.abroad = {}; this.models = new Map(); this.envs = {}; this.envMaps = {}; this.opp = []; this.quality = 1; this.mirrorOn = true; this.frame = 0; this.time = 0; this.pitch = this.roll = 0;
@@ -210,9 +212,9 @@ export class World {
   }
   async load(tick) {
     let n = 0; const skies = ['day', 'overcast', 'rain', 'dusk'], img = ['asphalt', 'asphalt_n', 'grass', 'grass_n', 'dirt', 'dirt_n', 'pave', 'pave_n', 'concrete', 'concrete_n', 'f_tower', 'f_tower_n', 'f_brick', 'f_brick_n', 'f_old', 'f_old_n', 'f_office', 'f_office_n', 'shop', 'shop_n'], kinds = ['oak', 'ash', 'aspen', 'pine', 'bush', 'bush2'], total = img.length + skies.length + kinds.length * 3 + FILES, step = () => tick(++n / total); this.tx = {};
-    const TL = new THREE.TextureLoader(), get = async (f, o = {}) => { const t = await TL.loadAsync(BASE + 'img/' + f + '.webp'); if (o.srgb !== false) t.colorSpace = THREE.SRGBColorSpace; if (o.repeat !== false) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = o.aniso ?? 16; step(); return t; };
-    const lib = await fetch(BASE + 'img/trees.json').then((r) => r.json()); this.trees = {};
-    await Promise.all([loadModels(step), ...skies.map(async (k) => { const t = (this.tx['sky_' + k] = await get('sky_' + k, { srgb: false, repeat: false, aniso: 1 })); t.wrapS = THREE.RepeatWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; }), ...img.map(async (f) => { this.tx[f] = await get(f, { srgb: !/^(asphalt|grass|dirt|pave|concrete)_n$/.test(f) }); }), ...kinds.map(async (k) => { const [bin, bark, leaf] = await Promise.all([fetch(BASE + `img/tree_${k}.bin`).then((r) => r.arrayBuffer()).then((b) => (step(), b)), get('bark_' + k), get('leaf_' + k, { repeat: false, aniso: 4 })]); this.trees[k] = this.treeKind(lib[k], bin, bark, leaf); })]);
+    const TL = new THREE.TextureLoader(), get = async (f, o = {}) => { const t = await asset(BASE + 'img/' + f + '.webp', url => TL.loadAsync(url)); if (o.srgb !== false) t.colorSpace = THREE.SRGBColorSpace; if (o.repeat !== false) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = o.aniso ?? 16; step(); return t; };
+    const lib = await data(BASE + 'img/trees.json'); this.trees = {};
+    await Promise.all([loadModels(step), ...skies.map(async (k) => { const t = (this.tx['sky_' + k] = await get('sky_' + k, { srgb: false, repeat: false, aniso: 1 })); t.wrapS = THREE.RepeatWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; }), ...img.map(async (f) => { this.tx[f] = await get(f, { srgb: !/^(asphalt|grass|dirt|pave|concrete)_n$/.test(f) }); }), ...kinds.map(async (k) => { const [bin, bark, leaf] = await Promise.all([data(BASE + `img/tree_${k}.bin`, 'arrayBuffer').then((b) => (step(), b)), get('bark_' + k), get('leaf_' + k, { repeat: false, aniso: 4 })]); this.trees[k] = this.treeKind(lib[k], bin, bark, leaf); })]);
     this.buildSky(); this.buildLights(); this.buildMaterials(); this.buildCar(); this.carG.traverse((q) => { if (q.material && !q.material.isShaderMaterial) q.material = this.still(q.material); }); this.buildRain(); this.buildPost();
   }
   // ---- trees: full models close by, two crossed pictures of the same model further off, painted here when the game loads
@@ -245,7 +247,7 @@ export class World {
   }
   // Paints a tree from the front and from the side into one picture (left half, right half), and which way each spot faces into another.
   portrait(parts, w) {
-    const r = this.r, make = (srgb) => new THREE.WebGLRenderTarget(1024, 640, { samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4, colorSpace: srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace }), out = [make(true), make(false)], sc = [new THREE.Scene(), new THREE.Scene()], cam = new THREE.OrthographicCamera(-w / 2, w / 2, 1.05, 0, 0.1, 10), tone = r.toneMapping, clear = r.getClearColor(new THREE.Color()), ca = r.getClearAlpha();
+    const r = this.r, make = (srgb) => new THREE.WebGLRenderTarget(1024, 640, { samples: this.lite ? 0 : 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4, colorSpace: srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace }), out = [make(true), make(false)], sc = [new THREE.Scene(), new THREE.Scene()], cam = new THREE.OrthographicCamera(-w / 2, w / 2, 1.05, 0, 0.1, 10), tone = r.toneMapping, clear = r.getClearColor(new THREE.Color()), ca = r.getClearAlpha();
     for (const [g, map, color] of parts) { const leaf = !!g.attributes.color, o = { map, color, vertexColors: leaf, alphaTest: leaf ? 0.4 : 0, side: THREE.DoubleSide, toneMapped: false, fog: false }; sc[0].add(new THREE.Mesh(g, new THREE.MeshBasicMaterial(o))); const m = new THREE.MeshBasicMaterial(o); m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvN=normal;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vN;').replace('#include <opaque_fragment>', 'outgoingLight=normalize(vN)*.5+.5;\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'facing'; sc[1].add(new THREE.Mesh(g, m)); }
     r.toneMapping = THREE.NoToneMapping; const sh = r.shadowMap.enabled; r.shadowMap.enabled = false; out.forEach((rt, i) => { r.setClearColor(i ? new THREE.Color(0.5, 0.8, 0.5) : col(0x37461c), 0); r.setRenderTarget(rt); r.clear(); r.autoClear = false; for (const v of [0, 1]) { rt.viewport.set(v * 512, 0, 512, 640); rt.scissor.set(v * 512, 0, 512, 640); rt.scissorTest = true; r.setRenderTarget(rt); cam.position.set(v ? 5 : 0, 0, v ? 0 : 5); cam.rotation.y = v * Math.PI / 2; cam.updateMatrixWorld(); r.render(sc[i], cam); } r.autoClear = true; rt.scissorTest = false; });
     r.setRenderTarget(null); r.toneMapping = tone; r.shadowMap.enabled = sh; r.setClearColor(clear, ca); return out.map((q) => q.texture);
@@ -527,7 +529,7 @@ export class World {
   }
   // ---- final image: water on the windscreen, wiper, glow around lights, film response
   buildPost() {
-    this.rt = new THREE.WebGLRenderTarget(16, 16, { samples: 4, type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.postU = { src: { value: this.rt.texture }, rain: { value: 0 }, t: { value: 0 }, w: { value: 0 }, asp: { value: 1.7 }, bloom: { value: 0.1 }, vel: { value: 0 }, dip: { value: 0 }, sd: { value: 1 }, turn: { value: 0 } };
+    this.rt = new THREE.WebGLRenderTarget(16, 16, { samples: this.lite ? 0 : 4, type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.postU = { src: { value: this.rt.texture }, rain: { value: 0 }, t: { value: 0 }, w: { value: 0 }, asp: { value: 1.7 }, bloom: { value: 0.1 }, vel: { value: 0 }, dip: { value: 0 }, sd: { value: 1 }, turn: { value: 0 } };
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: this.postU, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 uvv; void main(){ uvv=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: `varying vec2 uvv; uniform sampler2D src; uniform float rain,t,w,asp,bloom,vel,dip,sd,turn;
       vec3 h3(vec2 p){ vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); q+=dot(q,q.yxz+33.33); return fract((q.xxy+q.yzz)*q.zyx); }
       // seconds since the blade last passed this point

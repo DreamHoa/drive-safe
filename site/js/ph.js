@@ -25,6 +25,7 @@ import { bends, setWalls, WRAP } from './road.js';
 for (const e of ['rural', 'city']) setWalls(e, 'ph', (s) => wallsPH(e, s));
 import { ENVS, setCountry } from './traffic.js';
 import { loadCars, freeCars, FILES as CARFILES } from './phcars.js';
+import { asset, data } from './assets.js';
 import * as THREE from '../lib/three.module.js';
 import { GLTFLoader } from '../lib/GLTFLoader.js';
 import { MeshoptDecoder } from '../lib/meshopt_decoder.module.js';
@@ -38,8 +39,8 @@ export const FILES = SHEETS.length + GLOW.length + 7 + CARFILES;
 
 function loadPH(tick = () => {}) {
   return (ready ??= (async () => {
-    const TL = new THREE.TextureLoader(), tex = async (n, o = {}) => { const t = await TL.loadAsync(BASE + 'img/ph/' + n + '.webp'); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = o.aniso ?? 8; t.flipY = !o.sheet; TX[n] = t; tick(); }, json = (f) => fetch(BASE + f).then((r) => { if (!r.ok) throw new Error(f); return r.json(); });
-    const model = async () => { const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(BASE + 'models/ph/ph.glb'); g.scene.updateMatrixWorld(true); g.scene.traverse((o) => { if (!o.isMesh) return; const q = new THREE.BufferGeometry(); q.setIndex(o.geometry.index); for (const k of ['position', 'normal', 'uv']) { const a = o.geometry.attributes[k], f = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let j = 0; j < a.itemSize; j++) f[i * a.itemSize + j] = a.getComponent(i, j); q.setAttribute(k, new THREE.BufferAttribute(f, a.itemSize)); } q.applyMatrix4(o.matrixWorld); if (o.name === 'billboard') trim(q, -13); if (PLOT[o.name]) { const [, x, y, turn, W, H] = PLOT[o.name], uv = q.attributes.uv; for (let i = 0; i < uv.count; i++) { const u = uv.getX(i), v = uv.getY(i); uv.setXY(i, x + W * (turn ? v : u), y + H * (turn ? 1 - u : v)); } } GEO[o.name] = q; }); tick(); };
+    const TL = new THREE.TextureLoader(), tex = async (n, o = {}) => { const t = await asset(BASE + 'img/ph/' + n + '.webp', url => TL.loadAsync(url)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = o.aniso ?? 8; t.flipY = !o.sheet; TX[n] = t; tick(); }, json = (f) => data(BASE + f);
+    const model = async () => { const g = await asset(BASE + 'models/ph/ph.glb', url => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url)); g.scene.updateMatrixWorld(true); g.scene.traverse((o) => { if (!o.isMesh) return; const q = new THREE.BufferGeometry(); q.setIndex(o.geometry.index); for (const k of ['position', 'normal', 'uv']) { const a = o.geometry.attributes[k], f = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let j = 0; j < a.itemSize; j++) f[i * a.itemSize + j] = a.getComponent(i, j); q.setAttribute(k, new THREE.BufferAttribute(f, a.itemSize)); } q.applyMatrix4(o.matrixWorld); if (o.name === 'billboard') trim(q, -13); if (PLOT[o.name]) { const [, x, y, turn, W, H] = PLOT[o.name], uv = q.attributes.uv; for (let i = 0; i < uv.count; i++) { const u = uv.getX(i), v = uv.getY(i); uv.setXY(i, x + W * (turn ? v : u), y + H * (turn ? 1 - u : v)); } } GEO[o.name] = q; }); tick(); };
     const plan = json('img/ph/atlas.json').then((j) => { PLOT = j; tick(); }); await Promise.all([loadCars(tick), plan.then(model), json('models/ph/ph.json').then((j) => { SLOT = j; tick(); }), json('img/ph/signs.json').then((j) => { SIGN = j; tick(); }), ...SHEETS.map((n) => tex(n, { sheet: 1 })), ...GLOW.map((n) => tex(n + '_e', { aniso: 2, sheet: 1 })), tex('shop'), tex('road'), tex('leaves', { aniso: 4 })]);
   })());
 }

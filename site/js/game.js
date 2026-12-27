@@ -6,6 +6,7 @@ import { curve, nextBend } from './road.js';
 import { World } from './world.js';
 import { recover, roadHere } from './network-drive.js';
 import { networkHUD, overview } from './network-hud.js';
+import { failed } from './startup.js';
 import { Sound } from './sound.js';
 
 const $ = (id) => document.getElementById(id), KEY = 'drive-safe-v3';
@@ -17,6 +18,8 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)], kmh = (v) => Math.r
 const CHOICES = { env: ['any', 'hwy', 'city', 'rural'], look: ['any', 'day', 'overcast', 'rain', 'dusk', 'night', 'fog'], level: ['natural', 'max', 'hell'], side: ['R', 'L'], country: ['cn', 'ph'] };
 const opt = { env: 'any', look: 'any', level: 'max', side: 'R', country: 'cn', gap: true, mirror: true, sound: true, lite: false };
 for (const k in opt) { const v = store.opt?.[k]; if (k in CHOICES ? CHOICES[k].includes(v) : typeof v === 'boolean') opt[k] = v; }
+
+if (new URLSearchParams(location.search).get('lite') === '1') opt.lite = true;
 
 const THING = {
   person: '行人', child: '孩子', dog: '动物', cow: '牛', goat: '羊', ball: '皮球', scooter: '电动车', moto: '摩托车', motorcycle: '摩托车', bike: '自行车', bicycle: '自行车', cyclist: '自行车', tricycle: '三轮车', tractor: '农用车', jeepney: '载客车', ambulance: '救护车', truck: '货车', flatbed: '货车', bus: '公交车',
@@ -399,7 +402,10 @@ function practice(filter) {
 function list() { practice('all'); mode = 'list'; show('list'); }
 $('filters').addEventListener('click', (e) => { const f = e.target.dataset.filter; if (f) practice(f); }); $('l-home').onclick = () => menu();
 $('l-body').addEventListener('click', (e) => { const b = e.target.closest('[data-run]'); if (b) begin(b.dataset.run); });
-const begin = async (id, network = false) => { if (fetching) { mode = 'load'; $('l-msg').textContent = `正在下载${LANDS[opt.country]}的道路…`; show('load'); await fetching; } startTrip(id, network); }; $('go').onclick = () => begin(null);
+const begin = async (id, network = false) => { if (fetching) { mode = 'load'; $('l-msg').textContent = `正在下载${LANDS[opt.country]}的道路…`; show('load'); await fetching; }
+  try { startTrip(id, network); }
+  catch (error) { mode = 'load'; show('load'); failed(network ? '连续路网创建失败' : '驾驶场景创建失败', error); }
+}; $('go').onclick = () => begin(null);
 $('free-road').onclick = () => begin(null, true);
 function resetPosition() {
   if (mode !== 'run' || S.env !== 'network' || S.hit) return;
@@ -509,15 +515,49 @@ function frame(stamp) {
   if (mode === 'run') { slow += stamp - (frame.p || stamp); if (++frames === 45) { const ms = slow / 45; if (ms > 22 && world.quality > 0.4) { world.quality *= 0.8; world.resize(innerWidth, innerHeight); } else if (ms > 30 && !world.lite) world.lite = true; frames = slow = 0; } } frame.p = stamp; // before drawing: a new size empties the picture
   world.sync(S, dt, time); world.render();
 }
-addEventListener('resize', () => world && world.resize(innerWidth, innerHeight));
+addEventListener('resize', () => world?.rt && world.resize(innerWidth, innerHeight));
 
 const wait = () => new Promise((r) => setTimeout(r, 30)), bar = (p) => ($('l-bar').style.width = p + '%');
 async function boot() {
+  const canvas = $('c');
+  let stage = '读取设置失败', contextError = '';
+  const recordError = e => { contextError = e.statusMessage || '浏览器未提供 WebGL 2 上下文'; };
   try {
-    paintOpts(); await wait(); world = new World($('c')); world.calm = matchMedia('(prefers-reduced-motion:reduce)').matches; await world.load((k) => bar(4 + k * 70)); setLite(); if (!lands()) opt.country = 'cn'; else if (opt.country !== 'cn') { $('l-msg').textContent = `正在下载${LANDS[opt.country]}的道路…`; try { await fetchLand(opt.country, (k) => bar(k * 100)); } catch (e) { console.warn('country', e); opt.country = 'cn'; } } paintOpts();
-    $('l-msg').textContent = '正在铺设道路…'; for (const [e, p] of [['city', 82], ['rural', 90], ['hwy', 97]]) { await wait(); scene(e, 'day', 'R'); bar(p); }
-    menu(); requestAnimationFrame(frame);
-  } catch (e) { console.error(e); $('l-msg').textContent = '这个浏览器没能启动 3D 画面。请换用新版 Chrome 或 Edge，并确认已开启硬件加速。'; $('l-track').hidden = true; }
+    paintOpts();
+    await wait();
+    stage = '初始化 3D 画面失败';
+    canvas.addEventListener('webglcontextcreationerror', recordError);
+    world = new World(canvas, opt.lite);
+    world.calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+    stage = '加载模型和贴图失败';
+    await world.load(k => bar(4 + k * 70));
+    stage = '准备驾驶场景失败';
+    setLite();
+    if (!lands()) opt.country = 'cn';
+    else if (opt.country !== 'cn') {
+      $('l-msg').textContent = `正在下载${LANDS[opt.country]}的道路…`;
+      try { await fetchLand(opt.country, k => bar(k * 100)); }
+      catch (e) { console.warn('country', e); opt.country = 'cn'; }
+    }
+    paintOpts();
+    $('l-msg').textContent = '正在铺设道路…';
+    // On smaller GPUs build only the current scene. setScene caches the rest on demand.
+    if (!opt.lite) for (const [env, p] of [['city', 82], ['rural', 90], ['hwy', 97]]) {
+      await wait();
+      scene(env, 'day', 'R');
+      bar(p);
+    }
+    if (world.r.getContext().isContextLost()) throw new Error('加载期间 WebGL 2 上下文丢失');
+    menu();
+    requestAnimationFrame(frame);
+  } catch (error) {
+    mode = 'load';
+    show('load');
+    if (!world && contextError) failed('无法启动 WebGL 2', contextError);
+    else failed(stage, error);
+  } finally {
+    canvas.removeEventListener('webglcontextcreationerror', recordError);
+  }
 }
 boot();
 export const debug = { get S() { return S; }, get mode() { return mode; }, get trip() { return trip; }, get world() { return world; }, get input() { return inp; }, get opt() { return opt; }, snd, trace, setOpt, input, advance, startTrip, go, journey, hud, crashed, replay, play, think, kept, film, get rp() { return rp; }, get land() { return land; } };
