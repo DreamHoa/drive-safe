@@ -25,16 +25,16 @@ function carSpace(sh, u) {
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vCar, vCarN; uniform float uDirt; uniform vec4 uCar;${NOISE}`);
 }
 // Shade baked into the mesh: _ao.x = how open the place is (gaps, wheel wells, cabin), _ao.y = metal (only used by mixMat)
-const SHADE = `
-  { float ao = clamp(vAO.x * 1.22, 0., 1.); ao = mix(ao, ao * ao, .45); reflectedLight.indirectDiffuse *= ao; float so = clamp(pow(saturate(dot(geometryNormal, geometryViewDir)) + ao, exp2(-16. * material.roughness - 1.)) - 1. + ao, 0., 1.);
+const SHADE = (k) => `
+  { float ao = clamp(vAO.x * ${k}, 0., 1.); ao = mix(ao, ao * ao, .45); reflectedLight.indirectDiffuse *= ao; float so = clamp(pow(saturate(dot(geometryNormal, geometryViewDir)) + ao, exp2(-16. * material.roughness - 1.)) - 1. + ao, 0., 1.);
     reflectedLight.indirectSpecular *= so; reflectedLight.directDiffuse *= smoothstep(0., .22, ao); reflectedLight.directSpecular *= smoothstep(.05, .3, ao);
     #ifdef USE_CLEARCOAT
     clearcoatSpecularIndirect *= smoothstep(.04, .42, ao);
     #endif
   }`;
-function shaded(sh) {
+function shaded(sh, k = '1.22') { // paint takes a bigger k: only deep gaps go dark, or pale cars look smudged
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 _ao; varying vec2 vAO;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAO = _ao;');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vAO;').replace('#include <aomap_fragment>', '#include <aomap_fragment>' + SHADE);
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vAO;').replace('#include <aomap_fragment>', '#include <aomap_fragment>' + SHADE(k));
 }
 const put = (sh, chunk, code) => { sh.fragmentShader = sh.fragmentShader.replace(`#include <${chunk}>`, code); };
 
@@ -57,7 +57,7 @@ export function carPaint(color, o = {}) {
     put(sh, 'clearcoat_normal_fragment_maps', `#include <clearcoat_normal_fragment_maps>
       { vec3 w = vec3(cNoise(vCar * 11.), cNoise(vCar * 11. + 19.), cNoise(vCar * 11. + 41.)) - .5; clearcoatNormal = normalize(clearcoatNormal + w * .012); }`);
     put(sh, 'lights_physical_fragment', '#include <lights_physical_fragment>\nmaterial.clearcoat *= 1. - min(1., dirtA * 1.15); material.clearcoatRoughness = mix(material.clearcoatRoughness, .35, min(1., dirtA * 2.));');
-    if (o.vao) shaded(sh);
+    if (o.vao) shaded(sh, '1.75');
   };
   m.customProgramCacheKey = () => 'carpaint' + old + !!o.vao; paints.set(key, m); return m;
 }
