@@ -67,7 +67,8 @@ const right = (S, s) => Math.min(bendSpeed(S.env, S.country, s), ENVS[S.env].lim
 function blind(S, x, from, to, most, win = 26) {
   const best = []; for (const b of bends(S.env, S.country)) { if (b.r > 380) continue; const d0 = ((b.s - S.ego.s) % 16800 + 16800) % 16800, d1 = d0 + b.end - b.s + 45; if (d0 > to || d1 < from) continue;
     for (let d = Math.max(from, d0 + 15); d < Math.min(to, d1); d += 8) { const D = Math.min(reveal(S, S.ego.s + d, x), most), need = halt(S, right(S, S.ego.s + d - D)); if (D >= need + 2 && D < need + win) best.push([D - need, d]); } }
-  return best.length ? pick(S, best.sort((a, b) => a[0] - b[0]).slice(0, 2))[1] : undefined; // the tightest ones: where the bend really hides something
+  if (!best.length) return; best.sort((a, b) => a[0] - b[0]); if (win < 30 && best[0][0] > (S.country === 'ph' ? 12 : 22) && rnd(S) < 0.96) return; // wait a few seconds for a place where the bend really hides something
+  return pick(S, best.filter((q, i) => i < 2 && q[0] < best[0][0] + 8))[1];
 }
 // Something slow that is meant to be met behind a bend stays put, out of sight, until the player is about to see it.
 const wake = (S, E, a) => { if (!E.nap || (gapTo(S, a) > E.nap + 12 && !inSight(S, a))) return; E.nap = 0; Object.assign(a, { role: 'traffic', u: a.v0 }); };

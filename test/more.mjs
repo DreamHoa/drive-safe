@@ -7,6 +7,7 @@
 //       bend still hid it (must be 0); why lists every crash with its seed
 //   node test/more.mjs bends [runs] [id,id…]   things behind bends: same attentive driver (1.2 s, only brakes) taking the bends at the easy speed,
 //       a third faster, at 1.7 times that speed (and 1.4 times the limit), and the same with 1.9 s reaction: the first must have time, the last must not
+//       刹得住的最高: from that distance, with that reaction and full brakes, the highest speed (km/h) that still stops short of something standing there
 //   node test/more.mjs wx [runs] [id,id…]   things lying on the road, every kind of weather, driving at the speed limit
 import { setCountry, dirOf } from '../site/js/traffic.js';
 import { ENVS, LOOKS, byId, laneOf, laneFree, me, gapTo } from '../site/js/sim.js';
@@ -60,7 +61,7 @@ if (what === 'wx') {
   console.log(Object.entries(sum).map(([k, [c, n]]) => `${LOOKS[k].name} ${c}/${n}`).join('  '));
 } else if (what === 'bends') {
   for (const id of (process.argv[4] || 'bend_stop,bend_walk,curve_line,slow_farm').split(',')) for (const env of byId[id].env.filter((q) => fits(byId[id], q))) for (const look of ['day', 'rain', 'night']) {
-    const row = [[1, 1.2], [1.33, 1.2], [1.7, 1.2], [1.7, 1.9]].map(([k, r]) => { let n = 0, c = 0, g = 0, v = 0, o = 0; for (let i = 1; i <= N; i++) { const { S } = drive({ env, country, only: id, look, seed: i * 31 + 5, speed: ENVS[env].limit * (look === 'rain' ? 0.82 : 1) * (1 + (k - 1) * 0.6), bend: k, head: 2, r, looks: true, wander: 14, time: 60, straight: true, each: (S, M) => { answer(k > 1 && id === 'curve_line' ? 1e9 : r)(S, M); honest(S); } }); for (const e of S.done) if (e.id) { n++; g += e.gap0; v += e.v0 * 3.6; if (e.how === 'crash' && !S.hit.rear) c++; } else o++; } return `${(c + '/' + n).padEnd(5)} (${(g / Math.max(n, 1)).toFixed(0)} 米、${(v / Math.max(n, 1)).toFixed(0)} km/h${o ? `，其他 ${o}` : ''})`; });
+    const row = [[1, 1.2], [1.33, 1.2], [1.7, 1.2], [1.7, 1.9]].map(([k, r]) => { let n = 0, c = 0, g = 0, v = 0, o = 0, vm = 0; for (let i = 1; i <= N; i++) { const { S } = drive({ env, country, only: id, look, seed: i * 31 + 5, speed: ENVS[env].limit * (look === 'rain' ? 0.82 : 1) * (1 + (k - 1) * 0.6), bend: k, head: 2, r, looks: true, wander: 14, time: 60, straight: true, each: (S, M) => { answer(k > 1 && id === 'curve_line' ? 1e9 : r)(S, M); honest(S); } }); for (const e of S.done) if (e.id) { n++; g += e.gap0; v += e.v0 * 3.6; const b = 2 * S.mu * 9.81 * 0.95; vm += 3.6 * (Math.sqrt((r * b) ** 2 / 4 + b * Math.max(e.gap0 - 2, 0)) - (r * b) / 2); if (e.how === 'crash' && !S.hit.rear) c++; } else o++; } return `${(c + '/' + n).padEnd(5)} (${(g / Math.max(n, 1)).toFixed(0)} 米、${(v / Math.max(n, 1)).toFixed(0)} km/h，刹得住的最高 ${(vm / Math.max(n, 1)).toFixed(0)}${o ? `，其他 ${o}` : ''})`; });
     console.log(`${country} ${env.padEnd(5)} ${id.padEnd(11)} ${LOOKS[look].name}  弯道车速 ${row[0]}  快三成 ${row[1]}  快七成 ${row[2]}  快七成又慢半拍 ${row[3]}`);
   }
 } else for (const d of MORE) for (const env of d.env) {
