@@ -15,3 +15,5 @@ declare -A P=(
 )
 notes() { echo "交接/任务书/$1.md 交接/计划/$1.md 交接/记录/$1.md 交接/草稿/$1"; }
 TRAILER="Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
+[ -s .git/ds-trailer ] && TRAILER+=$'\n'$(cat .git/ds-trailer) # extra lines of this session, not in the repository
+true
