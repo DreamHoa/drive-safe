@@ -64,9 +64,9 @@ export const inSight = (S, a) => sight(S, a.s - (a.l / 2) * Math.sign(a.s - S.eg
 // The speed for the bend in front of someone at s, and the metres that driver needs to come to a stop from it.
 const right = (S, s) => Math.min(bendSpeed(S.env, S.country, s), ENVS[S.env].limit * KMH) * (S.mu < 0.7 ? 0.9 : 1), halt = (S, v) => v * 1.45 + (v * v) / (2 * Math.min(0.7 * S.mu * G, 6)) + 5;
 // A place in or just after a sharp bend that comes into view late: in time for the proper speed, too late for a much higher one.
-function blind(S, x, from, to, most) {
+function blind(S, x, from, to, most, win = 26) {
   const best = []; for (const b of bends(S.env, S.country)) { if (b.r > 380) continue; const d0 = ((b.s - S.ego.s) % 16800 + 16800) % 16800, d1 = d0 + b.end - b.s + 45; if (d0 > to || d1 < from) continue;
-    for (let d = Math.max(from, d0 + 15); d < Math.min(to, d1); d += 8) { const D = Math.min(reveal(S, S.ego.s + d, x), most), need = halt(S, right(S, S.ego.s + d - D)); if (D >= need + 2 && D < need + 26) best.push([D - need, d]); } }
+    for (let d = Math.max(from, d0 + 15); d < Math.min(to, d1); d += 8) { const D = Math.min(reveal(S, S.ego.s + d, x), most), need = halt(S, right(S, S.ego.s + d - D)); if (D >= need + 2 && D < need + win) best.push([D - need, d]); } }
   return best.length ? pick(S, best.sort((a, b) => a[0] - b[0]).slice(0, 2))[1] : undefined; // the tightest ones: where the bend really hides something
 }
 // Something slow that is meant to be met behind a bend stays put, out of sight, until the player is about to see it.
@@ -467,7 +467,7 @@ export const MORE = [
     id: 'slow_farm', clear: 1, env: ['rural'], stage: moveOn, name: '前面有慢吞吞的农用车',
     tip: '路上有泥、有慢行标志，前面多半有拖拉机。它只有二十来公里的时速，看起来不远，其实接近得很快。先降到它的速度，等视线好、对向没车再超。',
     arm(S, E) {
-      const e = S.ego, f = leader(S); if (e.v < 9 || (f && f.gap < 55) || S.actors.some((a) => a.kind === 'tractor')) return false; drop(S, 0, 140); S.hold = { x: 0 }; const u = range(S, 4.2, 6), m = blind(S, 0.15, 235, 370, shows(S, 1)), D = m || 245; if (m) E.nap = reveal(S, e.s + m, 0); // behind the next bend if there is one
+      const e = S.ego, f = leader(S); if (e.v < 9 || (f && f.gap < 55) || S.actors.some((a) => a.kind === 'tractor')) return false; const m = blind(S, 0.15, 235, 370, shows(S, 1), 50); if (!m && rnd(S) < 0.985) return false; drop(S, 0, 140); S.hold = { x: 0 }; const u = range(S, 4.2, 6), D = m || 245; if (m) E.nap = reveal(S, e.s + m, 0); // behind the next bend; on a long straight stretch without one
       E.a = add(S, { kind: 'tractor', x: 0.15, lane: 0, s: e.s + D, u: m ? 0 : u, v0: u, T: 1.6, big: true, role: m ? 'static' : 'traffic', script: 1, think: 9, fx: 'aside', ax: way(S).maxX - 0.25 }).id; put(S, 'mud', 0.2, e.s + D - 40, {}); put(S, 'sign', way(S).maxX - 0.3, e.s + D - 75, { sign: 'farm' });
     },
     tick(S, E, tt) { const t = byID(S, E.a); if (!t) return cancel(S); wake(S, E, t); if (E.onset === null) { const f = leader(S), a = f && f.a.s < t.s ? f.a : t, cl = Math.max(0, S.ego.v - a.u); if (gapTo(S, a) < Math.max(cl * 3.4 + (cl * cl) / 14 + 8, 30) * (E.vary ??= range(S, 0.95, 1.3)) && inSight(S, a)) { if (cl > 2.5) live(S, E, ...(a === t ? [t] : [a, t])); else if (gapTo(S, t) < 25) cancel(S); } else if (tt > 45) cancel(S); } },
