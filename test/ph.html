@@ -15,7 +15,7 @@ window.shot = (o) => {
   const S = { env, look, side: 'R', ego, actors, t: 20, hit: null }; w.mirrorOn = o.mirror !== false; w.calm = true; w.resize(innerWidth, innerHeight); w.setScene(env, look, 'R', PH ? 'ph' : undefined); w.headTarget = o.head || 0;
   for (let k = 0; k < 40; k++) w.sync(S, 1 / 60, 20 + k / 60);
   const calls = [], tris = [];
-  if (o.free) { const [x, y, a, yaw = 0, pitch = 0, fov = 50] = o.free, C = w.cam; w.sync(S, 1 / 60, 21); w.mirrorOn = false; C.position.set(x, y, -s0 - a); C.rotation.set(pitch, yaw, 0); C.fov = fov; C.updateProjectionMatrix(); const v = w.carG.visible; w.hood && (w.carG.scale.setScalar(0.0001)); w.fx.uReflOn.value = 0; w.draw(C, w.rt, 0); w.r.setRenderTarget(null); w.r.render(w.pscene, w.pcam); w.carG.scale.setScalar(1); }
+  if (o.free) { const [x, y, a, yaw = 0, pitch = 0, fov = 50] = o.free, C = w.cam; w.render(); w.sync(S, 1 / 60, 21); w.mirrorOn = false; C.position.set(x, y, -s0 - a); C.rotation.set(pitch, yaw, 0); C.fov = fov; C.updateProjectionMatrix(); const v = w.carG.visible; w.hood && (w.carG.scale.setScalar(0.0001)); w.fx.uReflOn.value = 0; w.draw(C, w.rt, 0); w.r.setRenderTarget(null); w.r.render(w.pscene, w.pcam); w.carG.scale.setScalar(1); }
   else for (let k = 0; k < (o.frames || 3); k++) { w.render(); calls.push(w.r.info.render.calls); tris.push(w.r.info.render.triangles); }
   return { calls, tris };
 };
