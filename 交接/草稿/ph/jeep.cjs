@@ -4,7 +4,7 @@ const { chromium } = require('playwright'), http = require('http'), fs = require
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.glb': 'model/gltf-binary' };
 const srv = http.createServer((q, r) => fs.readFile(path.join(ROOT, decodeURIComponent(q.url.split('?')[0])), (e, b) => (e ? r.writeHead(404).end() : r.writeHead(200, { 'content-type': T[path.extname(q.url.split('?')[0])] || 'application/octet-stream' }).end(b))));
 (async () => {
-  await new Promise((r) => srv.listen(PORT, r)); fs.mkdirSync(out, { recursive: true }); const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 960, height: 540 } });
+  await new Promise((r) => srv.listen(PORT, r)); fs.mkdirSync(out, { recursive: true }); const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: +(process.env.W || 960), height: +(process.env.H || 540) } });
   p.setDefaultTimeout(300000); p.on('pageerror', (e) => console.log('PAGE ERROR', e.message)); await p.goto(`http://localhost:${PORT}/${encodeURIComponent('交接')}/${encodeURIComponent('草稿')}/ph/jeep.html`); await p.waitForFunction('window.ready', null, { timeout: 300000 });
   if (process.env.REAL) for (const [n, o] of Object.entries(JSON.parse(process.env.REAL))) { console.log(n, await p.evaluate((q) => real(q), o)); await p.screenshot({ path: path.join(out, n + '.png'), timeout: 180000 }); }
   else for (const run of runs) { const [env, look, seed] = run.split(':');
