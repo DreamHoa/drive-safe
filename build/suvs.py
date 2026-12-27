@@ -7,7 +7,7 @@ ps = load(src); mn = np.min([bb(p)[0] for p in ps], 0); mx = np.max([bb(p)[1] fo
 MAT = dict(varnish='paint', glass='glass', black_plastic='trim', chrome='chrome', metal='silver', metal_dark='disc', wheel_rubber='tyre', brakes='caliper', sits_leather='seat', interior='int', panel='int', front_lamps='head', brakelights_red='redin', back_blinkers='ind', blinker_lamps='ind', rearlights_white='refl', mirror_left='refl', mirror_right='refl')
 # boxes (x0, x1, y0, y1, z0, z1) of pieces to leave out, x counted without sign: badges, plates
 CUT = [('chrome|black_pl', (0, .18, .77, .92, -2.53, -2.37)), ('chrome', (0, .13, 1.0, 1.1, 2.4, 2.5)), ('black_pl', (0, .27, .82, .95, 2.38, 2.45)), ('metal|chrome|black_pl', (.5, .8, .3, .45, 2.1, 2.46)), ('metal|black_pl', (0, .56, .46, .97, -2.54, -2.3)), ('chrome|metal', (.55, .67, 1.62, 1.75, -.2, 1.7))] if EV else \
-      [('chrome|black_pl', (0, .1, .74, .86, -2.25, -2.1)), ('chrome', (0, .08, 1.05, 1.15, 2.2, 2.25)), ('black_pl', (0, .27, .38, .51, -2.25, -2.15)), ('black_pl', (0, .27, .67, .8, 2.15, 2.25))]
+      [('chrome|black_pl', (0, .1, .74, .86, -2.25, -2.1)), ('chrome', (0, .08, 1.05, 1.15, 2.2, 2.25)), ('varnish', (0, .1, 1.04, 1.16, 2.2, 2.23)), ('black_pl', (0, .27, .38, .51, -2.25, -2.15)), ('black_pl', (0, .27, .67, .8, 2.15, 2.25))]
 inb = lambda a, b, k: a[0] * 0 + max(abs(a[0]), abs(b[0])) <= k[1] and (min(abs(a[0]), abs(b[0])) >= k[0] or a[0] * b[0] < 0) and a[1] >= k[2] and b[1] <= k[3] and a[2] >= k[4] and b[2] <= k[5]
 body, wheel, lamp, ax = [], [], dict(tail=[], brake=[], ind=[], head=[], drl=[]), {}
 for p in ps:

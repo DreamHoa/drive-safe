@@ -1,0 +1,37 @@
+# Mid-size petrol saloon. Based on "Volvo S90 Recharge (Free)" by lazercar (CC BY); emblems, lettering, camera and most of
+# the cabin detail are left out, lamps sorted for the game.   psedan.py -- <source.glb> <seats.pkl> <work dir> [look]
+import sys, os, re, pickle; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from carkit import *
+src, seats, work, *opt = argv(); LEN = 4.96
+ps = load(src); mn = np.min([bb(p)[0] for p in ps], 0); mx = np.max([bb(p)[1] for p in ps], 0); c = (mn + mx) / 2; c[1] = mn[1]; s = LEN / (mx - mn)[2]; ps = [xform(p, R4(math.pi, 'Y') @ S4(s) @ T4(*-c)) for p in ps]
+DROP = r'Emblem|Lettering|Logo|FrontCamera|null|\.001$|CenterConsole|Plane\.0|Shifter|Dashboard|Glovebox|Knobs|Vents|Seat|Speedo|Stalks|Steering|Pedal|Carpet|InfoT|CeilingC|PlasticTrim|Rearview|SunRoofFrame|Taillight glass_Glass_0|MIrror_Glass|MIrror_Plastic|Bumper Front_Plastic|Glass Runninglight_Glass h|Lightbulb|Misc Headlight|Emitters|Wheelhub|Exhaust System_tail|Door Rear_Plastic|Door Front_Plastic|Caliper .._(Plastic|Metal)'
+MAT = [('Glass Runninglight', 'DRL'), ('Reflector Highbeam|Reflector Headlight', 'HEAD'), ('MainReflectors|Reflector TrunkTail', 'TAIL'), ('Reflector 2 Taillight|Reflector 3 Tail|Reflector 2 Trunk', 'BRAKE'), ('Turn signal|Side Diffuser|Turnsignal_turnsignal', 'IND'), ('Glass Headlight_Black|Emblem', 'gloss'), ('Taillight glass', 'coverr'), ('Glass headl|Glass_headl|heaxagon', 'cover'), ('Diffuser|Translucent|ReverseLight', 'refl'), ('Headlight|Runninglight|Reflector', 'lampin'), ('Taillight|Trunktail|TrunkTail', 'lampin'),
+       ('Car Paint|Car_Paint', 'paint'), ('Windsheild Rear _Glass|RearDoorGlass|QuarterpanelGlass|SunRoof_', 'glassd'), ('Windsheild _Glass|FrontDoorGlass', 'glass'), ('MIrrorTurn|MirrorTurn', 'gloss'), ('Grille_Black Glossy', 'trim'), ('Black Glossy|Black_Glossy', 'gloss'), ('Tire', 'tyre'), ('Rim', 'rim'), ('Brake Disc', 'disc'), ('caliper|Caliper', 'caliper'), ('Foglight Reflector', 'redrefl'), ('Chrome', 'chrome'), ('Shell_Shell|Floor|RearShelf', 'int'), ('Underbody', 'under'), ('rubber|Plastic|Wiper|Leaf|Metal|Exhaust', 'trim'), ('Foglight', 'cover')]
+body, wheel, lamp, ax = [], [], dict(tail=[], brake=[], ind=[], head=[], drl=[]), {}
+for p in ps:
+    m = re.match(r'Tire (..)_', p['name'])
+    if m: a, b = bb(p); ax[m[1]] = [float((a[i] + b[i]) / 2) for i in range(3)]
+wheels = [ax[k] for k in ('FL', 'FR', 'RL', 'RR')]; assert wheels[0][0] < 0 and wheels[0][2] < 0, wheels
+for p in ps:
+    n = p['name']
+    if re.search(DROP, n): continue
+    t = next((v for k, v in MAT if re.search(k, n)), None)
+    if t is None: print('left out', n, p['mat']); continue
+    if re.search(r'(Tire|Rim|Rim Bolts?|Brake Disc) (FL|FR|RL|RR)', n):
+        if ' FL_' in n: wheel.append(dict(xform(p, T4(*[-v for v in wheels[0]])), mat=t))
+        continue
+    if t == 'redrefl': a = bb(p); t = 'refl' if a[1][2] < 0 else t
+    if t.isupper(): lamp[t.lower()].append(dict(p, mat=t.lower())); continue
+    body.append(dict(p, mat=t))
+rear = bvh([p for p in body if p['mat'] == 'paint' and bb(p)[1][2] > 2]); body += both(ribbon(rear, np.linspace(.60, .80, 16), .36, .028, -.002, 'redrefl'))
+lamp['brake'].append(xform(box((.34, .012, .014), (0, 0, 0), 'brake', .002), T4(0, 1.315, 1.24)))
+S = pickle.load(open(seats, 'rb')); body += [S['seatF'], xform(S['seatF'], S4(-1, 1, 1)), S['seatR'], S['dash'], S['wheel'], S['column'], S['mirror']] + driver(-.40, .50, -.12, .30)
+sheet = body + [xform(q, T4(*w) @ R4(math.pi if w[0] > 0 else 0, 'Y')) for w in wheels for q in wheel] + sum(lamp.values(), [])
+if 'look' in opt: look(sheet, f'{work}/look_psedan', '1.9,1.4,6.6,70,.1,.72,2|0,1.25,9,85,0,.7,0|-2.6,1.2,-5.2,55,0,.6,-1.2|-7.2,1.1,.2,48,0,.65,0', 1000, 600, 10); sys.exit()
+bake_ao(sheet); k = len(body)
+for q, w in zip(wheel, sheet[k + 2 * len(wheel):k + 3 * len(wheel)]): q['A'] = w['A']
+W, H = 1.88, 1.42; sh = bake_shadow(sheet, W, LEN, f'{work}/psedan_shadow.png'); write(f'{work}/psedan_raw.glb', dict(body=body, wheel=wheel, **lamp))
+json.dump(dict(meta=dict(l=LEN, w=W, h=H, wheels=[[round(v, 3) for v in w] for w in wheels], plate=[0, .72, 2.4], plateF=[0, .40, -2.45], tail=[.68, .84, 2.2], head=[.72, .72, -2.15]), shadow=sh,
+    hi={'paint': 27000, 'glass': 1200, 'glassd': 1800, 'cover': 1600, 'coverr': 2400, 'lampin': 5000, 'refl': 1500, 'trim': 9000, 'gloss': 4000, 'chrome': 4500, 'int': 4000, 'seat': 5000, 'under': 700, 'w:rim': 4200, 'w:tyre': 1500, 'w:disc': 700, '*': 1200},
+    mid={'paint': 7000, 'glass': 400, 'glassd': 400, 'cover': 200, 'coverr': 500, 'lampin': 500, 'trim': 1700, 'gloss': 500, 'chrome': 900, 'int': 500, 'seat': 600, 'under': 150, 'w:rim': 600, 'w:tyre': 260, '*': 200},
+    lo={'paint': 1200, 'glass': 100, 'glassd': 100, 'coverr': 80, 'trim': 260, 'gloss': 80, 'chrome': 100, 'under': 60, 'int': 60, 'seat': 60, 'lampin': 40, 'w:rim': 60, 'w:tyre': 60}, lamps=dict(tail=900, brake=900, ind=400, head=700, drl=500)), open(f'{work}/psedan.json', 'w'))
