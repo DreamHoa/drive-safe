@@ -5,7 +5,7 @@
 // arm(S, E): set it up from the traffic that is there now, return false if it does not fit.
 // tick(S, E, tt): tt counts from arming. live(S, E, actor) marks the moment the danger is visible.
 import { G, KMH, EGO } from './ego.js';
-import { ENVS, CROSS, carKind, fastKind, add, byID, gapTo, gapBehind, shift, laneOf, dirOf, ahead, leader, chaser, laneFree, freeSide, me, seen, rnd, range, pick, clamp } from './traffic.js';
+import { ENVS, rushing, CROSS, carKind, fastKind, add, byID, gapTo, gapBehind, shift, laneOf, dirOf, ahead, leader, chaser, laneFree, freeSide, me, seen, rnd, range, pick, clamp } from './traffic.js';
 import { MORE, victim } from './events-more.js'; // circular: use victim only inside functions
 
 export function live(S, E, ...as) {
@@ -243,7 +243,7 @@ export const EVENTS = [
     tip: '每隔几秒扫一眼后视镜。后面的车灯迅速变大，就先看右侧，有空位马上让开；没有空位就稳住车速和方向，不要急刹。',
     arm(S, E) {
       const e = S.ego; if (e.v < 14 || e.v > 160 * KMH) return false; const x = laneOf(S, e.x), wet = S.look === 'fog' ? 0.72 : S.look === 'rain' ? 0.88 : 1;
-      if (Math.abs(e.x - x) > 0.8) return false; const u = Math.max(e.v + 9, Math.min(range(S, 150, 182) * KMH * wet, e.v + 21));
+      if (Math.abs(e.x - x) > 0.8) return false; const u = Math.max(e.v + 9, Math.min(range(S, ...rushing()) * KMH * wet, e.v + 21));
       // someone quick is already on the way up? then it is that car; otherwise a new one comes into view, and those in between let it by
       const o = { u, v0: u, T: 0.8, close: true, script: 1, force: 0, rush: 1, think: 9, pace: 0 }, far = Math.max(165, (u - e.v) * 9), c = S.actors.find((q) => free(q) && q.u > e.v + 9 && Math.abs(q.x - x) < 1.9 && gapBehind(S, q) > 90 && gapBehind(S, q) < 260), back = c ? gapBehind(S, c) : far + 30;
       const mid = S.actors.filter((q) => q !== c && q.role === 'traffic' && dirOf(q) > 0 && Math.abs(q.x - x) < 2 && gapBehind(S, q) > -3 && gapBehind(S, q) < back); if (mid.some((q) => q.script || q.lat)) return false;

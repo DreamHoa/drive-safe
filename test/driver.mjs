@@ -3,7 +3,7 @@
 // straight (only ever brakes for a danger, never steers round it).
 import { createDrive, step, leader, chaser, laneFree, laneOf, halfW, freeSide, me, byId, ENVS, KMH, G, gapTo, gapBehind } from '../site/js/sim.js';
 export function drive(o) {
-  const S = createDrive({ env: o.env, look: o.look || 'day', level: o.level || 'max', seed: o.seed, only: o.only || null, used: o.used || {}, side: 'R' }), dt = 1 / 60, M = { lane: laneOf(S, 0), moveT: 0, clash: 0, n: 0 };
+  const S = createDrive({ env: o.env, look: o.look || 'day', level: o.level || 'max', seed: o.seed, only: o.only || null, used: o.used || {}, side: 'R', country: o.country }), dt = 1 / 60, M = { lane: laneOf(S, 0), moveT: 0, clash: 0, n: 0 };
   const V = o.speed * KMH, ls = ENVS[o.env].lanes, shoulder = o.env === 'rural' ? 3.1 : undefined; S.ego.v = Math.min(S.ego.v, V);
   // looks over the shoulder: room in that lane now, and nobody arriving there within five seconds
   const letIn = (x) => S.ego.v < 4 && S.actors.some((a) => a.yield === 'ego' && Math.abs(a.x - x) < 1.9 && a.u < 7 && gapBehind(S, a) > 7) && !S.actors.some((a) => a.solid && !['walker', 'parked'].includes(a.role) && (Math.abs(a.x - x) < 1.9 || (a.lat && Math.abs(a.lat.x1 - x) < 1.9)) && gapBehind(S, a) < 7 && gapTo(S, a) < 4); // standing still, and someone has slowed down to let us in

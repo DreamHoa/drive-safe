@@ -1,7 +1,7 @@
 // Free-drive simulation: ties together the player's car, the traffic and the dangers.
 // Pure data and maths, no graphics, so it can be tested on its own.
 import { G, KMH, VMAX, EGO, newEgo, stepEgo, thrust, drag } from './ego.js';
-import { WRAP, CROSS, ENVS, LOOKS, LEVELS, FAR, BACK, rnd, range, byID, gapTo, gapBehind, dirOf, leader, chaser, laneFree, laneOf, halfW, freeSide, me, populate, stepActors } from './traffic.js';
+import { WRAP, CROSS, ENVS, LOOKS, LEVELS, FAR, BACK, rnd, range, byID, gapTo, gapBehind, dirOf, leader, chaser, laneFree, laneOf, halfW, freeSide, me, populate, stepActors, setCountry } from './traffic.js';
 import { EVENTS, byId, cancel } from './events.js';
 import { always } from './events-more.js';
 export { G, KMH, VMAX, EGO, thrust, drag, WRAP, CROSS, ENVS, LOOKS, LEVELS, EVENTS, byId, rnd, gapTo, gapBehind, leader, chaser, laneFree, laneOf, halfW, freeSide, me };
@@ -57,8 +57,9 @@ function resolve(S, how) {
 }
 
 // ---- drive --------------------------------------------------------------
-export function createDrive({ env, look = 'day', level = 'max', only = null, seed = 1, used = {}, side = 'R' }) {
-  const V = ENVS[env].start * KMH, S = { env, look, level, only, side, seed: seed | 0, t: 0, dist: 0, actors: [], hist: [], nextId: 1, want: {}, used, tries: {}, done: [], ev: null, hold: null, next: 0, tick: 0, waitT: null, hit: null, scrape: 0, state: 'drive', inp: { thr: 0, brk: 0, steer: 0 }, mu: LOOKS[look].mu, set: null, ego: newEgo(V) };
+export function createDrive({ env, look = 'day', level = 'max', only = null, seed = 1, used = {}, side = 'R', country = 'cn' }) {
+  setCountry(country);
+  const V = ENVS[env].start * KMH, S = { env, look, level, only, side, country, seed: seed | 0, t: 0, dist: 0, actors: [], hist: [], nextId: 1, want: {}, used, tries: {}, done: [], ev: null, hold: null, next: 0, tick: 0, waitT: null, hit: null, scrape: 0, state: 'drive', inp: { thr: 0, brk: 0, steer: 0 }, mu: LOOKS[look].mu, set: null, ego: newEgo(V) };
   rnd(S); S.ego.s = env === 'city' ? -WRAP + 260 : 600 + Math.floor(rnd(S) * 20) * 420 * (env === 'hwy' ? 1 : 0); S.next = only ? 3 : range(S, 4, 8); populate(S, true); return S;
 }
 function corners(s, x, l, w, h) { const c = Math.cos(h), n = Math.sin(h), o = []; for (const [i, j] of [[1, 1], [1, -1], [-1, -1], [-1, 1]]) { const f = (i * l) / 2, r = (j * w) / 2; o.push([s + f * c - r * n, x + f * n + r * c]); } return o; }
@@ -84,7 +85,7 @@ function collide(S) {
   }
 }
 export function step(S, inp, dt) {
-  if (S.state === 'done') return; const e = S.ego; S.t += dt; S.inp = inp; S.mu += (LOOKS[S.look].mu - S.mu) * Math.min(1, dt / 5);
+  if (S.state === 'done') return; setCountry(S.country); const e = S.ego; S.t += dt; S.inp = inp; S.mu += (LOOKS[S.look].mu - S.mu) * Math.min(1, dt / 5);
   const H = S.hist; if (!H.length || S.t - H.at(-1).t > 0.05) { H.push({ t: S.t, v: e.v, x: e.x, a: e.a }); if (H.length > 60) H.shift(); }
   if (!S.hit) { director(S, dt); stage(S, dt); } if (!S.hit) always(S, dt);
   stepEgo(S, inp, ENVS[S.env], dt); stepActors(S, dt);
