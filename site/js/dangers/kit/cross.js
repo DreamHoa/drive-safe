@@ -3,6 +3,7 @@ import { dirOf, gapTo } from '../../sim/around.js';
 import { KMH, G } from '../../sim/ego.js';
 import { rnd } from '../../sim/random.js';
 import { ENVS } from '../../sim/rules.js';
+import { live, cancel } from './live.js';
 import { coax } from './put.js';
 import { inSight } from './sight.js';
 
@@ -11,7 +12,7 @@ const lane = (S, b) => Math.abs(b.x - S.ego.x) < 1.9 && b.s < S.ego.s; // behind
 export function clash(S, s, x0, u, to = -99) {
   return S.actors.some((b) => {
     if (b.role !== 'traffic' || b.hidden || lane(S, b)) return false; const near = b.x + b.w / 2 + 0.5, d = (s - b.s) * dirOf(b), r = b.l / 2 + 0.8; if (near < to || b.x - b.w / 2 - 0.5 > x0 || d < -r) return false;
-    if (b.u < 0.8) return d < r + 1; if ((d + r) / b.u < (x0 - near) / u) return false; return d - r < b.u * 0.6 + (b.u * b.u) / 12 + 2;
+    if (b.u < 0.8) return d < r + 1; if ((d + r) / b.u < (x0 - near) / u) return false; const far = b.x - b.w / 2 - 0.5; if (far > to + 0.6 && (d - r) / b.u > ((x0 - far) / u) * 1.05 + 0.25) return false; /* long gone from that lane by then */ return d - r < b.u * 0.6 + (b.u * b.u) / 12 + 2;
   });
 }
 // The moment for whoever is about to cross: 0 not yet (a car in the way), 1 now, -1 there was always a car in the way, not this time.
@@ -24,6 +25,9 @@ export const moveUp = (S, s, ok) => { for (const a of S.actors) if (a.role === '
 export function when(S, E, g, R, R0, ok) { if (S.env !== 'hwy') moveUp(S, S.ego.s + g + 2, (a) => Math.abs(a.x - S.ego.x) < 1.9); if (g >= R && (E.fake || g > R0 * 1.4 || rnd(S) > (g < R0 * 1.15 ? 0.1 : 0.02))) return 0; if (E.fake || ok()) return 1; return g < R0 * 0.96 * late(S) ? -1 : 0; }
 // The same for whoever stands at the roadside, and only once the player can see this spot. R: room(S, E, …) of this danger.
 export const ready = (S, E, a, R, u, to) => when(S, E, gapTo(S, a), R, R / E.vary, () => inSight(S, a) && !clash(S, a.s, a.x - a.l / 2, u, to));
+// Whoever runs may set off while a car still hides them (E.go): it counts from when they can be seen, and they stop short if that is too late.
+export const dash = (S, E, a, R, u, to) => { const h = inSight(S, a) ? 0 : S.ego.v * 0.8; return when(S, E, gapTo(S, a) - h, R, R / E.vary, () => !clash(S, a.s, a.x - a.l / 2, u, to)); };
+export function shown(S, E, a) { if (inSight(S, a)) live(S, E, a); else if (tooLate(S, a)) { a.u = 0; a.scared = true; a.go = S.t + 2; cancel(S); } }
 // About to step out in front of the player from behind a car in the next lane, unseen until then, and too near to stop for: whoever walks looks first and stays there.
 export const tooLate = (S, a) => a.x < S.ego.x + 2.7 && gapTo(S, a) < halt(S.ego.v, S.mu * 0.95) && !inSight(S, a);
 // Everybody else brakes for someone on the way into their lane, not only for who is in it already.
