@@ -1,37 +1,34 @@
 from ed import W
 w=W()
-w.rep("import { buildCabin, mergeG, bar } from './cabin.js';\n","import { buildCabin, mergeG, bar } from './cabin.js';\nimport { Surround } from './reflect.js';\n")
-i=w.s.index("  envFor(look) {"); j=w.s.index("  skyParams(p)")
-w.s=w.s[:i]+"""  // A plain sky over grey ground, as light for the photographs that become the real surroundings (reflect.js).
-  skyFor(look) {
-    if (this.envMaps[look]) return this.envMaps[look]; const p = params(LOOK[look]), u = this.skyU, keep = {}; for (const k in u) keep[k] = u[k].value?.clone ? u[k].value.clone() : u[k].value; this.skyParams(p); u.disc.value = 0;
-    const s = new THREE.Scene(); s.add(this.sky.clone()); s.children[0].position.set(0, 0, 0); const gr = new THREE.Mesh(new THREE.CircleGeometry(90, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: p.night ? 0x060607 : look === 'dusk' ? 0x4a4038 : 0x5f615b })); gr.position.y = -2; s.add(gr); this.envMaps[look] = this.around.pm.fromScene(s, 0.012, 0.1, 200).texture; for (const k in u) if (u[k].value?.copy) u[k].value.copy(keep[k]); else u[k].value = keep[k]; return this.envMaps[look];
+# headlamps: hold back by light alone, near only; leaves are left free
+w.rep("{ float e = directLight.color.r * dot(diffuseColor.rgb, vec3(.3, .6, .1)); directLight.color *= 1.12 * mix(1., 1. / (1. + e * .8), smoothstep(.12, .5, dot(geometryNormal, directLight.direction)));",
+"""{
+    #ifdef LEAF
+      directLight.color *= 1.9; // a crown is a thousand leaves turned every way
+    #else
+      directLight.color *= 1.12 * mix(1., 1. / (1. + .5 * max(directLight.color.r - 1.4, 0.)), smoothstep(.12, .5, dot(geometryNormal, directLight.direction))); // by the light alone, so black rubber stays black; beyond some 40 m nothing is held back
+    #endif""")
+w.rep("lamp.direction = normalize((viewMatrix * vec4(l, 0.)).xyz); RE_Direct(","""lamp.direction = normalize((viewMatrix * vec4(l, 0.)).xyz);
+      #ifdef LEAF
+        reflectedLight.directDiffuse += diffuseColor.rgb * lamp.color * .1; // light that has come through the leaves
+      #endif
+      RE_Direct(""")
+w.rep("q.alphaToCoverage = true; q.onBeforeCompile = (s) => {","q.alphaToCoverage = true; q.onBeforeCompile = (s) => { s.fragmentShader = '#define LEAF\\n' + s.fragmentShader;")
+# halo
+w.rep("halo: new THREE.PointsMaterial({ map: T.glow(), color: col(0xffd7a8).multiplyScalar(2.2), size: 3.4, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }) };",
+"halo: new THREE.PointsMaterial({ color: col(0xffd7a8).multiplyScalar(1.6), size: 2.6, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }) };\n    this.m.halo.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_particle_fragment>', '{ float d = min(length(gl_PointCoord - .5) * 2., 1.), k = 1. - d * d; diffuseColor.a *= k * k * k * (.12 + .88 * exp(-d * d * 14.)); }').replace('#include <fog_fragment>', '#ifdef USE_FOG\\n gl_FragColor.rgb *= exp(-fogDensity * fogDensity * vFogDepth * vFogDepth * .5);\\n#endif'); }; // dies away to nothing before its rim; haze dims it instead of tinting the whole disc")
+w.rep("this.m.halo.opacity = Math.min(1, p.lamps * 1.1) * (0.35 + 0.65 * p.night);","{ const haze = Math.min(1, Math.max(p.rain, p.fog > 0.006 ? 1 : 0)); this.m.halo.opacity = Math.min(1, p.lamps * 1.1) * (0.3 + 0.7 * p.night) * (0.45 + 0.55 * haze); this.m.halo.size = 1.9 + 1.7 * haze; } // clear air hardly glows, rain and fog do;")
+# reflection
+w.rep("this.visible_","",0) if 0 else None
+w.rep("&& !(kind === 2 && (o.small ? f > 60 : slim && f > 170));","&& !(kind === 2 && (o.small ? f > 60 : slim && f > 170)) && !(kind === 1 && f > 82);")
+w.rep("u.draw?.(this, cam, kind);","u.draw?.(this, cam, kind); const left = kind === 1 ? this.spare(Z) : null;")
+w.rep("r.render(this.scene, cam); this.fx.uReflOn.value = on;","r.render(this.scene, cam); this.fx.uReflOn.value = on; if (left) for (const q of left) q.visible = true;")
+w.rep("  bend(camZ, z) {","""  // What a wet road cannot show: flat things seen from below, plates and thin trim, cabins further off, tiles deep in the haze.
+  spare(Z) {
+    const out = [], hide = (q) => { if (q.visible) { q.visible = false; out.push(q); } }, box = (q) => { const g = q.geometry; if (!g.boundingBox) g.computeBoundingBox(); return g.boundingBox; };
+    for (const o of this.things) if (o.g.visible) { const far = Z - o.g.position.z > 30, l = (o.g.userData.spare ??= (() => { const l = [[], []]; o.g.traverse((q) => { if (!q.isMesh || q.isSkinnedMesh) return; const b = box(q), n = (q.geometry.index || q.geometry.attributes.position).count / 3, h = b.max.y - b.min.y; if (h < 0.1 || (n <= 2 && h < 0.3)) l[0].push(q); else if (/interior/i.test(q.material.name)) l[1].push(q); }); return l; })()); l[0].forEach(hide); if (far) l[1].forEach(hide); }
+    const u = this.root.userData; for (const t of u.tiles) { if (!t.visible) continue; if (t.position.z + u.P / 2 - Z < -200) { hide(t); continue; } (t.userData.spare ??= t.children.filter((q) => { if (q.isPoints) return true; if (!q.isMesh || q.isInstancedMesh) return false; const b = box(q); return b.max.y + q.position.y < 0.2 || (b.max.x - b.min.x < 0.03 && b.max.y < 1); })).forEach(hide); }
+    return out;
   }
-  // the photographs: nothing that moves, and no sun disc, because the sun is a light of its own
-  shoot(all) {
-    const S = this.around, x = 0, f = this.root.userData, d0 = this.skyU.disc.value, at = this.sky.position.clone(), sc = this.scene; this.skyU.disc.value = 0.08 * d0;
-    const draw = (cam, rt, i) => { const z = S.eye.position.z; if (!i) { this.growNear(this.grove, f.P * (f.twin || 1), z); this.sky.position.copy(S.eye.position); this.lightAt(z); this.r.shadowMap.needsUpdate = true; } this.draw(cam, rt, 3, i); };
-    if (all) S.all(this.here, x, draw); else S.refresh(this.here, x, draw); this.skyU.disc.value = d0; this.sky.position.copy(at); this.growNear(this.grove, f.P * (f.twin || 1), -this.here); this.lightAt(-this.here);
-  }
-  lightAt(z) { const d = this.P.sun; this.sun.target.position.set(0, 0, z - 32); this.sun.position.set(d.x * 120, d.y * 120, z - 32 + d.z * 120); }
-"""+w.s[j:]
-w.rep(" this.pm = new THREE.PMREMGenerator(this.r);"," this.around = new Surround(this.r); this.scene.environment = this.around.out.texture;")
-w.rep("if (swap) this.scene.environment = this.envFor(this.look); ","")
-w.rep("this.secs = secs; this.envFor(look); }","this.secs = secs; }")
-w.rep("const d = P.sun; this.sun.target.position.set(0, 0, z - 32); this.sun.position.set(d.x * 120, d.y * 120, z - 32 + d.z * 120); ","this.lightAt(z); ")
-w.rep("this.growNear(this.env, f.P, z);","this.here = e.s; this.growNear(this.grove, f.P * (f.twin || 1), z);")
-w.rep("this.setSide(side); this.calmDown();","this.grove = env; this.setSide(side); this.calmDown();")
-w.rep("root.userData = { P, N, back, side: 1,","root.userData = { P, N, back, side: 1, hall: env === 'hwy' ? [15, 31, 9] : env === 'rural' ? [8.5, 12, 11] : [11.5, 21.4, 34], ")
-# draw kind 3
-w.rep("  draw(cam, rt, kind) {\n","  draw(cam, rt, kind, face = 0) {\n")
-w.rep("l = Math.hypot(m[8], m[10]), fx = -m[8] / l, fz = -m[10] / l, X = m[12], Z = m[14], th = 1 / cam.projectionMatrix.elements[0], az","l = Math.hypot(m[8], m[10]) || 1, flat = kind === 3 && (face === 2 || face === 3), fx = -m[8] / l, fz = -m[10] / l, X = m[12], Z = m[14], th = flat ? 9 : Math.abs(1 / cam.projectionMatrix.elements[0]), az")
-w.rep("ahead = az - al < 1.57, behind = az + al > 1.57,","ahead = flat || az - al < 1.57, behind = flat || az + al > 1.57,")
-w.rep("o.g.visible = f > -q &&","o.g.visible = kind !== 3 && f > -q &&")
-w.rep("const eye = kind === 0; this.carG.visible = eye && this.cab;","const eye = kind === 0, shot = kind === 3; this.carG.visible = eye && this.cab;")
-w.rep("q.visible = eye && q.count > 0;","q.visible = (eye || shot) && q.count > 0;")
-w.rep("r.setRenderTarget(rt); r.render(this.scene, cam);","if (!shot) r.setRenderTarget(rt); r.render(this.scene, cam);") 
-w.rep("    const wet = this.P.wet > 0.05 && !this.lite;","""    if (this.fresh) { this.around.fill(this.skyFor(this.look)); this.shoot(true); } else if (this.to || this.settle > 0) { this.settle = this.to ? 18 : this.settle - 1; this.shoot(false); }
-    if (this.fresh || this.frame % 2) this.around.slide(this.here, this.hall());
-    const wet = this.P.wet > 0.05 && !this.lite;""")
-w.rep("  // Is this mirror inside the picture?","  hall() { const [r, l, h] = this.root.userData.hall || [12, 20, 20]; return this.sd > 0 ? [r, l, h] : [l, r, h]; } // how far off the fronts stand that slide by in reflections\n  // Is this mirror inside the picture?")
+  bend(camZ, z) {""")
 w.save()
