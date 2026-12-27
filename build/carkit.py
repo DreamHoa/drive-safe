@@ -74,6 +74,7 @@ def driver(x, y, z, lean=.33):  # rough figure behind the wheel, seen only throu
     return out
 def rim_ring(a, R, r, mat, n=40, m=8): return smooth(part(*(lambda t, u: (np.stack([a * 0 + r * np.sin(u), (R + r * np.cos(u)) * np.cos(t), (R + r * np.cos(u)) * np.sin(t)], 1), np.zeros((n * m, 3)), [(q) for i in range(n) for j in range(m) for q in ((i * m + j, i * m + (j + 1) % m, ((i + 1) % n) * m + (j + 1) % m), (i * m + j, ((i + 1) % n) * m + (j + 1) % m, ((i + 1) % n) * m + j))]))(np.repeat(np.arange(n) * 2 * np.pi / n, m), np.tile(np.arange(m) * 2 * np.pi / m, n)), mat), 60)
 def brake(r=.165): return [lathe([(0, .055), (0, r), (.022, r), (.022, .055)], 48, 'disc', 25), lathe([(-.03, .001), (-.03, .062), (0, .066), (0, .085)], 32, 'steel')]  # on the wheel axle, outside = -x
+def caliper(r=.165): return box((.075, .19, .075), (.012, .02, r * .82), 'caliper', .015)
 def orient(p, c=(0, 0, 0)):  # make every connected piece face away from c
     n = fnorm(p); d = cen(p) - np.asarray(c); L = islands(p); a = p['P'][p['T']]; ar = np.linalg.norm(np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]), axis=1); T = p['T'].copy()
     for k in np.unique(L):
@@ -131,7 +132,7 @@ def write(path, groups):
     open(path, 'wb').write(struct.pack('<III', 0x46546C67, 2, 28 + len(j) + len(B)) + struct.pack('<II', len(j), 0x4E4F534A) + j + struct.pack('<II', len(B), 0x4E4942) + bytes(B))
 
 # ---- quick look while working (Cycles). LOOK: colour, metal, roughness, alpha
-LOOK = dict(paint=(.20, .25, .30, .5, .3, 1), glass=(.02, .02, .025, 0, .03, .35), glassd=(.01, .01, .012, 0, .03, .8), cover=(.9, .9, .9, 0, .02, .12), tyre=(.02, .02, .02, 0, .9, 1), rim=(.55, .56, .58, 1, .3, 1), rimdark=(.05, .05, .055, .6, .35, 1), trim=(.02, .02, .022, 0, .6, 1), gloss=(.008, .008, .009, 0, .08, 1), chrome=(.8, .8, .82, 1, .12, 1), tail=(.6, .02, .02, 0, .2, 1), head=(.8, .8, .8, .3, .2, 1), drl=(1, 1, 1, 0, .2, 1), ind=(.9, .4, .05, 0, .2, 1), brake=(.8, .03, .03, 0, .2, 1), seat=(.06, .055, .05, 0, .7, 1), driver=(.05, .07, .1, 0, .9, 1), skin=(.5, .33, .25, 0, .6, 1), hair=(.02, .02, .02, 0, .7, 1), caliper=(.2, .2, .2, .6, .4, 1), disc=(.4, .4, .42, 1, .35, 1), steel=(.25, .25, .26, 1, .5, 1), int=(.03, .03, .032, 0, .8, 1), refl=(.7, .7, .72, 1, .25, 1), under=(.015, .015, .015, 0, .95, 1))
+LOOK = dict(coverr=(.25, .01, .015, 0, .02, .45), lampin=(.012, .01, .01, 0, .3, 1), redrefl=(.35, .01, .01, 0, .2, 1), silver=(.5, .5, .52, 1, .35, 1), paint=(.20, .25, .30, .5, .3, 1), glass=(.02, .02, .025, 0, .03, .35), glassd=(.01, .01, .012, 0, .03, .8), cover=(.9, .9, .9, 0, .02, .12), tyre=(.02, .02, .02, 0, .9, 1), rim=(.55, .56, .58, 1, .3, 1), rimdark=(.05, .05, .055, .6, .35, 1), trim=(.02, .02, .022, 0, .6, 1), gloss=(.008, .008, .009, 0, .08, 1), chrome=(.8, .8, .82, 1, .12, 1), tail=(.6, .02, .02, 0, .2, 1), head=(.8, .8, .8, .3, .2, 1), drl=(1, 1, 1, 0, .2, 1), ind=(.9, .4, .05, 0, .2, 1), brake=(.8, .03, .03, 0, .2, 1), seat=(.06, .055, .05, 0, .7, 1), driver=(.05, .07, .1, 0, .9, 1), skin=(.5, .33, .25, 0, .6, 1), hair=(.02, .02, .02, 0, .7, 1), caliper=(.2, .2, .2, .6, .4, 1), disc=(.4, .4, .42, 1, .35, 1), steel=(.25, .25, .26, 1, .5, 1), int=(.03, .03, .032, 0, .8, 1), refl=(.7, .7, .72, 1, .25, 1), under=(.015, .015, .015, 0, .95, 1))
 def look(ps, out, cams, W=900, H=520, samples=16, ids=False):  # cams: "x,y,z,lens,tx,ty,tz|..." in game axes
     wipe(); sc = cycles(samples); sc.render.threads = 4; sc.cycles.use_denoising = True; sc.cycles.max_bounces = 6; sc.cycles.transparent_max_bounces = 12; sc.render.resolution_x = W; sc.render.resolution_y = H; sc.view_settings.view_transform = 'AgX'; ms = {}
     for i, p in enumerate(ps):
@@ -148,3 +149,27 @@ def look(ps, out, cams, W=900, H=520, samples=16, ids=False):  # cams: "x,y,z,le
     cd = D.cameras.new('c'); cam = D.objects.new('c', cd); sc.collection.objects.link(cam); sc.camera = cam; G = lambda v: Vector((v[0], -v[2], v[1])); fs = []
     for i, c in enumerate(cams.split('|')): v = list(map(float, c.split(','))); cd.lens = v[3]; cam.location = G(v[:3]); cam.rotation_euler = (G(v[4:]) - G(v[:3])).to_track_quat('-Z', 'Y').to_euler(); sc.render.filepath = f'{out}_{i}.png'; bpy.ops.render.render(write_still=True); fs.append(f'{out}_{i}.png')
     from PIL import Image; im = [Image.open(f).convert('RGB') for f in fs]; n = 2 if len(im) > 1 else 1; S = Image.new('RGB', (W * n, H * ((len(im) + n - 1) // n))); [S.paste(q, (i % n * W, i // n * H)) for i, q in enumerate(im)]; S.save(out + '.jpg', quality=88); wipe()
+
+# ---- lamps: strips laid on (or just under) an existing surface, found with rays along z. s = +1 tail, -1 nose
+def bvh(ps):
+    from mathutils.bvhtree import BVHTree; q = join(ps); return BVHTree.FromPolygons(q['P'].tolist(), q['T'].tolist())
+def ribbon(tree, xs, y, h, off, mat, s=1, rows=1, name=''):  # y, h: functions of x (or numbers); off: metres inwards (minus = proud of the surface)
+    f = lambda v, x: v(x) if callable(v) else v; pts = []; ok = []
+    for x in xs:
+        r = []
+        for j in range(rows + 1):
+            yy = f(y, x) + f(h, x) * (j / rows - .5); hit = tree.ray_cast(Vector((x, yy, s * 4)), Vector((0, 0, -s)))
+            if hit[0] is None: r = None; break
+            n = hit[1] * (1 if hit[1].z * s > 0 else -1); r.append(np.array(hit[0]) - np.array(n) * off)
+        if r is not None: pts.append(r); ok.append(x)
+    P = np.array(pts); n, m = P.shape[:2]; T = []
+    for i in range(n - 1):
+        if ok[i + 1] - ok[i] > 2.2 * (xs[1] - xs[0]): continue
+        for j in range(m - 1): a = i * m + j; b = a + m; T += [(a, b, b + 1), (a, b + 1, a + 1)]
+    q = part(P.reshape(-1, 3), np.zeros((n * m, 3)), T, mat, name)
+    if (fnorm(q)[:, 2] * s).sum() < 0: q['T'] = q['T'][:, ::-1]
+    return smooth(q, 60)
+def both(p): return [p, xform(p, S4(-1, 1, 1))]
+def inset(p, d, mat):  # copy pushed inwards along its normals
+    q = dict(p); q['P'] = p['P'] - p['N'] * d; q['mat'] = mat; return q
+def outer(p, c, ax=(1, .35, 1)): return sub(p, ((cen(p) - np.asarray(c)) * np.asarray(ax) * fnorm(p)).sum(1) > 0)  # only the skin facing away from c
