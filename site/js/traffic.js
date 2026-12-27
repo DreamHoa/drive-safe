@@ -24,7 +24,7 @@ export const LEVELS = {
 };
 
 export const SIZE = {
-  sedan: [4.7, 1.82], suv: [4.75, 1.9], hatch: [4.2, 1.78], mpv: [4.5, 1.83], taxi: [4.55, 1.8], ev: [4.86, 1.89], old90: [4.4, 1.74],
+  sedan: [4.7, 1.82], sedanL: [4.96, 1.88], suv: [4.55, 1.86], evsuv: [5.05, 1.97], hatch: [4.2, 1.78], mpv: [4.5, 1.83], taxi: [4.55, 1.8], ev: [4.99, 1.96], old90: [4.4, 1.74],
   truck: [9.6, 2.6], flatbed: [9.6, 2.6], bus: [11.5, 2.5], tricycle: [2.9, 1.2],
   scooter: [1.8, 0.7], person: [0.45, 0.5], child: [0.4, 0.42], dog: [0.95, 0.35], cow: [2.2, 0.75],
   ball: [0.24, 0.24], box: [0.8, 0.8], tyre: [0.75, 0.9], plank: [0.5, 1.7], door: [0.14, 1.05],
@@ -34,12 +34,12 @@ const COLORS = [...Array(10).fill(0xe9eaeb), ...Array(5).fill(0x1a1c20), ...Arra
 // Which cars people drive in 2026, as weights per road. A new model needs a line in SIZE and a weight here
 // (and in FAST if someone in a hurry may drive it); lorries and buses are added by the lanes themselves.
 export const MIX = {
-  hwy: { sedan: 36, suv: 24, hatch: 2, mpv: 13, ev: 25, old90: 0.3 }, // from the survey in build/fleet.md 4.5
-  city: { sedan: 29, suv: 20, hatch: 10, mpv: 9, ev: 26, taxi: 6, old90: 0.3 },
-  rural: { sedan: 35, suv: 24, hatch: 6, mpv: 21, ev: 14, old90: 1 },
+  hwy: { sedan: 14, sedanL: 22, suv: 24, hatch: 2, mpv: 13, ev: 14, evsuv: 11, old90: 0.3 }, // from the survey in build/fleet.md 4.5
+  city: { sedan: 13, sedanL: 16, suv: 20, hatch: 10, mpv: 9, ev: 15, evsuv: 11, taxi: 6, old90: 0.3 },
+  rural: { sedan: 21, sedanL: 14, suv: 24, hatch: 6, mpv: 21, ev: 8, evsuv: 6, old90: 1 },
 };
-const FAST = { sedan: 38, ev: 32, suv: 24, mpv: 6 }; // what comes up from behind at 150-180 km/h
-export const CARS = ['sedan', 'sedan', 'suv', 'suv', 'hatch', 'mpv', 'ev', 'ev']; // plain list for a quick pick
+const FAST = { sedanL: 34, ev: 26, evsuv: 17, suv: 17, mpv: 6 }; // what comes up from behind at 150-180 km/h
+export const CARS = ['sedan', 'sedanL', 'suv', 'suv', 'hatch', 'mpv', 'ev', 'evsuv']; // plain list for a quick pick
 export function weighted(S, table) { let r = rnd(S) * Object.values(table).reduce((a, b) => a + b, 0); for (const k in table) if ((r -= table[k]) < 0) return k; return Object.keys(table)[0]; }
 export const carKind = (S) => weighted(S, MIX[S.env]);
 export const fastKind = (S) => weighted(S, FAST);
