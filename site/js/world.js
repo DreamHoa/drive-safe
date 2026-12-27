@@ -256,9 +256,10 @@ export class World {
     const t = this.trees[kind]; (t.lists[env] ??= []).push(...list); const im = new THREE.InstancedMesh(t.cross, t.im, list.length), o = new THREE.Object3D(), c = new THREE.Color(); list.forEach(([x, z, h, ry, y], i) => { o.position.set(x, y, z); o.scale.setScalar(h); o.rotation.y = ry; o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, this.tint(c, x, z)); }); im.frustumCulled = false; im.userData.far = 1; group.add(im);
   }
   tint(c, x, z) { const a = Math.sin(x * 12.9 + z * 7.3), b = Math.sin(x * 5.1 - z * 3.7), k = 0.95 + 0.17 * a; return c.setRGB(k * (1.02 + 0.13 * b), k, k * (0.92 - 0.12 * b)); } // no two trees quite the same green
-  growNear(env, P, z) { // fill the detailed instances around the car
+  growNear(env, P0, z) { // lists: those of a tile, repeated every P0, and with a * those that stand at one place of the whole road
+    // fill the detailed instances around the car
     const o = (this.o3 ??= new THREE.Object3D()), c = (this.c3 ??= new THREE.Color());
-    for (const k in this.trees) { const t = this.trees[k], l = t.lists[env]; let n = 0; if (l) for (const [x, tz, h, ry, y] of l) { if (n >= t.cap) break; const rel = z - tz, w = tz + Math.round((rel - (t.near - 14) / 2) / P) * P, d = z - w; if (d > t.near || d < -14 || Math.abs(x + 4.5) >= NEAR_X) continue; o.position.set(x, y, w); o.scale.setScalar(h); o.rotation.y = ry; o.updateMatrix(); t.inst[0].setMatrixAt(n, o.matrix); t.inst[1].setMatrixAt(n, o.matrix); t.inst[1].setColorAt(n, this.tint(c, x, tz)); n++; } for (const q of t.inst) { q.count = n; q.visible = n > 0; q.instanceMatrix.needsUpdate = true; } if (t.inst[1].instanceColor) t.inst[1].instanceColor.needsUpdate = true; }
+    for (const k in this.trees) { const t = this.trees[k]; let n = 0; for (const [l, P] of [[t.lists[env], P0], [t.lists[env + '*'], ROAD.WRAP]]) if (l) for (const [x, tz, h, ry, y] of l) { if (n >= t.cap) break; const rel = z - tz, w = tz + Math.round((rel - (t.near - 14) / 2) / P) * P, d = z - w; if (d > t.near || d < -14 || Math.abs(x + 4.5) >= NEAR_X) continue; o.position.set(x, y, w); o.scale.setScalar(h); o.rotation.y = ry; o.updateMatrix(); t.inst[0].setMatrixAt(n, o.matrix); t.inst[1].setMatrixAt(n, o.matrix); t.inst[1].setColorAt(n, this.tint(c, x, tz)); n++; } for (const q of t.inst) { q.count = n; q.visible = n > 0; q.instanceMatrix.needsUpdate = true; } if (t.inst[1].instanceColor) t.inst[1].instanceColor.needsUpdate = true; }
   }
   // ---- sky and light
   buildSky() {
@@ -395,10 +396,15 @@ export class World {
     const set = (list, n) => list.map(([g, q]) => { const i = new THREE.InstancedMesh(g, q, n); i.count = 0; i.frustumCulled = false; i.receiveShadow = true; root.add(i); return i; });
     const big = env === 'hwy' ? 1.5 : 1, W = set([[post(2.9 * big, 0), m.post], ...face(warnT, 1.05 * big, 1.05 * big, 2.5 * big, true)], 8), A = set([[post(1.55 * big, 0.6 * big, [0.62 * big, 1.5 * big]), m.post], ...face(arrowT, 0.6 * big, 0.88 * big, 1.06 * big)], 60);
     const w = [], a = []; for (const b of D) if (b.r < from) { w.push([b.s - (env === 'hwy' ? 220 : 65), x[0], b.dir]); for (let s = b.s + b.ease * 0.4; s < b.end + 4; s += step) a.push([s, b.dir > 0 ? x[1] : x[0], b.dir]); }
-    return { W, A, w, a, at: null, mats: [W[1].material, A[1].material] };
+    const hedge = {}; for (const h of ROAD.hedges(env, country)) { // thick growth on the inner side of sharp bends
+      const x0 = h.side > 0 ? 7.1 : -10.6, d = h.side, add = (k, x, s, tall) => (hedge[k] ??= []).push([x, -s, tall, T.rr(0, 6), -0.15]);
+      for (let s = h.from; s < h.to; s += 1.7) { add(T.rand() < 0.5 ? 'bush' : 'bush2', x0 + T.rr(-0.25, 0.35), s + T.rr(-0.4, 0.4), T.rr(2.3, 3.3)); if (T.rand() < 0.6) add('bush', x0 + d * T.rr(1.6, 3), s, T.rr(2.8, 4)); } for (let s = h.from + 3; s < h.to; s += T.rr(5, 9)) add(T.rand() < 0.5 ? 'oak' : 'ash', x0 + d * T.rr(3.5, 9), s, T.rr(6, 9.5)); }
+    const grown = Object.entries(hedge).map(([k, l]) => { const t = this.trees[k], i = new THREE.InstancedMesh(t.cross, t.im, 420); t.lists[env + '*'] = l; i.count = 0; i.frustumCulled = false; i.userData.far = 1; i.setColorAt(0, new THREE.Color(1, 1, 1)); root.add(i); return [l, i]; });
+    return { W, A, w, a, grown, at: null, mats: [W[1].material, A[1].material] };
   }
   placeSigns(u, s) { // those from 70 m behind to 420 m ahead
     if (u.at !== null && Math.abs(s - u.at) < 25) return; u.at = s; const o = (this.o3 ??= new THREE.Object3D()), L = ROAD.WRAP; o.rotation.set(0, 0, 0);
+    for (const [l, i] of u.grown) { let n = 0; const c = (this.c3 ??= new THREE.Color()); for (const [x, tz, h, ry, y] of l) { const d = ((((-tz - s + 200) % L) + L) % L) - 200; if (d > 520 || n >= 420) continue; o.position.set(x, y, -(s + d)); o.rotation.y = ry; o.scale.setScalar(h); o.updateMatrix(); i.setMatrixAt(n, o.matrix); i.setColorAt(n++, this.tint(c, x, tz)); } i.count = n; i.visible = n > 0; i.instanceMatrix.needsUpdate = i.instanceColor.needsUpdate = true; } o.rotation.y = 0;
     for (const [list, set] of [[u.w, u.W], [u.a, u.A]]) { const n = [0, 0, 0], add = (i) => set[i].setMatrixAt(n[i]++, o.matrix); for (const [q, x, dir] of list) { const d = ((((q - s + 100) % L) + L) % L) - 100; if (d > 450 || n[0] >= set[0].instanceMatrix.count) continue; o.position.set(x, 0, -(s + d)); o.scale.setScalar(1); o.updateMatrix(); add(0); add(dir > 0 ? 1 : 2); } set.forEach((i, j) => { i.count = n[j]; i.visible = n[j] > 0; i.instanceMatrix.needsUpdate = true; }); }
   }
   gantries(root) {

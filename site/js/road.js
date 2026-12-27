@@ -1,6 +1,8 @@
 // Where the road goes: real bends, the same for the simulation and for the picture. Pure maths, no graphics.
 // s = metres along the road, x = metres to the right of the default lane (as in traffic.js), headings in radians, right = +.
 // Every road repeats after WRAP metres; its bends cancel out over that length, so it meets itself without a jolt.
+import { wallsPH } from './phplots.js'; // pure data: where fences and houses stand in the Philippines
+
 export const WRAP = 16800;
 const CROSS = 240; // junctions in town stand at every multiple of this and lie on straight road
 const RAD = Math.PI / 180;
@@ -18,7 +20,11 @@ const PLAN = {
 // How far from x = 0 the view ends at the roadside: walls, hedges, trees, banks (right side, left side). ph.js and world.js may
 // give a closer look with setWalls().
 const WALLS = { 'hwy/cn': [17, 33], 'hwy/ph': [16, 30], 'rural/cn': [8.5, 12], 'rural/ph': [6, 9], 'city/cn': [8.4, 18.3], 'city/ph': [5.2, 8.6] };
-const wallsOf = {};
+// Chinese country roads: the inner side of every bend below this radius is overgrown (World.bendSigns plants it), so nobody sees round it.
+export const HEDGED = 180; const HEDGE = 14; // m by which the bushes reach past both ends of the bend
+export const hedges = (env, country) => (keyOf(env, country) === 'rural/cn' ? bends(env, country).filter((b) => b.r < HEDGED).map((b) => ({ from: b.s - HEDGE, to: b.end + HEDGE, side: b.dir })) : []);
+let cnHedge = null; const cnWalls = (s) => { cnHedge ??= hedges('rural', 'cn'); for (const h of cnHedge) if (s > h.from && s < h.to) return h.side > 0 ? [6.3, 12] : [8.5, 9.8]; return WALLS['rural/cn']; };
+const wallsOf = { 'rural/cn': cnWalls, 'rural/ph': (s) => wallsPH('rural', s), 'city/ph': (s) => wallsPH('city', s) };
 export function setWalls(env, country, f) { wallsOf[env + '/' + country] = f; } // f(s) -> [right, left], s in 0..WRAP
 
 const mod = (s) => { const q = s % WRAP; return q < 0 ? q + WRAP : q; };
