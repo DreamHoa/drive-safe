@@ -56,7 +56,7 @@ function prepCar(name, scene, meta) {
     if (!o.isMesh) return; let p = o; while (p && !PARTS.includes(p.name)) p = p.parent; const part = p ? p.name : 'hi', m = o.material, n = m.name; if (LAMPS.includes(part)) { out[part] = take(o); return; }
     if (part === 'shadow') { out.shadow = mesh(take(o), new THREE.MeshBasicMaterial({ alphaMap: m.map, color: 0x000000, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), 0, 0, 0, false); return; }
     let mat = m; if (/^glassd/.test(n)) mat = out.meta.gen ? M.glassR : M.darkglass; else if (/^glass/.test(n)) mat = out.meta.gen ? M.glassF : M.glass; else if (/^coverr/.test(n)) mat = M.coverR; else if (/^coverl/.test(n)) mat = M.coverL; else if (/^cover/.test(n)) mat = M.cover; else if (n === 'mix') mat = 'mix'; else if (/^led/.test(n)) mat = M.led; else if (/^paint/.test(n)) mat = 'paint'; else if (/^(seat|int|driver)/.test(n)) { m.envMapIntensity = 0.35; m.userData.clean = 1; } else if (/^(chrome|mirror|lens|refl)/.test(n)) m.userData.clean = 1;
-    if (mat.isMaterial) { if (!mat.transparent) mat.side = THREE.FrontSide; if (mat.map) mat.map.anisotropy = 8; } if (mat === 'paint') { if (m.aoMap) out.ao = m.aoMap; if (m.map) { out.wear = m.map; m.map.anisotropy = 8; } } const e = { g: take(o), m: mat }; if (n.startsWith('led')) { const a = e.g.attributes.position, b = e.g.attributes.normal, u = new Float32Array(a.count * 2); for (let i = 0; i < a.count; i++) { const back = b.getZ(i) > 0; u[i * 2] = 0.5 + (back ? 1 : -1) * a.getX(i) / (back ? 1.32 : 1.92); u[i * 2 + 1] = (a.getY(i) - 2.43) / 0.56; if (a.getZ(i) > 0) u[i * 2 + 1] = (a.getY(i) - 2.43) / 0.24; else u[i * 2 + 1] = (a.getY(i) - 2.73) / 0.26; } e.g.setAttribute('uv', new THREE.BufferAttribute(u, 2)); } out[part].push(e);
+    if (mat.isMaterial) { if (!mat.transparent) mat.side = THREE.FrontSide; if (mat.map) mat.map.anisotropy = 8; } if (mat === 'paint') { if (m.aoMap) out.ao = m.aoMap; if (m.map) { out.wear = m.map; m.map.anisotropy = 8; } } const e = { g: take(o), m: mat }; if (n.startsWith('led')) { const a = e.g.attributes.position, b = e.g.attributes.normal, u = new Float32Array(a.count * 2); for (let i = 0; i < a.count; i++) { const back = b.getZ(i) > 0; u[i * 2] = 0.5 + (back ? 1 : -1) * a.getX(i) / (back ? 1.32 : 1.92); u[i * 2 + 1] = a.getZ(i) > 0 ? (a.getY(i) - 2.5) / 0.24 : (a.getY(i) - 2.58) / 0.26; } e.g.setAttribute('uv', new THREE.BufferAttribute(u, 2)); } out[part].push(e);
   });
   if (!out.hi.length) throw new Error('no parts called hi');
   { const q = out.meta, b = new THREE.Box3(); for (const e of out.hi) { e.g.computeBoundingBox(); b.union(e.g.boundingBox); } const v = b.getSize(new THREE.Vector3()); q.l ??= v.z; q.w ??= v.x; q.h ??= v.y; q.tail ??= [q.w * 0.36, q.h * 0.58, q.l * 0.46]; q.head ??= [q.w * 0.36, q.h * 0.46, -q.l * 0.45]; q.big ??= bigFile(name); if (out.wheel.length && !q.wheels) { console.warn(`car file ${name}: no wheels in fleet.json`); out.wheel = []; } }
@@ -117,8 +117,8 @@ function crates(g) {
   P(new THREE.BoxGeometry(2.42, 0.12, L), M.wood, 0, 1.12, zc); for (const s of [-1, 1]) { P(new THREE.BoxGeometry(0.05, 0.62, L), blue, s * 1.2, 1.47, zc); for (let z = z0 + 0.1; z < z1; z += 0.88) P(new THREE.BoxGeometry(0.08, 0.7, 0.07), M.steel, s * 1.23, 1.45, z); } for (const z of [z0, z1]) P(new THREE.BoxGeometry(2.42, 0.62, 0.05), blue, 0, 1.47, z); for (const x of [-0.8, 0, 0.8]) P(new THREE.BoxGeometry(0.06, 0.62, 0.03), M.steel, x, 1.47, z1 + 0.03);
   const box = new THREE.BoxGeometry(0.75, 0.72, 0.78), im = new THREE.InstancedMesh(box, M.card, 60), o = new THREE.Object3D(), c = new THREE.Color(); let n = 0; for (let z = z0 + 0.5; z < z1 - 0.3; z += 0.82) for (let x = -0.78; x < 1; x += 0.78) for (let y = 0; y < (z > 3.6 ? 1 : 2); y++) if (n < 60) { o.position.set(x + T.rr(-0.02, 0.02), 1.55 + y * 0.73, z + T.rr(-0.02, 0.02)); o.rotation.y = T.rr(-0.05, 0.05); o.updateMatrix(); im.setMatrixAt(n, o.matrix); im.setColorAt(n++, c.setScalar(T.rr(0.75, 1.05))); } im.count = n; im.castShadow = im.receiveShadow = true; im.frustumCulled = false; g.add(im); return g;
 }
-function taxiSign(g) {
-  const s = mesh(new THREE.BoxGeometry(0.58, 0.13, 0.17), std({ map: T.taxiSign(), emissive: 0xffd65a, emissiveMap: T.taxiSign(), emissiveIntensity: 0.6, roughness: 0.4 }), 0, 1.6, 0.0); g.add(s); return g;
+function taxiSign(g, h) { // h: height of the roof
+  const s = mesh(new THREE.BoxGeometry(0.58, 0.13, 0.17), std({ map: T.taxiSign(), emissive: 0xffd65a, emissiveMap: T.taxiSign(), emissiveIntensity: 0.6, roughness: 0.4 }), 0, (h || 1.54) + 0.05, 0.0); g.add(s); return g;
 }
 
 // ---- people and animals
@@ -174,7 +174,7 @@ export const LOCAL = {}, KIT = { M, T, std, mesh, blob, rb, wheel, paint, person
 const EXTRA = { taxiSign, crates }; // what a kind carries on top of its model ("extra" in fleet.json)
 function drivable(kind, a) {
   const k = KINDS[kind], q = modelOf(kind, a.id, (f) => !!CAR[f]); if (!q) throw new Error('no vehicles'); const c = colorsOf(kind), swap = !k.models?.includes(q);
-  const g = vehicle(q.file, k.colors && !c.includes(a.color) ? T.choose(c) : a.color ?? c[0]); if (q.scale) g.scale.setScalar(q.scale); if (EXTRA[k.extra] && !swap) EXTRA[k.extra](g); return g;
+  const g = vehicle(q.file, k.colors && !c.includes(a.color) ? T.choose(c) : a.color ?? c[0]); if (q.scale) g.scale.setScalar(q.scale); if (EXTRA[k.extra] && !swap) EXTRA[k.extra](g, META[q.file]?.h); return g;
 }
 export function build(a) {
   const own = LOCAL[a.kind]; if (own) return own(a, KIT);

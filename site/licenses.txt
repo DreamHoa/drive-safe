@@ -114,4 +114,6 @@ https://sketchfab.com/3d-models/japanese-sedan-86-low-poly-model-5c17c582ef95497
 Modified: badges and plates removed, bumpers, grille and wheels rebuilt, wear and dirt added, resized, simplified.
 
 Road surface and sky photographs: Poly Haven (polyhaven.com), CC0 1.0. Used, modified: asphalt_pit_lane (asphalt.webp, asphalt_n.webp); HDRIs kloofendal_48d_partly_cloudy_puresky (sky_day.webp), kloofendal_overcast_puresky (sky_overcast.webp), mud_road_puresky (sky_rain.webp), belfast_sunset_puresky (sky_dusk.webp).
+City bus (bus.glb), pavement things, village houses, maize, power line and hoardings: own work, made by scripts (build/bus.mjs, site/js/street.js, site/js/country.js).
+House fronts f_new, f_tile, f_office, f_farm: own work (build/fronts.py). Leaf cards leaf_oak, leaf_ash, leaf_pine: put together from the EZ-Tree leaf pictures (build/leaves.py).
 Shop fronts (shop.webp, shop_n.webp): own work, painted by a script; lettering drawn with Noto Sans SC, ZCOOL QingKe HuangYou, ZCOOL KuaiLe, ZCOOL XiaoWei and Ma Shan Zheng (SIL Open Font License 1.1; the fonts themselves are not included).

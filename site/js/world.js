@@ -144,14 +144,14 @@ THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begi
     }`) + `
   #ifdef STANDARD
   #ifdef LEAF
-    reflectedLight.directDiffuse += diffuseColor.rgb * vec3(.85, .8, .6) * uStreet.w; // what street and house fronts throw back lights the whole crown
+    reflectedLight.directDiffuse += diffuseColor.rgb * vec3(.85, .8, .6) * uStreet.w * 1.7; // what street and house fronts throw back lights the whole crown
   #endif
   if (uStreet.x > 0.) { // street lamps every 30 m on both kerbs, and the light that falls out of the shops: x lamps, y side of the road, z shops
     vec3 at = vec3(vRoad.x, cameraPosition.y + dot(geometryPosition, viewMatrix[1].xyz), vRoad.y); IncidentLight lamp; lamp.visible = true; float dz = (fract(at.z / 30.) - .5) * 30.;
     for (int i = 0; i < 2; i++) { vec3 l = vec3((i == 0 ? 2.5 : -12.4) * uStreet.y - at.x, 8.5 - at.y, -dz); float d = length(l), fade = 1. - abs(dz * dz * dz) / 3375.; l /= d;
       lamp.color = vec3(1., .67, .37) * uStreet.x * smoothstep(-.15, .3, l.y) * (.25 + .75 * max(l.y, 0.) * max(l.y, 0.)) * 270. / (d * d + 14.) * fade; lamp.direction = normalize((viewMatrix * vec4(vRoad.w * l.x - vRoad.z * l.z, l.y, vRoad.z * l.x + vRoad.w * l.z, 0.)).xyz);
       #ifdef LEAF
-        lamp.color *= vec3(.62, .74, .9);
+        lamp.color *= vec3(1.05, 1.25, 1.5);
       #endif
       RE_Direct( lamp, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); }
     float x = at.x * uStreet.y, gap = x > -4.95 ? 11.4 - x : x + 21.3; if (gap > .15 && at.y < 3.) reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1., .9, .76) * uStreet.z * exp(-gap / 3.2) * (.55 + .45 * sin(at.z * .83) * sin(at.z * .31)) * max(.2, dot(geometryNormal, viewMatrix[1].xyz));
@@ -313,6 +313,10 @@ export class World {
         vec3 t=h.x<.55?vec3(1.,.66,.33):h.x<.8?vec3(1.,.84,.6):vec3(.8,.93,1.); float drawn=step(.5,h.z), lamp=exp(-dot((f-vec2(.5,.66))*vec2(1.5,2.),(f-vec2(.5,.66))*vec2(1.5,2.))*3.);
         totalEmissiveRadiance=pow(dot(texture2D(emissiveMap,vMapUv).rgb,vec3(.333)),1.6)*e*(.55+.45*vColor.a)*t*(h.y<.12?.04:.4+1.4*h.y*h.y)*mix(.35+1.1*lamp,.62+.2*sin(f.x*95.)*sin(f.x*23.),drawn); }` : '') + ` totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.74,.46)*uTown*exp(-max(0.,vAt.y-2.)*.1);`); }; m.customProgramCacheKey = () => 'facade' + bays; return m;
   }
+  // Far hills: gullies and woods show faintly through the haze instead of one flat colour.
+  ridges(m) { m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHill;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vHill=position;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+    varying vec3 vHill; float hq(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x*7.31); } float hw(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hq(i),hq(i+vec2(1,0)),f.x),mix(hq(i+vec2(0,1)),hq(i+vec2(1,1)),f.x),f.y); }`).replace('#include <color_fragment>', `#include <color_fragment>
+    { float a=atan(vHill.x,vHill.z)*2400., h=max(vHill.y,0.); float g=hw(vec2(a/46.+hw(vec2(a/120.,h/70.))*2.2,h/150.))*.6+hw(vec2(a/17.+h/40.,h/48.))*.4; diffuseColor.rgb*=1.+(g-.5)*.34*smoothstep(0.,60.,h); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.12,smoothstep(70.,0.,h)); }`); }; m.customProgramCacheKey = () => 'ridges'; return m; }
   pale(uv, k = 1.75) { const q = this.surface({}, 'concrete', uv, 0.7); q.color.setRGB(k, k * 1.03, k * 1.09); return q; } // weathered plaster: the concrete picture, washed out
   still(m) { if (Object.values(M).includes(m)) m = m.clone(); (m.defines ??= {}).NOBEND = ''; m.needsUpdate = true; return m; } // never bent with the road: the car around the driver, far hills
   pin(g, x, z, half) { const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([x, z, half], i * 3); g.setAttribute('pin', new THREE.BufferAttribute(a, 3)); return g; } // turn as one stiff piece about x, z; half = half its length along the road (at least 0.1). All parts merged into one mesh need it
@@ -412,7 +416,7 @@ export class World {
       maize(this, tile, [[13.5, 1, 6, 66], [-18.5, -1, -96, -10]], gy);
     } else this.buildCity(tile, P);
     root.userData = { P, N, back, side: 1, hall: env === 'hwy' ? [15, 31, 9] : env === 'rural' ? [8.5, 12, 11] : [11.5, 21.4, 34],  tiles: [], text: [], shops: new Set() }; for (let i = 0; i < N; i++) { const c = i ? tile.clone() : tile; root.add(c); root.userData.tiles.push(c); }
-    if (env !== 'city') { const pos = [], idx = [], nn = 220; for (let i = 0; i <= nn; i++) { const a = (i / nn) * Math.PI * 2, R = 2300, h = 90 + 70 * Math.sin(a * 5 + 1) + 55 * Math.sin(a * 11) + 24 * Math.sin(a * 23 + 2) + 12 * Math.sin(a * 47) + 6 * Math.sin(a * 101); pos.push(Math.sin(a) * R, -30, Math.cos(a) * R, Math.sin(a) * R * 1.12, Math.max(18, h) * (env === 'rural' ? 0.8 : 1.1), Math.cos(a) * R * 1.12); } for (let i = 0; i < nn; i++) idx.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); this.hillM ??= this.still(new THREE.MeshBasicMaterial({ color: 0x88a0ac, side: THREE.DoubleSide, fog: false })); const h = new THREE.Mesh(g, this.hillM); h.frustumCulled = false; h.renderOrder = -5; root.add(h); root.userData.hills = h; }
+    if (env !== 'city') { const pos = [], idx = [], nn = 220; for (let i = 0; i <= nn; i++) { const a = (i / nn) * Math.PI * 2, R = 2300, h = 90 + 70 * Math.sin(a * 5 + 1) + 55 * Math.sin(a * 11) + 24 * Math.sin(a * 23 + 2) + 12 * Math.sin(a * 47) + 6 * Math.sin(a * 101); pos.push(Math.sin(a) * R, -30, Math.cos(a) * R, Math.sin(a) * R * 1.12, Math.max(18, h) * (env === 'rural' ? 0.8 : 1.1), Math.cos(a) * R * 1.12); } for (let i = 0; i < nn; i++) idx.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); this.hillM ??= this.ridges(this.still(new THREE.MeshBasicMaterial({ color: 0x88a0ac, side: THREE.DoubleSide, fog: false }))); const h = new THREE.Mesh(g, this.hillM); h.frustumCulled = false; h.renderOrder = -5; root.add(h); root.userData.hills = h; }
     if (env === 'city') { // roofs of the town beyond, seen through the gaps where a street turns
       const pos = [], put = (a, da, R, h) => { const c = [Math.sin(a) * R, Math.cos(a) * R], d = [Math.sin(a + da) * R, Math.cos(a + da) * R]; pos.push(c[0], -20, c[1], d[0], -20, d[1], d[0], h, d[1], c[0], -20, c[1], d[0], h, d[1], c[0], h, c[1]); };
       for (const [R, lo, hi] of [[1500, 40, 190], [1100, 22, 95]]) for (let a = 0; a < 6.283; ) { const w = rr(0.018, 0.05); put(a, w, R, T.rand() < 0.2 ? rr(hi * 0.6, hi) : rr(lo, hi * 0.6)); a += w; }

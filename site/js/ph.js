@@ -45,7 +45,7 @@ function loadPH(tick = () => {}) {
 }
 
 // tropical light: a higher sun and a deeper blue sky
-export const LOOK = {}; // the photographed skies of world.js suit these roads as they are
+export const LOOK = { day: { fog: 0.0009, sunI: 4.1 } }; // the photographed skies of world.js suit these roads as they are
 
 // ---- small geometry helpers
 const V = (x, y, z) => new THREE.Vector3(x, y, z), rr = T.rr, pick = T.choose, TAU = Math.PI * 2;
