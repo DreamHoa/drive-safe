@@ -1,0 +1,11 @@
+from ed import W
+w=W()
+w.rep("new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset","new THREE.ShaderMaterial({ uniforms: { map: { value: this.tx.asphalt } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset")
+w.rep("vertexShader: 'varying vec2 u; varying float a; void main(){ u=vec2(position.x*2.,-position.z);","vertexShader: 'varying vec2 u, g; varying float a; void main(){ u=vec2(position.x*2.,-position.z);")
+w.rep("m[1]=vec4(0.,1.,0.,0.); gl_Position=projectionMatrix*viewMatrix*m*vec4(position,1.); }'","m[1]=vec4(0.,1.,0.,0.); vec4 at=m*vec4(position,1.); g=at.xz; gl_Position=projectionMatrix*viewMatrix*at; }'")
+w.rep("fragmentShader: 'varying vec2 u; varying float a; void main(){ float v=u.y*26.","fragmentShader: 'varying vec2 u, g; varying float a; uniform sampler2D map; void main(){ float v=u.y*26.")
+w.rep("float k=smoothstep(0.,2.5,v)*exp(-v/8.)","float k=smoothstep(0.,2.5,v)*exp(-v/7.)*texture2D(map,g*vec2(.74)).g*9.")
+w.rep("k = p.night * 0.2 + Math.max(0, p.lamps - p.night) * 0.025,","k = p.night * 0.07 + Math.max(0, p.lamps - p.night) * 0.01,")
+w.rep("dot(c,vec2(73.1,52.2)))+vColor.a*61.)*43758.5)","dot(c,vec2(73.1,52.2)))+floor(vColor.a*64.+.5))*43758.5)")
+w.rep("(own ? 0.07 : 0.17)","(own ? 0.11 : 0.17)")
+w.save()

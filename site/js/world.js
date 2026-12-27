@@ -429,7 +429,7 @@ export class World {
     const t = Math.tan((this.fov * Math.PI) / 360), s = a > 1.15 ? 1 : 0.62, up = globalThis.matchMedia?.('(pointer:coarse)').matches ? 1 : 0; // touch pads fill the lower corners
     this.mir.forEach((m) => {
       const d = EYE[2] - m.at[2], hx = (m.w / 2) * s * 1.1, hy = (m.h / 2) * s * 1.1, X = t * a * d * 0.985 - hx, x0 = m.at[0] - EYE[0], x = Math.sign(x0) * Math.min(Math.abs(x0), m.side ? X : X * 0.92), y = Math.min(m.at[1] - EYE[1] + (m.side ? up * 0.11 : 0), t * d * 0.93 - hy); m.g.position.set(EYE[0] + x, EYE[1] + y, m.at[2]); m.g.scale.setScalar(s);
-      if (m.side) this.posts[(m.side + 1) / 2].position.x = a > 1.15 ? x - x0 : 0; const px = Math.min(1024, Math.max(m.side ? 224 : 288, ((m.w * s * H) / (2 * t * d)) * (m.side ? 1.45 : 1.15) * (this.lite ? 0.8 : 1))); m.rt.setSize(Math.round(px), Math.round((px * m.h) / m.w));
+      if (m.side) this.posts[(m.side + 1) / 2].position.x = a > 1.15 ? x - x0 : 0; const px = Math.min(1024, Math.max(m.side ? 224 : 288, ((m.w * s * H) / (2 * t * d)) * (m.side ? 1.45 : 1.15) * (this.lite ? 0.8 : 1))); { const pw = Math.round(px), ph = Math.round((px * m.h) / m.w); if (pw !== m.rt.width || ph !== m.rt.height) { m.rt.setSize(pw, ph); m.blank = true; } } // a new size empties the picture
     });
   }
   // ---- per frame
@@ -464,7 +464,7 @@ export class World {
     for (const [id, g] of this.models) if (!seen.has(id)) { this.scene.remove(g); this.models.delete(id); } for (const o of this.opp) { o.z -= (o.v + e.v) * dt; if (o.z < -240) o.z += 855; o.g.position.set(o.x * sd, 0, z - o.z); o.g.userData.lod(o.z > 80 || o.z < -10, false, o.z); o.g.userData.lights({ ...lo, v: o.v, front: o.z > -1, back: o.z < 1, dim: dim(o.z) }); this.things.push({ g: o.g, r: 5.5 }); }
   }
   fan(S, z) {
-    const q = this.fans, p = this.P, k = p.night * 0.07 + Math.max(0, p.lamps - p.night) * 0.01, m = (this.mm ??= new THREE.Matrix4()); let n = 0; q.visible = k > 0.004; if (!q.visible) return;
+    const q = this.fans, p = this.P, k = p.night * 0.055 + Math.max(0, p.lamps - p.night) * 0.01, m = (this.mm ??= new THREE.Matrix4()); let n = 0; q.visible = k > 0.004; if (!q.visible) return;
     const put = (x, zz, h, half) => { if (n >= 24) return; const s = Math.sin(h), c = Math.cos(h), Z0 = zz - c * half, x0 = x + s * half + bendX(z, Z0); m.set(c * 16, 0, -s * 26, x0, 0, 0, 0, 0.035, s * 16, 0, c * 26, Z0, 0, 0, 0, 1); m.elements[4] = k; q.setMatrixAt(n++, m); };
     for (const a of S.actors) if (!a.hidden && a.role !== 'parked' && a.l > 2.5 && a.s - S.ego.s > -90 && a.s - S.ego.s < 220) put(a.x * this.sd, -a.s, a.h * this.sd, a.l / 2); for (const o of this.opp) if (o.z > -30 && o.z < 200) put(o.x * this.sd, z - o.z, Math.PI, 2.3);
     q.count = n; q.instanceMatrix.needsUpdate = true;
@@ -505,8 +505,8 @@ export class World {
     if (wet && (this.frame % 3 === 0 || this.fresh)) { const q = this.rcam; q.projectionMatrix.copy(C.projectionMatrix); q.projectionMatrixInverse.copy(C.projectionMatrixInverse); q.position.set(C.position.x, -C.position.y, C.position.z); q.rotation.set(-C.rotation.x, C.rotation.y, -C.rotation.z); q.updateMatrixWorld(); this.fx.uRMat.value.multiplyMatrices(q.projectionMatrix, q.matrixWorldInverse); this.draw(q, this.rrt, 1); }
     // one mirror per frame, in turn, so each is refreshed 20 times a second at 60 frames; all of them on the first frame of a scene
     const on = this.mirrorOn, list = on ? this.mir.filter((m) => this.mirrorSeen(m)) : []; for (const m of this.mir) m.g.visible = on;
-    if (list.length && mirrorTurn) { const todo = this.fresh ? list : [list[this.mirN++ % list.length]]; const tip = -this.carG.rotation.x, lean = -this.carG.rotation.z; // only a hint of the car's pitch, or a hard stop would tip the car behind out of the glass just when it matters
-      for (const m of todo) { const c = m.cam, sd = m.side * this.sd; c.position.set(...m.from).applyMatrix4(this.carG.matrixWorld); c.rotation.set(-m.down + tip * 0.2, Math.PI + sd * m.out + this.carG.rotation.y, lean * 0.3); c.userData.door = m.side; m.mat.uniforms.rain.value = this.P.rain; m.mat.uniforms.cabin.value.copy(this.P.hor).multiplyScalar(0.012 * this.P.amb); this.sky.position.copy(c.position); this.draw(c, m.rt, 2); } this.sky.position.copy(C.position); }
+    if (list.length && (mirrorTurn || list.some((m) => m.blank))) { const next = list[this.mirN++ % list.length], todo = this.fresh ? list : list.filter((m) => m.blank || (m === next && mirrorTurn)); const tip = -this.carG.rotation.x, lean = -this.carG.rotation.z; // only a hint of the car's pitch, or a hard stop would tip the car behind out of the glass just when it matters
+      for (const m of todo) { m.blank = false; const c = m.cam, sd = m.side * this.sd; c.position.set(...m.from).applyMatrix4(this.carG.matrixWorld); c.rotation.set(-m.down + tip * 0.2, Math.PI + sd * m.out + this.carG.rotation.y, lean * 0.3); c.userData.door = m.side; m.mat.uniforms.rain.value = this.P.rain; m.mat.uniforms.cabin.value.copy(this.P.hor).multiplyScalar(0.012 * this.P.amb); this.sky.position.copy(c.position); this.draw(c, m.rt, 2); } this.sky.position.copy(C.position); }
     this.draw(C, this.rt, 0); this.fresh = false; this.carG.visible = this.cab; r.setRenderTarget(null); r.render(this.pscene, this.pcam);
   }
 }

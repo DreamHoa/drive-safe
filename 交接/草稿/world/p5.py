@@ -1,0 +1,10 @@
+from ed import W
+w=W()
+w.rep("m.rt.setSize(Math.round(px), Math.round((px * m.h) / m.w));","{ const pw = Math.round(px), ph = Math.round((px * m.h) / m.w); if (pw !== m.rt.width || ph !== m.rt.height) { m.rt.setSize(pw, ph); m.blank = true; } } // a new size empties the picture")
+w.rep("const todo = this.fresh ? list : [list[this.mirN++ % list.length]];","const next = list[this.mirN++ % list.length], todo = this.fresh ? list : list.filter((m) => m.blank || (m === next && mirrorTurn));")
+w.rep("if (list.length && mirrorTurn) {","if (list.length && (mirrorTurn || list.some((m) => m.blank))) {")
+w.rep("for (const m of todo) { const c = m.cam,","for (const m of todo) { m.blank = false; const c = m.cam,")
+w.rep("this.frame % 3 === 0 || this.fresh)","this.frame % 3 === 0 || this.fresh || this.dry)")
+w.rep("this.draw(q, this.rrt, 1); }","this.draw(q, this.rrt, 1); this.dry = false; }")
+w.rep("k = p.night * 0.07 +","k = p.night * 0.055 +")
+w.save()
