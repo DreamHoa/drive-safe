@@ -142,7 +142,7 @@ export function buildCabin(c) {
     uniforms: { uSun: U.sun, eye: U.eye, veil: U.veil, veilSun: U.veilSun, map: { value: nt } }, vertexShader: 'varying vec3 vCar; void main(){ vCar=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: SUN + `uniform vec3 eye,veil,veilSun; uniform sampler2D map;
       void main(){ vec3 d=normalize(vCar-eye), n=vec3(0.,.8562,-.5167); float c=dot(d,n); vec3 r=d-2.*c*n; if(r.y>-.01||c<.02) discard; float t=(.824-vCar.y)/r.y; vec3 p=vCar+r*t; float u=p.x/.93;
-        float in_=smoothstep(.93,.90,abs(p.x))*smoothstep(-.5+.12*u*u,-.48+.12*u*u,p.z)*smoothstep(.05-.05*u*u,.02-.05*u*u,p.z); float f=.04+.96*pow(1.-c,5.); f=2.*f/(1.+f);
+        float in_=smoothstep(.93,.5,abs(p.x))*smoothstep(-.5+.12*u*u,-.36+.12*u*u,p.z)*smoothstep(.05-.05*u*u,.02-.05*u*u,p.z); float f=.04+.96*pow(1.-c,5.); f=2.*f/(1.+f);
         float slot=(1.-smoothstep(.010,.018,abs(p.z+.415-.1*u*u)))*(1.-smoothstep(.6,.61,abs(p.x))), seam=1.-smoothstep(.002,.005,abs(p.z+.012+.05*u*u)); float a=(1.-.75*slot)*(1.-.4*seam)*(.92+.16*texture2D(map,p.xz*2.).r);
         vec2 h=vec2((p.x+.36)/.17,(p.z-.02)/.16); a*=mix(.35,1.,smoothstep(.8,1.15,length(h))); gl_FragColor=vec4((veil+veilSun*sunIn(p))*a*f*in_,0.); }` })); veil.renderOrder = 9;
 
