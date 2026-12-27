@@ -355,13 +355,13 @@ export const MORE = [
       E.a = add(S, { kind: pick(S, CARS), x: R.opp[0], lane: R.opp[0], s: s + 16 + u * ((D - 60) / e.v), u, v0: u, h: Math.PI, role: 'traffic', T: 1.3, script: 1, think: 9, blind: b.id }).id;
     },
     tick(S, E, tt) {
-      const c = byID(S, E.a), b = byID(S, E.b), e = S.ego; if (!c || !b) return cancel(S); const g = gapTo(S, b), d = c.s - b.s - (c.l + b.l) / 2, home = way(S).opp[0], go = () => later(S, c, [1.4, { ...free, blind: undefined }]);
+      const c = byID(S, E.a), b = byID(S, E.b), e = S.ego; if (!c || !b) return cancel(S); const g = gapTo(S, b), d = c.s - b.s - (c.l + b.l) / 2, home = way(S).opp[0], go = (t = 1.4) => later(S, c, [t, { ...free, blind: undefined }]), off = () => { b.leave = S.t + 2; go(0); cancel(S); }; // off: the parked one drives on, the other just follows it
       if (E.onset === null) {
-        if (g < 6) { c.force = undefined; go(); return cancel(S); } c.v0 = clamp((d - 6) / Math.max((g - 58) / Math.max(e.v, 3), 0.6), 3, 11); if (d > 7) return; const f = leader(S), T = (c.s - e.s - 5) / (e.v + 9);
-        if (T < 3.4 || (f && f.a !== b && f.a.s > e.s && f.a.s < c.s + 5)) { c.force = c.u > 0 ? -5 : 0; if (d < 1.5 && c.u < 1 || g < 20) { c.force = c.u > 0 ? -5 : 0; later(S, c, [4, null, [E.to, 1.8]], [7, null, [home, 1.5]], [9, { ...free, blind: undefined }], [4.1, { force: undefined }]); return cancel(S); } return; }
+        if (g < 6) return off(); c.v0 = clamp((d - 6) / Math.max((g - 70) / Math.max(e.v, 3), 0.6), 3, 11); if (d > 7) return; const f = leader(S), T = (c.s - e.s - 5) / (e.v + 9);
+        if (T < 2.8 || (f && f.a !== b && f.a.s > e.s && f.a.s < c.s + 5)) { c.force = c.u > 0 ? -5 : 0; if (c.u < 1 || g < 20) off(); return; }
         if (T > 6.5) { c.force = c.u > 2 ? -3 : 0; return; } c.force = c.u < 8 ? 1.6 : 0; shift(c, E.to, 1.5); live(S, E, c, b); return;
       }
-      if (c.u > 9) c.force = 0; if (d < -b.l - c.l - 1 && !E.back) { E.back = 1; shift(c, home, 1.4); c.force = 0; go(); }
+      if (c.force !== undefined && (c.u > 9 || S.t - E.onset > 1.3)) c.force = undefined; if (d < -b.l - c.l - 1 && !E.back) { E.back = 1; shift(c, home, 1.4); go(); }
     },
   },
   {
@@ -389,9 +389,9 @@ export const MORE = [
       const c = byID(S, E.a); if (!c) return cancel(S); const g = gapTo(S, c);
       if (E.onset === null) {
         if (g > room(S, E)) return; if (E.fake || S.actors.some((a) => a !== c && a.role === 'traffic' && Math.abs(a.s - c.s) < 9 + (dirOf(a) < 0 && a.s > c.s ? 12 : 0))) { if (E.fake || g < room(S, E) - 8) cancel(S); return; }
-        Object.assign(c, { role: 'crosser', u: 1.2, a: 1.8 }); live(S, E, c); return;
+        Object.assign(c, { role: 'crosser', u: 0.8, a: 1.3 }); live(S, E, c); return;
       }
-      if (E.turned) return; if (c.u > 3) c.a = 0; c.yaw = -c.u / E.r; if (Math.cos(c.h) < -0.985) { E.turned = 1; Object.assign(c, { yaw: 0, a: 0, h: Math.PI, role: 'traffic', v0: 6.5, T: 1.3, lane: way(S).opp[0], think: 5 }); shift(c, way(S).opp[0], 1.5); }
+      if (E.turned) return; if (c.u > 2.3) c.a = 0; c.yaw = -c.u / E.r; if (Math.cos(c.h) < -0.985) { E.turned = 1; Object.assign(c, { yaw: 0, a: 0, h: Math.PI, role: 'traffic', v0: 6.5, T: 1.3, lane: way(S).opp[0], think: 5 }); shift(c, way(S).opp[0], 1.5); }
     },
   },
   {
