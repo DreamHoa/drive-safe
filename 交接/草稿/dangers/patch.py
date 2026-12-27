@@ -1,5 +1,5 @@
 import re
-b='/tmp/claude-0/s/023068509043/scratchpad/more/'
+b='/tmp/claude-0/s/030704002320/scratchpad/more/'
 a=open(b+'new.js').read()
 a=a.replace("""  ride(S, a, dt) {""","""  kerb(S, a) { // stopped at the kerb with half the car in the lane; moves off again when there is room
     if (S.t < a.goT) return; a.ind = -1; if (S.t < a.goT + 1.4 || !laneFree(S, a, 0, 5, 14)) return; a.fx = undefined; a.force = 1.3; shift(a, 0, 3); later(S, a, [3.4, free]);
