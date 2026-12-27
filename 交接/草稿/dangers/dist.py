@@ -11,7 +11,10 @@ PC=lambda d:PR(d)+[['cones',0.5,d-1.5,{'list':[[0,0],[-.5,3.6]],'down':{}}],['si
 WT=lambda d,x=.2:[['water',x,d,{'l':18}],['sign',4.7,d-75,{'sign':'water'}]]
 W2=lambda d,**k:[['water',.2,d,{'l':18,**k}]]
 SP=dict(sp={'x':0,'ds':0,'w':1.8,'v':18})
+CL=[[-.34*0,0]]+[[k*i*.34,i*7] for i in range(1,6) for k in (-1,1)]+[[k*1.7,35+i*9] for i in range(1,6) for k in (-1,1)]
+CO=lambda d:[['cones',0,d,{'list':CL,'down':{}}],['board',0,d+48,{'dir':2}],['sign',8.2,d-60,{'sign':'lane','dir':2}]]
 sets={
+ 'co':hw('night',[CO(70),CO(100)])+hw('fog',[CO(70),CO(40)])+hw('day',[CO(12)],[400,300,800,450])+hw('dusk',[CO(90)]),
  'w3':rur('rain',[W2(75),W2(50)])+hw('rain',[W2(75),W2(50)])+rur('rain',[W2(16)],[400,400,800,450])+rur('night',[W2(40)]),
  'w4':rur('rain',[W2(50)])+rur('rain',[W2(16)],[400,400,800,450])+hw('rain',[W2(60)])+rur('night',[PR(43),PP(55),PC(43)]),
  'wt':rur('rain',[W2(75),W2(35)+[['suv',0,75]]])+hw('rain',[W2(60,**SP)+[['suv',.2,60,{'u':18}]],W2(28)])+rur('rain',[W2(16)],[400,400,800,450])+rur('overcast',[W2(60)]),
