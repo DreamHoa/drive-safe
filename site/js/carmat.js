@@ -24,6 +24,18 @@ function carSpace(sh, u) {
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCar, vCarN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCar = position; vCarN = normal;');
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vCar, vCarN; uniform float uDirt; uniform vec4 uCar;${NOISE}`);
 }
+// Shade baked into the mesh: _ao.x = how open the place is (gaps, wheel wells, cabin), _ao.y = metal (only used by mixMat)
+const SHADE = `
+  { float ao = clamp(vAO.x * 1.22, 0., 1.); ao = mix(ao, ao * ao, .45); reflectedLight.indirectDiffuse *= ao; float so = clamp(pow(saturate(dot(geometryNormal, geometryViewDir)) + ao, exp2(-16. * material.roughness - 1.)) - 1. + ao, 0., 1.);
+    reflectedLight.indirectSpecular *= so; reflectedLight.directDiffuse *= smoothstep(0., .22, ao); reflectedLight.directSpecular *= smoothstep(.05, .3, ao);
+    #ifdef USE_CLEARCOAT
+    clearcoatSpecularIndirect *= smoothstep(.04, .42, ao);
+    #endif
+  }`;
+function shaded(sh) {
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 _ao; varying vec2 vAO;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAO = _ao;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vAO;').replace('#include <aomap_fragment>', '#include <aomap_fragment>' + SHADE);
+}
 const put = (sh, chunk, code) => { sh.fragmentShader = sh.fragmentShader.replace(`#include <${chunk}>`, code); };
 
 // kind: 'solid' | 'metal' | 'pearl' | 'matt'. Metal flakes are far below a pixel at road distances, so they only widen the
@@ -31,7 +43,7 @@ const put = (sh, chunk, code) => { sh.fragmentShader = sh.fragmentShader.replace
 const KIND = { solid: [0, 0.62, 1], metal: [0.72, 0.42, 1], pearl: [0.22, 0.45, 1], matt: [0.35, 0.55, 0.25] };
 const paints = new Map();
 export function carPaint(color, o = {}) {
-  const kind = o.kind || 'solid', key = [color, kind, o.ao?.uuid, o.wear?.uuid, o.variant || 0, o.file].join(); if (paints.has(key)) return paints.get(key);
+  const kind = o.kind || 'solid', key = [color, kind, o.ao?.uuid, o.wear?.uuid, o.variant || 0, o.file, o.vao].join(); if (paints.has(key)) return paints.get(key);
   const [metalness, roughness, cc] = KIND[kind], old = !!o.wear, m = new THREE.MeshPhysicalMaterial({ color, metalness: old ? 0.12 : metalness, roughness: old ? 0.5 : roughness, clearcoat: old ? 0.5 : cc, clearcoatRoughness: old ? 0.22 : 0.045, aoMap: o.ao || null, map: o.wear || null });
   const u = dirtU(o); m.userData.u = u;
   m.onBeforeCompile = (sh) => {
@@ -45,8 +57,9 @@ export function carPaint(color, o = {}) {
     put(sh, 'clearcoat_normal_fragment_maps', `#include <clearcoat_normal_fragment_maps>
       { vec3 w = vec3(cNoise(vCar * 11.), cNoise(vCar * 11. + 19.), cNoise(vCar * 11. + 41.)) - .5; clearcoatNormal = normalize(clearcoatNormal + w * .012); }`);
     put(sh, 'lights_physical_fragment', '#include <lights_physical_fragment>\nmaterial.clearcoat *= 1. - min(1., dirtA * 1.15); material.clearcoatRoughness = mix(material.clearcoatRoughness, .35, min(1., dirtA * 2.));');
+    if (o.vao) shaded(sh);
   };
-  m.customProgramCacheKey = () => 'carpaint' + old; paints.set(key, m); return m;
+  m.customProgramCacheKey = () => 'carpaint' + old + !!o.vao; paints.set(key, m); return m;
 }
 
 // Dirt on any other opaque part (tyres, plastic, wheels): same rules as on the paint
@@ -55,6 +68,19 @@ export function withDirt(src, o) {
   const key = src.uuid + (o.variant || 0) + o.file; if (dirtied.has(key)) return dirtied.get(key);
   const m = src.clone(), u = dirtU(o); m.name = src.name; m.onBeforeCompile = (sh) => { carSpace(sh, u); put(sh, 'map_fragment', `#include <map_fragment>${DIRT}\ndirtA *= .8; diffuseColor.rgb = mix(diffuseColor.rgb, dirtC, dirtA);`); put(sh, 'roughnessmap_fragment', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .95, dirtA);'); put(sh, 'metalnessmap_fragment', '#include <metalnessmap_fragment>\nmetalnessFactor *= 1. - dirtA;'); };
   m.customProgramCacheKey = () => 'cardirt'; dirtied.set(key, m); return m;
+}
+
+// All plain parts of a new-format car in one material: colour and roughness per vertex (color), shade and metal (_ao)
+const mixes = new Map();
+export function mixMat(o = {}) {
+  const key = (o.variant || 0) + o.file + !!o.wheel; if (mixes.has(key)) return mixes.get(key);
+  const u = dirtU({ ...o, dirt: (o.dirt ?? 0.3) * (o.wheel ? 0.55 : 0.9) }), m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 }); m.name = 'mix';
+  m.onBeforeCompile = (sh) => {
+    carSpace(sh, u); shaded(sh); put(sh, 'color_fragment', '');
+    put(sh, 'map_fragment', `diffuseColor = vec4(vColor.rgb, 1.); ${DIRT}\ndirtA *= smoothstep(.06, .3, vAO.x); diffuseColor.rgb = mix(diffuseColor.rgb, dirtC * .7, dirtA * .8);`);
+    put(sh, 'roughnessmap_fragment', 'float roughnessFactor = mix(vColor.a, .95, dirtA);'); put(sh, 'metalnessmap_fragment', 'float metalnessFactor = vAO.y * (1. - dirtA);');
+  };
+  m.customProgramCacheKey = () => 'carmix'; mixes.set(key, m); return m;
 }
 
 // Window glass: what is behind it shows through the tint, the reflection lies on top at full strength (also where the pane
