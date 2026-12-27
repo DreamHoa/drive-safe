@@ -139,9 +139,9 @@ export const MORE = [
       return false;
     },
     tick(S, E, tt) {
-      const c = byID(S, E.b), e = S.ego; if (!c) return cancel(S); const back = e.s - c.s, end = () => { c.pace = 0; c.v0 = c.v1; }; if (c.pace) c.v0 = Math.max(5, e.v + (back > 10 ? clamp(back * 0.13, 2.5, 9) : clamp((back - 3.5) * 0.4, -1.5, 2.5)) + 0.7); // comes up quickly, then stays there
+      const c = byID(S, E.b), e = S.ego; if (!c) return cancel(S); const back = e.s - c.s, end = () => { c.pace = 0; c.v0 = c.v1; }; if (c.pace) c.v0 = Math.max(5, e.v + (back > 10 ? clamp(back * 0.2, 2.5, 9) : clamp((back - 3.5) * 0.4, -1.5, 2.5)) + 0.7); // comes up quickly, then stays there
       if (E.onset === null) {
-        if (Math.abs(c.x - e.x) > 4.9 || Math.abs(c.x - e.x) < 2.2) { end(); return cancel(S); } steady(S); if (back > 1.2 && back < 7.5 && Math.abs(c.u - e.v) < 2) E.t1 ??= tt; if (E.t1 === undefined && tt > 14) { end(); c.script = 0; return cancel(S); } if (E.t1 === undefined || tt - E.t1 < E.wait) return;
+        if (Math.abs(c.x - e.x) > 4.9 || Math.abs(c.x - e.x) < 2.2) { end(); return cancel(S); } steady(S); if (back > 1.2 && back < 7.5 && Math.abs(c.u - e.v) < 2) E.t1 ??= tt; if (E.t1 === undefined && tt > 20) { end(); c.script = 0; return cancel(S); } if (E.t1 === undefined || tt - E.t1 < E.wait) return;
         if (E.fake || tt - E.t1 > 14) { end(); return cancel(S); } const f = follow(S, 2.9, 1.1); if (!f) { wantLeader(S); return; } E.a = scripted(f.a).id; f.a.force = -S.mu * G * E.hard; E.t2 = tt; live(S, E, f.a, c);
       } else {
         const a = byID(S, E.a), k = tt - E.t2; if (a && a.script && a.force < 0 && a.u < E.v0 * 0.55) a.force = 0; if (a && a.script && k > 5) { a.force = undefined; a.script = 0; }
@@ -396,7 +396,7 @@ export const MORE = [
     tick(S, E, tt) { const a = byID(S, E.a); if (!a) return cancel(S); if (E.onset === null) { if (gapTo(S, a) < 55 * (E.vary ??= range(S, 0.95, 1.2))) { if (mine(S, a, 2.4)) live(S, E, a); else cancel(S); } else if (tt > 45) cancel(S); } },
   },
   {
-    id: 'water_rock', clear: 1, env: ['rural', 'hwy'], name: '积水或落石挡在路上',
+    id: 'water_rock', clear: 1, env: ['rural', 'hwy'], stage(S) { if (S.env === 'rural') for (const a of S.actors) if (plain(a) && Math.abs(a.x - S.ego.x) < 2 && a.s > S.ego.s + 15 && a.s < S.ego.s + 260) coax(S, a, S.ego.v + 7); }, name: '积水或落石挡在路上',
     tip: '路面发亮、映出天空，就是积水。提前松油门，握直方向慢慢过，水里不要刹车打方向。看到落石标志就降速，石头后面可能还有。',
     arm(S, E) {
       const e = S.ego, f = leader(S), x = laneOf(S, e.x), hw = S.env === 'hwy', wet = S.look === 'rain' ? rnd(S) < 0.75 : S.look === 'overcast' ? rnd(S) < 0.4 : false; if (e.v < 9 || (f && f.gap < 60 && wet)) return false; const s = e.s + 250, sx = hw ? 9.7 : 4.7; if (S.actors.some((a) => ['water', 'rock'].includes(a.kind) && a.s > e.s)) return false; if (!wet && !openLane(S, x, 125)) return false; E.wet = wet;
