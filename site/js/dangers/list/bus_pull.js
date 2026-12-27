@@ -13,7 +13,7 @@ export const bus_pull = {
     const e = S.ego; if (e.v < 6 || Math.abs(e.x) > 0.8) return false; E.fake = rnd(S) < 0.22; const R = room(S, E), f = follow(S, 4, 1.2);
     if (f && (rnd(S) < 0.6 || ['taxi', 'mpv', 'bus'].includes(f.a.kind))) { // someone waving at the kerb
       const c = scripted(f.a), s = Math.max(c.s + c.u * 5.5, e.s + 85); if (Math.abs(s - Math.round(s / CROSS) * CROSS) < 32) { c.script = 0; return false; }
-      E.c = c.id; c.force = 0; E.p = put(S, 'waver', way(S).verge - 0.15, s + 1.5, { h: -Math.PI / 2 }).id; E.k = range(S, 3.4, 5) * Math.min(1, S.mu + 0.15); E.dive = 1; later(S, c, [25, free]); return;
+      E.c = c.id; c.force = 0; E.p = put(S, 'waver', way(S).verge + 0.1, s + 1.5, { h: -Math.PI / 2 }).id; E.k = range(S, 3.4, 5) * Math.min(1, S.mu + 0.15); E.dive = 1; later(S, c, [25, free]); return;
     }
     const b = S.actors.find((a) => a.role === 'parked' && a.kind === 'bus' && gapTo(S, a) > R + e.v * 2 && gapTo(S, a) < R + e.v * 2 + 70); if (!b) return false; if (f && f.gap > gapTo(S, b) - 5) return false;
     S.actors = S.actors.filter((a) => !(a.role === 'parked' && a.s > b.s && a.s < b.s + 24)); E.c = b.id; b.ind = 0;

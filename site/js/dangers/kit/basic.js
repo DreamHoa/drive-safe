@@ -4,6 +4,7 @@ import { gapTo, leader, dirOf, freeSide, shift, byID, laneOf, laneFree, add, me,
 import { KMH, G, EGO } from '../../sim/ego.js';
 import { range, rnd, pick } from '../../sim/random.js';
 import { ENVS, seen } from '../../sim/rules.js';
+import { clash } from './cross.js';
 import { live } from './live.js';
 import { inView } from './sight.js';
 
@@ -75,7 +76,7 @@ export function wantTruck(S, flat, beside) {
 export function startle(S, E, a, x, speed) {
   const past = a.h < 0 ? a.x < x : a.x > x;
   if (!E.froze && past) { E.froze = S.t; a.u = 0; a.scared = true; }
-  const k = S.t - E.froze; if (E.froze && a.scared && k > 1.3 && (S.ego.v < 3 || gapTo(S, a) < -EGO.l - 3 || gapTo(S, a) / S.ego.v > 4.5)) { a.u = speed; a.scared = false; }
+  const k = S.t - E.froze; if (E.froze && a.scared && k > 1.3 && (k > 9 || !clash(S, a.s, a.x, speed)) && (S.ego.v < 3 || gapTo(S, a) < -EGO.l - 3 || gapTo(S, a) / S.ego.v > 4.5)) { a.u = speed; a.scared = false; }
 }
 // Distance at which slowing to someone's speed is still possible for a driver who takes 1.4 s to react.
 export const near = (S, cl) => { const c = Math.max(cl, 0); return 2 + c * 1.5 + (c * c) / (2 * S.mu * G * 0.7); };

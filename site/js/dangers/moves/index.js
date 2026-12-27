@@ -1,6 +1,7 @@
 // What things on the road do by themselves, danger or not: an actor with fx: 'name' runs the function of that name every step.
 // A new one: a file here and its name in the list.
 import { shift } from '../../sim/around.js';
+import { clash, heed } from '../kit/cross.js';
 import { hole, hop } from './hole.js';
 import { water } from './water.js';
 import { cones } from './cones.js';
@@ -21,6 +22,8 @@ export function always(S, dt) {
   const e = S.ego;
   for (const a of S.actors) {
     if (a.todo) { while (a.todo.length && S.t >= a.todo[0].t) { const q = a.todo.shift(); if (q.set) Object.assign(a, q.set); if (q.to) shift(a, ...q.to); } if (!a.todo.length) a.todo = undefined; }
+    if (a.go && S.t > a.go && a.h < 0 && (a.goN = (a.goN || 0) + 1) < 24 && clash(S, a.s, a.x, 2.5)) { a.go = S.t + 0.25; if (a.u < 1) a.u = 0; } // whoever froze in front of the player waits for the oncoming cars, too, before running on
     if (a.fx) FX[a.fx](S, a, dt, e);
   }
+  heed(S);
 }

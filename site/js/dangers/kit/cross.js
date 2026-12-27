@@ -1,0 +1,20 @@
+// People, animals and vehicles crossing the road, and the other cars: nothing drives through anything.
+import { dirOf, gapTo } from '../../sim/around.js';
+
+const lane = (S, b) => Math.abs(b.x - S.ego.x) < 1.9 && b.s < S.ego.s; // behind the player in the same lane: the player is in between
+// Would whoever sets off at s, x0 to the left with speed u get in front of a car that cannot stop any more? to: how far across.
+export function clash(S, s, x0, u, to = -99) {
+  return S.actors.some((b) => {
+    if (b.role !== 'traffic' || b.hidden || lane(S, b)) return false; const near = b.x + b.w / 2 + 0.5, d = (s - b.s) * dirOf(b), r = b.l / 2 + 0.8; if (near < to || b.x - b.w / 2 - 0.5 > x0 || d < -r) return false;
+    if (b.u < 0.8) return d < r + 1; if ((d + r) / b.u < (x0 - near) / u) return false; return d - r < b.u * 0.6 + (b.u * b.u) / 12 + 2;
+  });
+}
+// The moment for whoever waits at the roadside: 0 not yet, 1 now, -1 there was always a car in the way, not this time. R: room(S, E, …) of this danger.
+export function ready(S, E, a, R, u, to) { const g = gapTo(S, a); if (g >= R) return 0; if (E.fake || !clash(S, a.s, a.x, u, to)) return 1; return g < (R / E.vary) * 0.96 ? -1 : 0; }
+// Everybody else brakes for someone on the way into their lane, not only for who is in it already.
+export function heed(S) {
+  const l = S.actors.filter((a) => (a.role === 'crosser' || (a.role === 'rider' && a.script)) && a.solid && !a.hidden && Math.abs(Math.sin(a.h)) > 0.5 && a.kind !== 'door');
+  for (const b of S.actors) { if (b.role !== 'traffic' || (b.script && !b.heed) || (b.force !== undefined && !b.heed)) continue; let need = 0;
+    if (l.length && b.u > 0.3 && !lane(S, b)) for (const a of l) { const d = (a.s - b.s) * dirOf(b) - b.l / 2 - a.w / 2; if (d < 0.5 || d > 70) continue; const dx = (b.x - a.x) * Math.sign(Math.sin(a.h)); if (dx < -(b.w / 2 + 0.6) || dx > (a.u > 0.3 ? 4.6 : b.w / 2 + 0.6)) continue; need = Math.max(need, (b.u * b.u) / (2 * Math.max(d - 3.2, 0.4))); }
+    if (need > 1.6) { b.heed = 1; b.force = -Math.min(7, need * 1.15); } else if (b.heed) { b.heed = 0; b.force = undefined; } }
+}

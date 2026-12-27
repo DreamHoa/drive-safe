@@ -6,6 +6,7 @@ import { range, clamp } from '../../sim/random.js';
 import { CROSS } from '../../sim/road.js';
 import { ENVS, seen } from '../../sim/rules.js';
 import { findLeader } from './basic.js';
+import { clash } from './cross.js';
 import { later } from './put.js';
 import { inSight } from './sight.js';
 
@@ -52,4 +53,4 @@ export const parkedAt = (S, from, to, ok) => S.actors.filter((a) => a.role === '
 // Does somebody drive past the spot s between so many seconds from now? own, opp: [from, to] for traffic our way (ahead of the player) and for oncoming traffic.
 // Nobody steps, runs or turns out in front of such a car; the danger is for the player, and nothing may pass through anything else.
 export const busy = (S, s, own, opp) => S.actors.some((a) => { if (a.role !== 'traffic' || a.hidden) return false; const f = dirOf(a) > 0, w = f ? own : opp; if (!w || (f && a.s < S.ego.s)) return false; const d = f ? s - a.s : a.s - s, r = a.l / 2 + 1.2; if (a.u < 0.8) return Math.abs(d) < r + 1.5; return (d + r) / a.u > w[0] && (d - r) / a.u < w[1]; });
-export const freeze = (S, E, a, x, u) => { if (!E.froze && a.x < x) { E.froze = S.t; a.u = 0; a.scared = true; } const k = S.t - E.froze; if (E.froze && a.scared && k > 1.3 && (S.ego.v < 3 || gapTo(S, a) < -EGO.l - 3) && !(a.h < 0 && busy(S, a.s, null, [0, 5.5 / u]))) { a.u = u; a.scared = false; } };
+export const freeze = (S, E, a, x, u) => { if (!E.froze && a.x < x) { E.froze = S.t; a.u = 0; a.scared = true; } const k = S.t - E.froze; if (E.froze && a.scared && k > 1.3 && (S.ego.v < 3 || gapTo(S, a) < -EGO.l - 3) && (k > 9 || !clash(S, a.s, a.x, u))) { a.u = u; a.scared = false; } };

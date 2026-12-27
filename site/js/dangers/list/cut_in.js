@@ -18,8 +18,8 @@ export const cut_in = {
   tick(S, E, tt) {
     const c = byID(S, E.a); if (!c) return cancel(S);
     if (E.onset === null) { // it edges towards the line first
-      c.wob = 0.3; if (S.inp.horn) E.fake = true; if (tt < E.cue) return; c.wob = 0; const g = gapTo(S, c), cl = Math.max(0, S.ego.v - c.u); if (E.fake || g < 2 + cl * 1.3 + (cl * cl) / (2 * S.mu * G * 0.75)) return cancel(S);
-      shift(c, laneOf(S, S.ego.x), range(S, 1.4, 2.1)); E.t1 = tt; live(S, E, c);
+      c.wob = 0.3; if (S.inp.horn) E.fake = true; if (tt < E.cue) return; c.wob = 0; const g = gapTo(S, c), cl = Math.max(0, S.ego.v - c.u); const x = laneOf(S, S.ego.x), taken = S.actors.some((b) => { if (b === c || b.role !== 'traffic' || b.s < S.ego.s || Math.abs((b.lat ? b.lat.x1 : b.x) - x) > 1.6) return false; const d = b.s - c.s, r = (b.l + c.l) / 2 + 2, k = b.u - c.u; return d > 0 ? Math.min(d, d + k * 3) < r : Math.max(d, d + k * 2) > -r; }); if (E.fake || taken || g < 2 + cl * 1.3 + (cl * cl) / (2 * S.mu * G * 0.75)) return cancel(S);
+      shift(c, x, range(S, 1.4, 2.1)); E.t1 = tt; live(S, E, c);
     } else { const k = tt - E.t1; if (k < 2.2) c.force = k > 0.8 && !E.soft ? -3 : 0; else if (c.script) { c.force = undefined; c.script = 0; c.ind = 0; } }
   },
 };
