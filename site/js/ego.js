@@ -61,7 +61,7 @@ function wanted(S, inp, turn) { // turn: how fast the road itself is turning, ra
 
 // On a bend the hands follow the road most of the way by themselves; the rest is the player's: without steering the car
 // drifts slowly outwards. They never pull harder than a calm driver would, so a bend taken too fast runs wide.
-const HANDS = 0.86, CALM = 0.42;
+const HANDS = 0.9, CALM = 0.42;
 // bend: a comfortable speed here, with room to slow down for what is coming; cruise control keeps to it
 export function stepEgo(S, inp, env, dt, bend = 99) {
   const e = S.ego, mu = S.mu, mg = mu * G; controls(S, inp, dt);

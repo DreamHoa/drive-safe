@@ -113,7 +113,7 @@ export const EVENTS = [
     },
   },
   {
-    id: 'cutout_brake', sit: 1, env: ['hwy', 'city'], follow: 1, name: '前车突然变道，前前车正在急刹',
+    id: 'cutout_brake', fits: (R) => R.lanes.length > 1, sit: 1, env: ['hwy', 'city'], follow: 1, name: '前车突然变道，前前车正在急刹',
     tip: '前车突然变道，往往是它看到了你看不到的危险。看见它猛打方向，先刹车，不要等看清了再动。',
     stage(S) { const f = wantLeader(S), n = f && ahead(S, f.a, f.a.s, f.a.x, 1, true); if (n && free(n.a) && n.g > 75) ease(S, n.a, Math.max(S.cruise - 6, own(n.a) * 0.65), 3);
       if (f) roomBeside(S, f.a); },
@@ -144,7 +144,7 @@ export const EVENTS = [
     },
   },
   {
-    id: 'cut_in', sit: 1, env: ['hwy', 'city'], name: '旁车突然加塞',
+    id: 'cut_in', fits: (R) => R.lanes.length > 1, sit: 1, env: ['hwy', 'city'], name: '旁车突然加塞',
     tip: '你比旁边车道快很多时，它随时可能被前面的慢车逼过来。超车前先收油，看它的转向灯和车头有没有往你这边偏。',
     stage(S) { const c = nearest(S, (a) => free(a) && Math.abs(a.x - S.ego.x) > 2.6 && Math.abs(a.x - S.ego.x) < 4.4 && gapTo(S, a) > 12); if (c && gapTo(S, c) < 160) ease(S, c, Math.max(S.cruise - 4, own(c) * 0.7), 3); },
     arm(S, E) {
@@ -267,7 +267,7 @@ export const EVENTS = [
   },
   // ---- city
   {
-    id: 'ped_bus', sit: 1, env: ['city'], name: '公交车前突然有人冲出（鬼探头）',
+    id: 'ped_bus', fits: (R) => R.park && !R.park.zone, sit: 1, env: ['city'], name: '公交车前突然有人冲出（鬼探头）',
     tip: '经过停着的公交车或大车时，先降到 30 km/h 左右，脚放在刹车上，并尽量离它远一点。',
     arm(S, E) { if (!onRoad(S)) return false; const b = nearest(S, (a) => a.role === 'parked' && a.kind === 'bus' && a.s > S.ego.s + 60 && a.s < S.ego.s + 160); if (!b) return false; E.a = add(S, { kind: 'person', x: way(S).park.x + 0.8, lane: 99, s: b.s + b.l / 2 + 0.85, h: -Math.PI / 2, role: 'crosser' }).id; E.fake = fake(S, E, 0.3); E.u = range(S, 2, 3.2); for (let i = 0; i < 2; i++) add(S, { kind: 'person', x: way(S).walk[0] - 0.2 + i * 0.7, s: b.s - 2 + i * 1.7, u: 0, h: -1.6, role: 'walker', solid: false }); },
     tick(S, E) {
