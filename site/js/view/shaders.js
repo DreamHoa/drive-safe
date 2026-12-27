@@ -4,6 +4,11 @@ import { NODES, LAND, LIFT, LINE, LINE0, STREET } from './course.js';
 
 const BEND = `
 uniform vec4 uRoad[${NODES}]; uniform vec4 uRoad0; attribute vec3 pin;
+#ifdef USE_INSTANCING // plants and signs keep their shape: each turns about its own foot, or the crowns on the outside of a bend would be drawn out wide
+#define ROAD_PIN vec3(instanceMatrix[3].x, instanceMatrix[3].z, .01)
+#else
+#define ROAD_PIN pin
+#endif
 #ifdef STANDARD
 varying vec4 vRoad; // where this is on the straight road: x, z; and the direction of the road there: sin, cos
 #endif
@@ -28,7 +33,7 @@ vec2 roadTurn(vec3 p){
   #ifdef NOBEND
     return vec2(0., 1.);
   #endif
-  if (uRoad0.z == 0. || modelMatrix[3].y > ${LIFT / 2}.) return vec2(0., 1.); vec2 c, h, lim; roadLine(pin.z > 0. ? -(modelMatrix * vec4(0., 0., pin.y, 1.)).z : -p.z, c, h, lim); return h;
+  if (uRoad0.z == 0. || modelMatrix[3].y > ${LIFT / 2}.) return vec2(0., 1.); vec2 c, h, lim; vec3 pn = ROAD_PIN; roadLine(pn.z > 0. ? -(modelMatrix * vec4(0., 0., pn.y, 1.)).z : -p.z, c, h, lim); return h;
 }
 vec3 roadSpin(vec3 v, vec2 h){ return vec3(h.y * v.x - h.x * v.z, v.y, h.x * v.x + h.y * v.z); }
 // the true place of a point of the straight world
@@ -37,9 +42,9 @@ vec3 roadPlace(vec3 p){
     return p;
   #endif
   if (modelMatrix[3].y > ${LIFT / 2}.) return p - vec3(0., ${LIFT}., 0.);
-  if (pin.z > 0. && uRoad0.z > 0.) {
-    vec3 q = (modelMatrix * vec4(pin.x, 0., pin.y, 1.)).xyz; vec2 c, h, lim, c1, h1, l1; roadLine(-q.z, c, h, lim); roadLine(-q.z + 6., c1, h1, l1);
-    float x = roadSide(q.x, lim), k = (h1.x * h.y - h1.y * h.x) / 6.; x += sign(x) * max(0., k * sign(x)) * pin.z * pin.z * .5; // inside a bend a long front stands back, or its ends would reach over the kerb
+  vec3 pn = ROAD_PIN; if (pn.z > 0. && uRoad0.z > 0.) {
+    vec3 q = (modelMatrix * vec4(pn.x, 0., pn.y, 1.)).xyz; vec2 c, h, lim, c1, h1, l1; roadLine(-q.z, c, h, lim); float x = roadSide(q.x, lim);
+    if (pn.z > .5) { roadLine(-q.z + 6., c1, h1, l1); float k = (h1.x * h.y - h1.y * h.x) / 6.; x += sign(x) * max(0., k * sign(x)) * pn.z * pn.z * .5; } // inside a bend a long front stands back, or its ends would reach over the kerb
     vec3 v = roadSpin(p - vec3(q.x, 0., q.z), h); return vec3(c.x + h.y * x + v.x, v.y + roadRise(-q.z), c.y + h.x * x - uRoad0.x + v.z);
   }
   return roadBend(p);
