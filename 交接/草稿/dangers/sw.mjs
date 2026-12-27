@@ -1,0 +1,3 @@
+import { drive } from '/home/user/drive-safe/test/driver.mjs'; import { byId, leader } from '/home/user/drive-safe/site/js/sim.js';
+const d=byId.swing, t0=d.tick; let q={}; d.tick=(S,E,tt)=>{ const o=E.onset, b=S.actors.find(a=>a.id===E.b), c=S.actors.find(a=>a.id===E.a), f=leader(S), T=c?(c.s-S.ego.s-5)/(S.ego.v+9):0, g=b?b.s-S.ego.s:0; t0(S,E,tt); if(o===null&&E.onset!==null) q.live=(q.live||0)+1; if(o===null&&!S.ev){ const k=`T${T.toFixed(1)} g${g.toFixed(0)} v${S.ego.v.toFixed(0)} L${f?(f.a.s-S.ego.s).toFixed(0)+f.a.kind:'-'} c${c?c.u.toFixed(0):'gone'} d${c&&b?(c.s-b.s).toFixed(0):''}`; console.log(k);} };
+for(let i=1;i<=10;i++) drive({env:'city',country:'ph',only:'swing',look:'day',seed:i*31+5,speed:32,head:2,r:1.2,looks:true,wander:14,time:60}); console.log(q);
