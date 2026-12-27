@@ -90,22 +90,21 @@ def cycles(samples):
     sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = samples; sc.cycles.device = 'CPU'; sc.render.threads_mode = 'FIXED'; sc.render.threads = 3
     if not sc.world: sc.world = D.worlds.new('w')
     return sc
-def bake_ao(ps, samples=64, dist=.9, skip=('glass', 'cover')):  # adds p['A'] to every part; glass does not shade
-    wipe(); sc = cycles(samples); sc.world.light_settings.distance = dist; m = D.materials.new('ao'); m.use_nodes = True; obs = []
-    for i, p in enumerate(ps):
-        if p['mat'].startswith(skip): p['A'] = np.ones(len(p['P']), np.float32); obs.append(None); continue
-        o = tomesh(p, f'p{i}'); o.data.materials.append(m); a = o.data.color_attributes.new('ao', 'FLOAT_COLOR', 'POINT'); o.data.color_attributes.active_color = a; obs.append(o)
-    bpy.ops.mesh.primitive_plane_add(size=14); bpy.context.object.data.materials.append(m); bpy.ops.object.select_all(action='DESELECT'); sc.render.bake.target = 'VERTEX_COLORS'; act = [o for o in obs if o]
-    for o in act: o.select_set(True)
-    bpy.context.view_layer.objects.active = act[0]; bpy.ops.object.bake(type='AO')
-    for o, p in zip(obs, ps):
-        if o: a = np.empty(len(p['P']) * 4, np.float32); o.data.color_attributes['ao'].data.foreach_get('color', a); p['A'] = a.reshape(-1, 4)[:, 0].copy()
+def bake_ao(ps, samples=48, dist=.9, skip=('glass', 'cover')):  # adds p['A'] to every part; glass does not shade. All in one mesh: Blender rebuilds the scene for every object it bakes
+    wipe(); act = [p for p in ps if not p['mat'].startswith(skip)]; q = join(act); n = len(q['P']); sc = cycles(samples if n < 4e5 else 20); sc.world.light_settings.distance = dist; m = D.materials.new('ao'); m.use_nodes = True
+    o = tomesh(q, 'car'); o.data.materials.append(m); a = o.data.color_attributes.new('ao', 'FLOAT_COLOR', 'POINT'); o.data.color_attributes.active_color = a
+    bpy.ops.mesh.primitive_plane_add(size=14); bpy.context.object.data.materials.append(m); bpy.ops.object.select_all(action='DESELECT'); sc.render.bake.target = 'VERTEX_COLORS'; o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.bake(type='AO')
+    a = np.empty(n * 4, np.float32); o.data.color_attributes['ao'].data.foreach_get('color', a); a = a.reshape(-1, 4)[:, 0]
+    from scipy.spatial import cKDTree  # even the noise out over close neighbours that face the same way
+    f = np.concatenate([q['P'], q['N'] * .03], 1); d, i = cKDTree(f).query(f, k=8, workers=3); w = np.exp(-(d / .012) ** 2); a = (a[i] * w).sum(1) / w.sum(1); k = 0
+    for p in ps:
+        if p['mat'].startswith(skip): p['A'] = np.ones(len(p['P']), np.float32)
+        else: p['A'] = a[k:k + len(p['P'])].astype(np.float32); k += len(p['P'])
     wipe()
 def bake_shadow(ps, w, l, path, samples=96, size=(128, 256)):  # darkness on the road under and around the car, as a picture for a (w+1.2) x (l+1.2) plate
     from scipy.ndimage import gaussian_filter; from PIL import Image
     wipe(); sc = cycles(samples); m = D.materials.new('sh'); m.use_nodes = True
-    for i, p in enumerate(ps):
-        if not p['mat'].startswith(('glass', 'cover', 'int', 'seat', 'driver', 'skin', 'hair')): tomesh(p, f's{i}').data.materials.append(m)
+    tomesh(join([p for p in ps if not p['mat'].startswith(('glass', 'cover', 'int', 'seat', 'driver', 'skin', 'hair'))]), 'car').data.materials.append(m)
     W, L = w + 1.2, l + 1.2; bpy.ops.mesh.primitive_plane_add(size=1); g = bpy.context.object; g.data.transform(Matrix.Diagonal((W, L, 1, 1))); pm = D.materials.new('pl'); pm.use_nodes = True; img = D.images.new('sh', *size, float_buffer=True); n = pm.node_tree.nodes.new('ShaderNodeTexImage'); n.image = img; pm.node_tree.nodes.active = n; g.data.materials.append(pm)
     sc.world.light_settings.distance = 1.6; sc.render.bake.target = 'IMAGE_TEXTURES'; bpy.ops.object.select_all(action='DESELECT'); g.select_set(True); bpy.context.view_layer.objects.active = g; bpy.ops.object.bake(type='AO')
     a = np.empty(size[0] * size[1] * 4, np.float32); img.pixels.foreach_get(a); a = gaussian_filter(1 - a.reshape(size[1], size[0], 4)[..., 0], 1.2); edge = lambda n, k: np.clip(np.minimum(np.arange(n), np.arange(n)[::-1]) / k, 0, 1)
