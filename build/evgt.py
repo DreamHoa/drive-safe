@@ -48,6 +48,6 @@ for q, w in zip(wheel, sheet[k + 2 * len(wheel):k + 3 * len(wheel)]): q['A'] = w
 Wd = 1.964; Ln = 4.99; sh = bake_shadow(sheet, Wd, Ln, work + '/evgt_shadow.png')
 write(work + '/evgt_raw.glb', dict(body=body, wheel=wheel, **lamp))
 json.dump(dict(meta=dict(l=Ln, w=Wd, h=1.38, nev=1, drlTail=1, wheels=[[round(v, 3) for v in w] for w in wheels], plate=[0, .70, 2.45], plateF=[0, .525, -2.45], tail=[.70, .84, 2.25], head=[.70, .675, -2.17]), shadow=sh,
-    hi={'paint': 30000, 'glass': 1500, 'glassd': 1500, 'cover': 1200, 'coverr': 2200, 'lampin': 1600, 'trim': 9000, 'gloss': 5000, 'int': 6000, 'seat': 6000, 'w:rimdark': 3400, 'w:rim': 2400, 'w:tyre': 1500, 'w:disc': 500, '*': 1500},
+    hi={'paint': 28000, 'glass': 1500, 'glassd': 1500, 'cover': 1200, 'coverr': 2200, 'lampin': 1600, 'trim': 9000, 'gloss': 5000, 'int': 6000, 'seat': 6000, 'w:rimdark': 2500, 'w:rim': 1700, 'w:tyre': 1100, 'w:disc': 500, '*': 1500},
     mid={'paint': 7000, 'glass': 400, 'glassd': 400, 'cover': 200, 'coverr': 500, 'lampin': 400, 'trim': 1800, 'gloss': 900, 'int': 700, 'seat': 700, 'w:rimdark': 350, 'w:rim': 350, 'w:tyre': 260, '*': 250},
     lo={'paint': 1150, 'glass': 100, 'glassd': 100, 'coverr': 80, 'trim': 260, 'gloss': 160, 'under': 80, 'int': 80, 'seat': 60, 'lampin': 60, 'w:rim': 40, 'w:rimdark': 40, 'w:tyre': 60}, lamps=dict(tail=600, brake=900, ind=500, head=600, drl=900)), open(work + '/evgt.json', 'w'))
