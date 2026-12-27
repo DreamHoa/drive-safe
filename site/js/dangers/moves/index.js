@@ -13,8 +13,9 @@ import { dodge } from './dodge.js';
 import { aside, verge } from './aside.js';
 import { stroll } from './stroll.js';
 import { ride } from './ride.js';
+import { round } from './round.js';
 
-const FX = { hole, hop, water, cones, signal, on, uturn, kerb, lorry, dodge, aside, stroll, verge, ride };
+const FX = { hole, hop, water, cones, signal, on, uturn, kerb, lorry, dodge, aside, stroll, verge, ride, round };
 // ---- things that work at any time ---------------------------------------
 export function always(S, dt) {
   const e = S.ego;

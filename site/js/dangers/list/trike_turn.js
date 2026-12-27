@@ -1,9 +1,9 @@
 // 路边三轮车突然横着掉头
-import { add, byID, gapTo, dirOf } from '../../sim/around.js';
+import { add, byID, gapTo } from '../../sim/around.js';
 import { rnd, range } from '../../sim/random.js';
 import { seen } from '../../sim/rules.js';
 import { cancel, live } from '../kit/live.js';
-import { street, parkedAt, midblock, way, room } from '../kit/scene.js';
+import { street, parkedAt, midblock, way, room, busy } from '../kit/scene.js';
 import { inSight } from '../kit/sight.js';
 
 export const trike_turn = {
@@ -16,7 +16,7 @@ export const trike_turn = {
   tick(S, E, tt) {
     const c = byID(S, E.a); if (!c) return cancel(S); const g = gapTo(S, c);
     if (E.onset === null) {
-      if (g > room(S, E)) return; if (E.fake || !inSight(S, c) || S.actors.some((a) => a !== c && a.role === 'traffic' && Math.abs(a.s - c.s) < 9 + (dirOf(a) < 0 && a.s > c.s ? 12 : 0))) { if (E.fake || g < room(S, E) - 8 || !inSight(S, c)) cancel(S); return; }
+      if (g > room(S, E)) return; if (E.fake || !inSight(S, c) || busy(S, c.s + 1, [0, 5], [0, 5])) { if (E.fake || g < room(S, E) - 8 || !inSight(S, c)) cancel(S); return; }
       Object.assign(c, { role: 'crosser', u: 0.8, a: 1.3, r: E.r, fx: 'uturn' }); live(S, E, c); return;
     }
   },

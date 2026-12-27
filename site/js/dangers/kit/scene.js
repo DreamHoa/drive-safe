@@ -6,7 +6,7 @@ import { range, clamp } from '../../sim/random.js';
 import { CROSS } from '../../sim/road.js';
 import { ENVS, seen } from '../../sim/rules.js';
 import { findLeader } from './basic.js';
-import { later, free } from './put.js';
+import { later } from './put.js';
 import { inSight } from './sight.js';
 
 // ---- small helpers, the first few as in basic.js -----------------------
@@ -35,7 +35,7 @@ export const moveOn = (S) => { if (S.country !== 'ph') return; const e = S.ego, 
 // Cars ahead in the player's lane from `from` metres on: those out of view go; true if none is left that can be seen.
 export const emptied = (S, from) => { const l = S.actors.filter((a) => a.role === 'traffic' && !a.script && Math.abs(a.x) < 2 && a.s > S.ego.s + from), out = new Set(l.filter((a) => gapTo(S, a) > seen(S) || !inSight(S, a))); S.actors = S.actors.filter((a) => !out.has(a)); return out.size === l.length; };
 // Whoever is ahead of the player drives round the thing standing in the lane, as people do, when nobody is coming.
-export const roundIt = (S, b) => { for (const a of S.actors) { const d = b.s - a.s; if (!plain(a) || a.s < S.ego.s || d < 0 || Math.abs(a.x - b.x) > 1.6 || d > 14 + a.u * 2.4 || (a.s - S.ego.s < 30 && Math.abs(S.ego.x - a.x) > 1) || S.actors.some((c) => c.role === 'traffic' && dirOf(c) < 0 && c.s > a.s && c.s < b.s + 35 + (c.u * (d + 14)) / Math.max(a.u, 3))) continue; if (a.vk !== undefined) Object.assign(a, { v0: a.vk, T: a.Tk, vk: undefined, Tk: undefined }); a.script = 1; a.ind = -1; a.blind = b.id; shift(a, b.x - (b.w + a.w) / 2 - 0.5, Math.max(1.6, 8 / Math.max(a.u, 3))); later(S, a, [(d + (a.l + b.l) / 2 + 1) / Math.max(a.u, 3), { ...free, blind: undefined }, [0, 1.6]]); } };
+export const roundIt = (S, b) => { for (const a of S.actors) { const d = b.s - a.s; if (!plain(a) || a.fx || a.s < S.ego.s || d < 0 || Math.abs(a.x - b.x) > 1.6 || d > 14 + a.u * 2.4 || (a.s - S.ego.s < 30 && Math.abs(S.ego.x - a.x) > 1) || S.actors.some((c) => c.role === 'traffic' && dirOf(c) < 0 && c.s > a.s && c.s < b.s + 35 + (c.u * (d + 14)) / Math.max(a.u, 3))) continue; if (a.vk !== undefined) Object.assign(a, { v0: a.vk, T: a.Tk, vk: undefined, Tk: undefined }); a.script = 1; a.ind = -1; a.blind = a.by = b.id; a.todo = undefined; a.fx = 'round'; shift(a, b.x - (b.w + a.w) / 2 - 0.5, Math.max(1.6, 8 / Math.max(a.u, 3))); } }; // the rest: moves/round.js
 // Nobody ahead in this lane for `clear` metres: the car in front pulls over if it can, else the danger waits.
 export function openLane(S, x, clear) {
   const f = leader(S); if (f && f.gap < clear) { if (!plain(f.a) || f.gap < 12) return false; const y = freeSide(S, f.a, 10, 6); if (y === undefined) return false; const n = ahead(S, f.a, f.a.s, f.a.x, 1, true); if (n && n.a && n.a.s - S.ego.s < clear) return false; f.a.plan = undefined; f.a.ind = Math.sign(y - f.a.x); shift(f.a, y, 2.5); }
@@ -49,4 +49,7 @@ export const wide = (R) => R.lanes.length > 1, street = (R) => R.lanes.length ==
 // The gap between parked cars, dogs, tricycles: the first parked vehicle `from`..`to` metres ahead that suits.
 export const parkedAt = (S, from, to, ok) => S.actors.filter((a) => a.role === 'parked' && gapTo(S, a) > from && gapTo(S, a) < to && (!ok || ok(a))).sort((p, q) => p.s - q.s)[0];
 // Someone who ran or walked into the road stands still, staring, until the car has stopped or gone by.
-export const freeze = (S, E, a, x, u) => { if (!E.froze && a.x < x) { E.froze = S.t; a.u = 0; a.scared = true; } const k = S.t - E.froze; if (E.froze && a.scared && k > 1.3 && (S.ego.v < 3 || gapTo(S, a) < -EGO.l - 3)) { a.u = u; a.scared = false; } };
+// Does somebody drive past the spot s between so many seconds from now? own, opp: [from, to] for traffic our way (ahead of the player) and for oncoming traffic.
+// Nobody steps, runs or turns out in front of such a car; the danger is for the player, and nothing may pass through anything else.
+export const busy = (S, s, own, opp) => S.actors.some((a) => { if (a.role !== 'traffic' || a.hidden) return false; const f = dirOf(a) > 0, w = f ? own : opp; if (!w || (f && a.s < S.ego.s)) return false; const d = f ? s - a.s : a.s - s, r = a.l / 2 + 1.2; if (a.u < 0.8) return Math.abs(d) < r + 1.5; return (d + r) / a.u > w[0] && (d - r) / a.u < w[1]; });
+export const freeze = (S, E, a, x, u) => { if (!E.froze && a.x < x) { E.froze = S.t; a.u = 0; a.scared = true; } const k = S.t - E.froze; if (E.froze && a.scared && k > 1.3 && (S.ego.v < 3 || gapTo(S, a) < -EGO.l - 3) && !(a.h < 0 && busy(S, a.s, null, [0, 5.5 / u]))) { a.u = u; a.scared = false; } };
