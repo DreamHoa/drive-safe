@@ -16,7 +16,7 @@ export const room = (S, E, k = 1) => { const v = ENVS[S.env].limit * KMH; E.vary
 export const slack = (S, a, dec = 1) => { const b = S.mu * G * 0.96, v = Math.max(S.ego.v, 1); return (gapTo(S, a) + (a.u * a.u) / (2 * b * dec) - (v * v) / (2 * b)) / v; };
 export const scripted = (a) => { a.script = 1; a.plan = undefined; a.ind = 0; a.pace = 0; return a; };
 export const follow = (S, max, min = 0.9) => { const f = leader(S); if (!f || f.a.role !== 'traffic' || f.a.script || f.a.lat || S.ego.v < 7 || f.a.u < 6 || f.head > max) return null; return slack(S, f.a) > min || (f.rel < 2 && f.gap > 3) ? f : null; };
-export const drop = (S, x, from, to = 1e9) => { S.actors = S.actors.filter((a) => !(a.role === 'traffic' && !a.script && Math.abs(a.x - x) < 2 && a.s > S.ego.s + from && a.s < S.ego.s + to)); };
+export const drop = (S, x, from, to = 1e9) => { S.actors = S.actors.filter((a) => !(a.role === 'traffic' && !a.script && (Math.abs(a.x - x) < 2 || (a.lat && Math.abs(a.lat.x1 - x) < 2)) && a.s > S.ego.s + from && a.s < S.ego.s + to)); };
 export const mine = (S, a, k = 1.9) => Math.abs(S.ego.x - a.x) < k;
 export const plain = (a) => a.role === 'traffic' && !a.script && !a.lat && dirOf(a) > 0;
 export const way = (S) => ENVS[S.env], last = (S) => way(S).lanes.at(-1); // positions across this country's road; last: the lane furthest right
