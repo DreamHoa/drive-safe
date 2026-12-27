@@ -19,6 +19,9 @@
 //   view repeats after 840 or 480 m; both divide the distances after which the simulation wraps around.
 // Models are drawn as instances. Their pictures carry baked corner shading and dirt; the alpha channel marks paint that
 // may be recoloured, so the same building can be cream here and mint there.
+import { LAID, wallsPH } from './phplots.js';
+import { bends, setWalls, WRAP } from './road.js';
+for (const e of ['rural', 'city']) setWalls(e, 'ph', (s) => wallsPH(e, s));
 import { ENVS, setCountry } from './traffic.js';
 import { loadCars, freeCars, FILES as CARFILES } from './phcars.js';
 import * as THREE from '../lib/three.module.js';
@@ -195,7 +198,7 @@ class Tile {
     const n = kind === 'ash' ? 'rain' : T.rand() < 0.5 ? 'mango0' : 'mango1'; return this.grow(n, x, z, { y, s: (h / 9) * rr(0.92, 1.12) * slim, sy: h / 9 }); }
   mesh(geo, mat, cast = false, detail = false) { const m = this.w.mesh(this.g, geo, mat, cast); m.userData.detail = detail; return m; }
   // a picture from the sign sheets, facing +z before turning; its grey back is seen in the mirrors
-  sign(n, x, y, z, ry, wd, hg, o = {}) { const [at, u0, v0, u1, v1, asp] = SIGN[n], h = hg || wd / asp, blank = at === 'road' ? 0.008 : 0.02, L = this.sg[at], shape = o.shape, g = shape === 'disc' ? new THREE.CircleGeometry(0.5, 28) : shape === 'tri' ? new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.39, 0, 0.5, -0.39, 0, 0, 0.5, 0], 3)).setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3)).setAttribute('uv', new THREE.Float32BufferAttribute([0.0, 0.11, 1.0, 0.11, 0.5, 1], 2)).setIndex([0, 1, 2]) : new THREE.PlaneGeometry(1, 1), u = g.attributes.uv; if (o.back !== false) { const b = g.clone(), bu = b.attributes.uv; for (let i = 0; i < bu.count; i++) bu.setXY(i, 0.5 + bu.getX(i) * 0.01, blank + bu.getY(i) * 0.005); b.rotateY(Math.PI).scale(wd, h, 1).translate(0, 0, -(o.t ?? 0.03)).rotateY(ry).translate(x, y, z); L.push(b); } for (let i = 0; i < u.count; i++) u.setXY(i, u0 + (u1 - u0) * u.getX(i), v0 + (v1 - v0) * u.getY(i)); L.push(g.scale(wd, h, 1).rotateY(ry).translate(x, y, z)); return this; }
+  sign(n, x, y, z, ry, wd, hg, o = {}) { const [at, u0, v0, u1, v1, asp] = SIGN[n], h = hg || wd / asp, blank = at === 'road' ? 0.008 : 0.02, L = this.sg[at], shape = o.shape, g = shape === 'disc' ? new THREE.CircleGeometry(0.5, 28) : shape === 'tri' ? new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.39, 0, 0.5, -0.39, 0, 0, 0.5, 0], 3)).setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3)).setAttribute('uv', new THREE.Float32BufferAttribute([0.0, 0.11, 1.0, 0.11, 0.5, 1], 2)).setIndex([0, 1, 2]) : new THREE.PlaneGeometry(1, 1), u = g.attributes.uv; if (o.back !== false) { const b = g.clone(), bu = b.attributes.uv; for (let i = 0; i < bu.count; i++) bu.setXY(i, 0.5 + bu.getX(i) * 0.01, blank + bu.getY(i) * 0.005); b.rotateY(Math.PI).scale(wd, h, 1).translate(0, 0, -(o.t ?? 0.03)).rotateY(ry).translate(x, y, z); L.push(b); } for (let i = 0; i < u.count; i++) u.setXY(i, u0 + (u1 - u0) * (o.flip ? 1 - u.getX(i) : u.getX(i)), v0 + (v1 - v0) * u.getY(i)); L.push(g.scale(wd, h, 1).rotateY(ry).translate(x, y, z)); return this; }
   cable(a, b, sag, r = 0.012, n = 8) { const W = this.wr, d = b.clone().sub(a), s0 = W.p.length / 3; for (let i = 0; i <= n; i++) { const t = i / n, y = -4 * sag * t * (1 - t), tg = V(d.x, d.y - 4 * sag * (1 - 2 * t), d.z).normalize(); for (const s of [r, -r]) { W.p.push(a.x + d.x * t, a.y + d.y * t + y, a.z + d.z * t); W.a.push(tg.x, tg.y, tg.z, s); } if (i < n) { const q = s0 + i * 2; W.i.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } } }
   done(env, off) { // off: where this tile sits in the A/B pair, for the trees that swap to a detailed model close by
     const w = this.w, k = this.k, o = new THREE.Object3D(), c = new THREE.Color();
@@ -266,14 +269,10 @@ const markers = (w, P, l) => l.map(([every, off, f]) => { const t = new Tile(w, 
 const RICE = [[0.95, 1.22, 0.20], [0.76, 1.04, 0.20], [1.15, 1.32, 0.24], [1.42, 1.08, 0.36], [1.25, 1.02, 0.6], [0.66, 0.92, 0.20]];
 // ---- both narrow roads are rows of plots right beside the road. d = distance from the middle of the nearest lane outwards
 const FIELD = -0.95;
-const PLOTS = { // what stands along the provincial road, forwards (from the near end of the tile to the far one); number = metres
-  A: { 1: 'two14 sari8 mango12 house15 term13 wall16 sari8 nipa12 shade13 house14 wall12 two14 grove14 house15 sari8 nipa12 mango14 house15 wall11', '-1': 'grove12 house15 sari8 wall16 two14 shade12 nipa12 house14 sari8 mango12 wall14 house15 grove12 two14 house15 sari8 nipa12 wall14 shade13' },
-  B: { 1: 'house15 mango14 nipa12 wall14 shade12 open62 grove16 sari8 house15 mango12 two14 grove14 wall14 nipa12 shade16', '-1': 'grove14 nipa12 mango13 open46 shade12 house15 sari8 wall14 grove16 house15 mango12 open30 shade13 nipa12 grove18' } };
-const plots = (s) => { let at = 0; return s.split(' ').map((q) => { const [, kind, w] = /([a-z]+)(\d+)/.exec(q), r = { kind, a: at, b: at + +w }; at = r.b; return r; }); };
 const lane = (env) => { setCountry('ph'); return { ...ENVS[env] }; }; // widths of this country, from the simulation
 function ruralTile(w, id) {
   const P = 240, H = P / 2, A = id === 'A', t = street(w, P), k = t.k, E = lane('rural'), M = E.mid, LW = E.width, X = (s, d) => (s > 0 ? d : 2 * M - d), OUT = Math.max(E.maxX, 2 * M - E.minX) + 0.08; // OUT: nothing solid may stand nearer than this
-  const L = {}, open = {}; for (const s of [1, -1]) { const l = plots(PLOTS[id][s]), full = l[l.length - 1].b, q = P / full; L[s] = l.map((e) => ({ kind: e.kind, z1: H - e.a * q, z0: H - e.b * q })); open[s] = L[s].filter((e) => e.kind === 'open').map((e) => [e.z0, e.z1]); }
+  const L = {}, open = {}; for (const s of [1, -1]) { L[s] = LAID[id][s].map((e) => ({ kind: e.kind, z1: H - e.a, z0: H - e.b })); open[s] = L[s].filter((e) => e.kind === 'open').map((e) => [e.z0, e.z1]); }
   const isOpen = (s, z, e = 7) => Math.max(0, ...open[s].map(([a, b]) => sm(a - 1, a + e, z) * sm(b + 1, b - e, z))), gy = (x, z) => { const s = x > M ? 1 : -1, d = s > 0 ? x : 2 * M - x; return -0.05 - 0.05 * sm(2.6, 4, d) + (FIELD + 0.1) * (sm(4.6, 7.2, d) * isOpen(s, z) + sm(36, 48, d) * (1 - sm(4.6, 7.2, d) * isOpen(s, z))); };
   // the road: patched asphalt with a crumbling concrete edge through the village, plain concrete slabs between the fields
   const e0 = LW / 2, half = A ? 2.85 : 2.05; t.mesh(strip(X(-1, half), half, P, 0, 4, 6), A ? k.rural : k.ruralB); if (A) { t.mesh(merge([strip(e0 - 0.06, e0 + 0.06, P, 0.012, 1), strip(X(-1, e0) - 0.06, X(-1, e0) + 0.06, P, 0.012, 1)]), k.white); t.mesh(merge([strip(M - 0.2, M - 0.09, P, 0.012, 1), strip(M + 0.09, M + 0.2, P, 0.012, 1)]), k.yellow); } else t.mesh(merge(dashes(M, 3, 6, 0.11, -H, H)), k.white);
@@ -307,8 +306,15 @@ function ruralTile(w, id) {
 }
 const ruralMarks = (w) => { const E = lane('rural'), R = E.maxX + 0.2, L = E.minX - 0.2, v = 'v' + E.limit; return markers(w, 240, [
   [2400, 340, (t) => post(t, 'posty', 'dist', R + 1.1, 2.75, 0, 0, 2.2, { two: 1 })], [1200, 150, (t) => post(t, 'posty', v, R, 2.4, 0, 0, 0.62, { shape: 'disc' })], [1200, 760, (t) => post(t, 'posty', 'w_kids', R, 2.4, 0, 0, 0.8, { shape: 'tri' })], [2400, 1500, (t) => post(t, 'posty', 'w_cow', R, 2.4, 0, 0, 0.8, { shape: 'tri' })],
-  [800, 420, (t) => post(t, 'posty', 'w_curve', L, 2.4, 0, Math.PI, 0.8, { shape: 'tri' })], [800, 610, (t) => t.put('block', R, 0, 0, { s: 0.5, sy: 1.7 }).sign('km', R, 0.62, 0.1, 0, 0.34, 0.42, { back: false })],
-]); };
+  [800, 610, (t) => t.put('block', R, 0, 0, { s: 0.5, sy: 1.7 }).sign('km', R, 0.62, 0.1, 0, 0.34, 0.42, { back: false })],
+]).concat(bendMarks(w, 'rural', L, R, 170, 125)); };
+// before a tight bend a warning sign, along its outside a row of arrow boards. Templates are shared, every bend gets its own copy
+function bendMarks(w, env, L, R, warn, arrows) {
+  const made = {}, get = (key, f) => (made[key] ??= (() => { const t = new Tile(w, 240); f(t); return t.done('', 0); })()), out = [], put = (key, off, f) => { const all = new THREE.Group(); all.add(get(key, f).clone()); out.push({ g: all, every: WRAP, off: ((off % WRAP) + WRAP) % WRAP }); };
+  for (const b of bends(env, 'ph')) { const left = b.dir < 0; if (b.r < warn) put('w' + b.dir, b.s - 55, (t) => post(t, 'posty', 'w_curve', R, 2.35, 0, 0, 0.8, { shape: 'tri', flip: left }));
+    if (b.r < arrows) { const n = Math.min(8, Math.max(4, Math.round((b.end - b.s) / 10))); put(`a${b.dir}${n}`, (b.s + b.end) / 2, (t) => { for (let i = 0; i < n; i++) post(t, 'post', 'chev', left ? R + 0.05 : L - 0.05, 1.45, (i - (n - 1) / 2) * 8.5, left ? 0.25 : -0.25, 0.5, { flip: left }); }); } } // left bend: the outside is on the right
+  return out;
+}
 
 // ---- an ordinary street of the capital: one lane each way, shops and walls at the pavement, everything hung with cables
 const WIDE = { c1: 9.75, c2: 8.5, c3: 9.9, c4: 12.1, c5: 11.2, c6: 12.7, c7: 10.1, r5: 9.9, r3: 6.8, w: 11, v: 9 }; // w: garden wall with trees behind, v: yard with things standing about
@@ -376,7 +382,7 @@ export function build(env, w) {
   const pair = ['A', 'B'].map((id, i) => make(w, id).done(env, i * P)), u = (root.userData = { P, N, back, side: 1, tiles: [], text: [], shops: new Set(), marks: [], sync: plantsNear, draw: details });
   for (let i = 0; i < N; i++) { const c = i < 2 ? pair[i] : pair[i % 2].clone(); c.userData = { cast: c.children.filter((q) => q.castShadow), detail: c.children.filter((q) => q.userData.detail) }; root.add(c); u.tiles.push(c); }
   if (env !== 'city') { const pos = [], idx = [], nn = 200; for (let i = 0; i <= nn; i++) { const a = (i / nn) * TAU, R = 2300, one = 330 * Math.exp(-(((a - 3.62) / 0.17) ** 2)), h = hwy ? 30 + 18 * Math.sin(a * 7) + 8 * Math.sin(a * 23) : 34 + 26 * Math.sin(a * 5 + 1) + 20 * Math.sin(a * 11) + 9 * Math.sin(a * 23 + 2) + 5 * Math.sin(a * 47) + one; pos.push(Math.sin(a) * R, -30, Math.cos(a) * R, Math.sin(a) * R * 1.12, Math.max(14, h), Math.cos(a) * R * 1.12); } for (let i = 0; i < nn; i++) idx.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); const h = new THREE.Mesh(g, w.phM.hill); h.frustumCulled = false; h.renderOrder = -5; root.add(h); u.hills = h; } // far hills, and one lone volcano over the plain
-  u.marks = env === 'rural' ? ruralMarks(w) : hwy ? hwyMarks(w) : []; for (const q of u.marks) root.add(q.g);
+  u.marks = env === 'rural' ? ruralMarks(w) : hwy ? hwyMarks(w) : (() => { const E = lane('city'); return bendMarks(w, 'city', E.minX - 0.3, E.maxX + 0.3, 95, 0); })(); for (const q of u.marks) root.add(q.g);
   u.twin = 2; u.hall = { hwy: [20, 34, 7], rural: [5, 8, 4], city: [5.1, 6.4, 8] }[env]; u.env = env; u.place = (s) => { const b = Math.round(s / P) - back, odd = ((b % 2) + 2) % 2; u.tiles.forEach((t, i) => (t.position.z = -(b + ((i + odd) % N)) * P)); }; // tile A goes to even places, B to odd ones
   return root;
 }
