@@ -136,10 +136,17 @@ def cartons(): # cardboard boxes stacked up, .75 x 1.0
     return P.done(1)
 def window(): # the barred window of a sari-sari store, 3.5 x 1.3
     P = Pic(3.5, 1.3, 515, 191, (74, 64, 52)); shelves(P, 0, 3.5, [.08, .4, .72, 1.02], (118, 92, 64), 'bcpt'); strips(P, .04, 3.46, 1.28, 3, 8, .7); [(P.box(x, .08, x + .16, .34, c), P.box(x, .34, x + .16, .39, (170, 40, 36)), P.shade(x, .08, x + .05, .34, .7, 1.1, 1)) for x, c in ((.5, (206, 170, 90)), (.72, (190, 90, 70)), (1.9, (214, 206, 190)), (2.12, (150, 104, 60)))]; P.shade(0, .9, 3.5, 1.3, 1, .72); return P.done(.95)
+def sachets(): # fourteen strips of sachets, .13 x .6 each, that hang in front of the window
+    P = Pic(14 * .13, .6, 336, 128, (60, 50, 42))
+    for i in range(14):
+        c, l = R.choice(PACK[:10]); n = R.choice([6, 7, 8]); h = .6 / n; x = i * .13
+        for j in range(n): y = j * h; P.box(x, y, x + .13, y + h, c); P.box(x + .015, y + h * .3, x + .11, y + h * .72, l); P.box(x + .03, y + h * .42, x + .08, y + h * .55, mix(c, l, .3)); P.box(x, y, x + .13, y + h * .09, mul(c, .55)); P.shade(x, y, x + .13, y + h, .85, 1.08)
+    return P.done(1, .03)
+RURAL = [(1597, 1571, window), (2880, 1088, sachets), (2880, 1280, crates)]
 CELLS = [(3584, 0, store_a), (3584, 384, store_b), (3584, 768, eatery), (3072, 2688, work), (3584, 2688, fridge), (3712, 2688, crates), (3912, 2688, sacks), (3712, 2888, counter), (3072, 3072, lambda: freezer((40, 92, 150), (232, 232, 226))), (3304, 3072, lambda: freezer((176, 40, 34), (236, 214, 110))), (3536, 3072, plain), (3636, 3072, cartons)]
 if __name__ == '__main__':
     A = Image.open(sys.argv[1]).convert('RGBA')
-    for x, y, f in CELLS if A.height == 3200 else [(1597, 1571, window)]: q = f(); q.putalpha(20); A.paste(q, (x, y))
+    for x, y, f in CELLS if A.height == 3200 else RURAL: q = f(); q.putalpha(20); A.paste(q, (x, y))
     A.save(sys.argv[2], quality=86, method=6, exact=True, alpha_quality=70); print(A.size)
-    if len(sys.argv) > 3 and A.height != 3200: A.convert('RGB').crop((1530, 1500, 2430, 1920)).save(sys.argv[3] + '_r.png')
+    if len(sys.argv) > 3 and A.height != 3200: A.convert('RGB').crop((1530, 1060, 3330, 1920)).save(sys.argv[3] + '_r.png')
     elif len(sys.argv) > 3: Image.fromarray(np.asarray(A.convert('RGB'))[2688:, 3072:]).save(sys.argv[3] + '_b.png'); Image.fromarray(np.asarray(A.convert('RGB'))[:1152, 3584:]).save(sys.argv[3] + '_a.png')
