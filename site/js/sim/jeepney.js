@@ -3,7 +3,7 @@ import { dirOf, add, byID, ahead } from './around.js';
 import { EGO } from './ego.js';
 import { range, rnd } from './random.js';
 import { CROSS, sight } from './road.js';
-import { ENVS } from './rules.js';
+import { ENVS, walkAt } from './rules.js';
 
 // ---- jeepneys: they stop wherever somebody wants to get in or out -----------
 // Indicator, a gentle stop at the kerb where the strip is free, else at the edge of the lane; people get out and in; then the driver
@@ -31,8 +31,9 @@ export function transit(S, a) { // every quarter of a second
   } else if (!a.lat) { if (Math.abs(a.x - K.lane) > 0.15) a.lat = { x0: a.x, x1: K.lane, t: 0, d: 2 }; else { a.lane = K.lane; a.ind = 0; a.kerb = undefined; a.hail = S.t + (S.env === 'city' ? range(S, 14, 40) : range(S, 20, 50)); } }
 }
 function alight(S, a, d) { // out at the open back and onto the pavement or verge; whoever is walking there already gets in
-  const R = ENVS[S.env], to = d > 0 ? (R.walk ? range(S, ...R.walk) : R.verge + 0.5) : (R.walk ? R.mid * 2 - R.walk[0] - 0.4 : R.mid * 2 - R.verge - 0.5), n = rnd(S) < 0.3 ? 0 : rnd(S) < 0.65 ? 1 : 2;
-  for (let i = 0; i < n; i++) add(S, { kind: 'person', role: 'walker', solid: false, s: a.s - d * (a.l / 2 + 0.45 + i * 0.7), x: a.x, u: 1.15 - i * 0.1, h: (d * Math.PI) / 2, foot: to });
+  const R = ENVS[S.env], n = rnd(S) < 0.3 ? 0 : rnd(S) < 0.65 ? 1 : 2;
+  for (let i = 0; i < n; i++) { const way = rnd(S) < 0.5 ? 0 : Math.PI, to = R.walk ? (d > 0 ? walkAt(S, way) : R.minX + R.maxX - walkAt(S, way)) : d > 0 ? R.verge + 0.5 : R.mid * 2 - R.verge - 0.5; /* the pavement on the left is as far from its kerb as the one on the right */
+    add(S, { kind: 'person', role: 'walker', solid: false, s: a.s - d * (a.l / 2 + 0.45 + i * 0.7), x: a.x, u: 1.15 - i * 0.1, h: (d * Math.PI) / 2, foot: to, way }); }
 }
 // Past the one it squeezed by: back into its lane.
 export function squeezed(S, a) { const o = byID(S, a.squeeze); if (a.lat || (o && a.s + a.l / 2 > o.s - o.l / 2 - 0.5)) return; a.squeeze = 0; a.blind = undefined; if (Math.abs(a.x - a.lane) > 0.1) a.lat = { x0: a.x, x1: a.lane, t: 0, d: 2.2 }; }

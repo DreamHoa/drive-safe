@@ -4,7 +4,7 @@ import { ahead, add } from './around.js';
 import { KMH } from './ego.js';
 import { rnd, range, pick } from './random.js';
 import { CROSS } from './road.js';
-import { kindOf, carKind, CARS, PASS, ENVS, BACK, hurry, fastKind, FAR, LANES } from './rules.js';
+import { walkAt, kindOf, carKind, CARS, PASS, ENVS, BACK, hurry, fastKind, FAR, LANES } from './rules.js';
 
 // Speed at which someone can turn up here without running into whoever is ahead.
 const calm = (S, x, s, dir, v) => { const f = ahead(S, null, s, x, dir); return f ? Math.min(v, Math.sqrt(f.v * Math.abs(f.v) + 7 * Math.max(0, f.g - 14) + 1) || 1) : v; };
@@ -25,8 +25,6 @@ function overtakers(S) {
   // some of them settle in alongside for a while, right where the mirrors do not reach
   add(S, { kind: quick ? fastKind(S) : carKind(S), x, lane: x, s: far, u: calm(S, x, far, 1, v), v0: v, T: quick ? 0.6 : range(S, 0.7, 1.3), quick, close: rnd(S) < 0.35, pace: quick ? 0 : rnd(S) < 0.9 ? range(S, 6, 14) : undefined, role: 'traffic', think: range(S, 0, 2) });
 }
-// Where on the pavement somebody walks who goes that way (h: 0 with the traffic, π against it): the side away from the road or the one next to it.
-export const walkAt = (S, h) => { const [a, b] = ENVS[S.env].walk, m = Math.max(0, Math.min(0.25, (b - a - 0.5) / 2)), c = (a + b) / 2; return Math.cos(h) > 0 ? range(S, c + m, b) : range(S, a, c - m); };
 export function populate(S, first) {
   const e = S.ego, F = FAR[S.env], B = BACK[S.env];
   for (const L of LANES[S.env]) {
@@ -44,11 +42,11 @@ export function populate(S, first) {
     while (S.pk < end) {
       const c = Math.abs(S.pk - Math.round(S.pk / CROSS) * CROSS), r = rnd(S);
       if (K.zone) { if (c > 18 && r < K.share && Math.sin(S.pk / 19) + Math.sin(S.pk / 47) > -0.2 && !S.actors.some((a) => a.kerb && Math.abs(a.kerb.at - S.pk) < 9)) { const tri = rnd(S) < 0.3 && kindOf(S, 'trike'); add(S, { kind: tri || carKind(S), x: K.x + (tri ? range(S, -0.25, 0.3) : range(S, -0.04, 0.06)), s: S.pk, role: 'parked' }); } } // on and off, with tricycles among them
-      else if (c > 40 && r < 0.13) { add(S, { kind: kindOf(S, 'bus') || carKind(S), x: K.x + 0.03, s: S.pk + 5, role: 'parked', ind: 1 }); S.pk += 15; }
+      else if (c > 40 && r < 0.13) { add(S, { kind: kindOf(S, 'bus') || carKind(S), x: K.x + 0.03, s: S.pk + 5, role: 'parked', ind: 1 }); for (let i = 0; i < 2; i++) add(S, { kind: 'person', x: ENVS.city.walk[0] - 0.5 + i * 0.15, s: S.pk + 3 + i * 1.7, u: 0, h: -1.6, role: 'walker', solid: false, waiting: 1 }); S.pk += 15; } // people at the stop from the start: nobody turns up there later
       else if (c > 26 && r < K.share) add(S, { kind: carKind(S), x: K.x, s: S.pk, role: 'parked' });
       S.pk += range(S, 6.2, 11);
     }
-    if (S.actors.filter((a) => a.role === 'walker').length < 9) { // people on foot keep to the right of each other, and nobody turns up right beside somebody else
+    if (S.actors.filter((a) => a.role === 'walker' && !a.waiting).length < 9) { // people on foot keep to the right of each other, and nobody turns up right beside somebody else
       const h = rnd(S) < 0.5 ? 0 : Math.PI, x = walkAt(S, h), s = first ? e.s + range(S, 0, F) : end; if (!S.actors.some((a) => a.role === 'walker' && Math.abs(a.s - s) < 4 && Math.abs(a.x - x) < 0.6)) add(S, { kind: 'person', x, s, u: 1.3, h, role: 'walker', solid: false }); }
     if (S.actors.filter((a) => a.rider).length < 2 && S.t > (S.nextRider || 0)) { S.nextRider = S.t + range(S, 6, 14); add(S, { kind: kindOf(S, 'bike') || 'scooter', x: ENVS.city.rider, lane: 99, s: first ? e.s + 140 : end, u: range(S, 5.2, 7.2), role: 'rider', rider: 1 }); }
   }

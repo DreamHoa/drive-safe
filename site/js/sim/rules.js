@@ -4,7 +4,7 @@
 import { KINDS, sizeOf, hasty, plainList, mix } from '../core/fleet.js';
 import { THINGS } from '../core/things.js';
 import { COUNTRIES } from './countries/index.js';
-import { rnd } from './random.js';
+import { rnd, range } from './random.js';
 
 // The road of the country in use (setCountry below fills this in; read it when needed, do not copy it). x of everything
 // across the road, metres to the right of the default lane:
@@ -54,3 +54,5 @@ export const FAR = { hwy: 520, city: 300, rural: 430 }, BACK = { hwy: 340, city:
 export const seen = (S) => ({ hwy: 185, city: 125, rural: 165 })[S.env] * (S.look === 'fog' ? 0.6 : 1);
 fill();
 export { MIX };
+// Where on the pavement somebody walks who goes that way (h: 0 with the traffic, π against it), so that people pass each other instead of walking through: away from the road or next to it.
+export const walkAt = (S, h) => { const [a, b] = ENVS[S.env].walk, m = Math.min(0.225, (b - a - 0.06) / 2), c = (a + b) / 2; return Math.cos(h) > 0 ? range(S, c + m, b) : range(S, a, c - m); };
