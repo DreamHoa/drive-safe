@@ -73,7 +73,7 @@ const FX = {
   },
   cones(S, a, dt, e) {
     const l = ENVS[S.env].lanes, stop = a.s + 26; // the closed lane comes to an end about here
-    if (!(S.t < a.nx)) { a.nx = S.t + 0.5; for (const b of S.actors) { if (!plain(b) || b.plan !== undefined || Math.abs(b.x - a.x) > 1.5 || b.s > stop || stop - b.s > 210 || b.u < 4) continue; const i = l.indexOf(a.x), to = [l[i - 1], l[i + 1]].filter((q) => q !== undefined).find((q) => laneFree(S, b, q, 8, 5)); if (to !== undefined && rnd(S) < 0.35) { b.plan = to; b.planT = S.t + range(S, 0.8, 1.8); b.ind = Math.sign(to - b.x); } } } // everyone ahead merges
+    if (!a.one && !(S.t < a.nx)) { a.nx = S.t + 0.5; for (const b of S.actors) { if (!plain(b) || b.plan !== undefined || Math.abs(b.x - a.x) > 1.5 || b.s > stop || stop - b.s > 210 || b.u < 4) continue; const i = l.indexOf(a.x), to = [l[i - 1], l[i + 1]].filter((q) => q !== undefined).find((q) => laneFree(S, b, q, 8, 5)); if (to !== undefined && rnd(S) < 0.35) { b.plan = to; b.planT = S.t + range(S, 0.8, 1.8); b.ind = Math.sign(to - b.x); } } } // everyone ahead merges
     a.list.forEach((c, i) => { if (!a.down[i] && Math.abs(a.s + c[1] - e.s) < EGO.l / 2 + 0.2 && Math.abs(a.x + c[0] - e.x) < EGO.w / 2 + 0.2) { a.down[i] = [Math.sign(c[0] + a.x - e.x) || 1, e.v]; jolt(S, 0.25); S.scrape = 1; } });
   },
   signal(S, a) { // amber, then red: whoever can still stop does
@@ -361,7 +361,8 @@ export const MORE = [
   {
     id: 'pothole_rural', clear: 1, env: ['rural'], name: '乡村路上的坑洼和塌陷',
     tip: '路面颜色突然变深、变花，或者别人都在绕着走，就先减速。看清对面没车再借道绕过去，对面有车就慢慢从坑边压过去。',
-    arm(S, E) { const s = S.ego.s + 215, k = pick(S, [1, -1]); if (holes(S, E, s, [[0.5 * k, 0, 1.25, 1.9], [-0.55 * k, 5.5, 0.95, 1.3], [0.75 * k, 10.5, 1.15, 1.6], [-0.9 * k, 14, 0.6, 0.8]], 12.5, 60) === false) return false; put(S, 'patch', 0.1, s + 7, { l: 22 }); if (rnd(S) < 0.5) put(S, 'sign', 4.7, s - 55, { sign: 'bump' }); },
+    arm(S, E) { const s = S.ego.s + 215, k = pick(S, [1, -1]); if (holes(S, E, s, [[0.5 * k, 0, 1.25, 1.9], [-0.55 * k, 5.5, 0.95, 1.3], [0.75 * k, 10.5, 1.15, 1.6], [-0.9 * k, 14, 0.6, 0.8]], 12.5, 60) === false) return false; put(S, 'patch', 0.1, s + 7, { l: 22 }); const dim = ['night', 'fog', 'dusk'].includes(S.look); if (dim || rnd(S) < 0.5) put(S, 'sign', 4.7, s - 55, { sign: 'bump' });
+      if (dim) put(S, 'cones', 0.5 * k, s - 1.5, { list: [[0, 0], [-0.5 * k, 3.6]], down: {}, l: 6, fx: 'cones', one: 1 }); }, // somebody has stood a cone or two by it: in the dark or in fog nobody could make out the hole itself in time
     tick(S, E) { const a = byID(S, E.a); if (!a) return cancel(S); until(S, E, a); if (E.onset === null && gapTo(S, a) < Math.min(room(S, E, 1.05), 72 * near[S.look])) { if (mine(S, a, 2.3)) live(S, E, a, ...S.actors.filter((b) => b.kind === 'pothole' && b.s > a.s && b.s < a.s + 16 && b.w > 0.7)); else cancel(S); } },
   },
   {

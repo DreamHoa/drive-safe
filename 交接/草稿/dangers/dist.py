@@ -6,7 +6,16 @@ V=lambda d,look:[["hatch",7.5,d+22,{"hazard":True,"color":0xe9eaeb}],["triangle"
 def rur(look,rows,crop=[640,400,400,225],**k): return [dict(env='rural',look=look,s=2360,ego={'v':17},list=r,crop=crop,**k) for r in rows]
 PR=lambda d:[["pothole",0.5,d,{"w":1.25,"l":1.9}],["pothole",-0.55,d+5.5,{"w":.95,"l":1.3}],["pothole",.75,d+10.5,{"w":1.15,"l":1.6}],["patch",.1,d+7,{"l":22}]]
 RK=lambda d,x=-.3:[["rock",x,d,{"size":1}],["rock",x+1.35,d+2.2,{"size":.6}],["rubble",1.5,d+1]]
+PP=lambda d:[['person',1.05,d,{'dark':True,'u':1.3,'role':'crosser'}],['sedan',-3.5,d+70,{'h':3.14159,'u':16}]]
+PC=lambda d:PR(d)+[['cones',0.5,d-1.5,{'list':[[0,0],[-.5,3.6]],'down':{}}],['sign',4.7,d-55,{'sign':'bump'}]]
+WT=lambda d,x=.2:[['water',x,d,{'l':18}],['sign',4.7,d-75,{'sign':'water'}]]
 sets={
+ 'rk':rur('day',[RK(115)])+hw('dusk',[RK(103,0)+V(103,0)[:2]])+rur('rain',[WT(100),RK(70)])+rur('dusk',[RK(80),PC(65)]),
+ 'c2':rur('day',[PR(13)],[500,420,500,281])+hw('day',[V(95,0)])+rur('night',[PC(43),PC(60)])+rur('fog',[PC(37),PC(45)]),
+ 'cl':rur('day',[PR(14)],[400,400,800,450])+hw('day',[V(95,0)])+rur('day',[PR(72)])+rur('night',[PR(43),PR(30)])+rur('fog',[PR(37)]),
+ 'pd':rur('day',[PR(72),PR(50)])+rur('night',[PR(36),PR(28)])+rur('fog',[PR(30)])+hw('day',[V(95,0)])+hw('night',[V(45,0),V(35,0)]),
+ 'pn':rur('night',[PP(55),PP(45),PP(36)]),
+
  'nh':hw('night',[V(165,0),V(130,0),V(95,0),V(60,0)]),
  'nr':rur('night',[PR(43),RK(64),RK(45),[["person",1.05,55,{"dark":True,"u":1.3,"role":"crosser"}],["sedan",-3.5,120,{"h":3.14159,"u":16}]],[["moto",.75,55,{"dark":True,"lamp":0,"u":7}],["sedan",-3.5,120,{"h":3.14159,"u":16}]],[["moto",.75,55,{"dark":True,"lamp":0,"u":7}]]]),
  'fg':hw('fog',[V(49,0),RK(60,0),V(80,0)])+rur('fog',[PR(37),RK(60)]),
