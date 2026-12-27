@@ -1,0 +1,4 @@
+// fingerprint of long drives, step by step
+import {createHash} from 'node:crypto';const dir=process.argv[2]||'/home/claude/drive-safe';const {drive}=await import(dir+'/test/driver.mjs');const {MORE}=await import(dir+'/site/js/events-more.js');
+const more=Object.fromEntries(MORE.map(d=>[d.id,1e6]));
+for(const env of ['hwy','city','rural'])for(const [seed,look,ev] of [[23,'day',1],[61,'rain',0],[99,'night',1]]){const h=createHash('sha1');let k=0;const{S}=drive({env,look,seed,used:{...more},speed:{hwy:110,city:50,rural:62}[env],head:2,r:1.1,looks:true,wander:5,time:240,each:S=>{if(!ev)S.next=1e9;const l=[S.ego.s,S.ego.x,S.ego.v,S.seed];for(const a of S.actors)l.push(a.id,a.kind,a.color,a.s,a.x,a.u,a.h,a.ind);h.update(l.join());k++}});console.log(env,look,seed,ev?'events':'plain',k,h.digest('hex').slice(0,12))}
