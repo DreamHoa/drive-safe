@@ -1,0 +1,1 @@
+. /tmp/claude-0/s/030704002320/scratchpad/ph/env.sh; export PHOUT=/tmp/claude-0/s/030704002320/scratchpad/ph/w/raw2 PHTHREADS=2; date +%T; for n in c5 c3 c7 c1 c2 c4 c6; do SPP=48 nice -n 5 $PY -B city.py $n 2>&1 | grep -E "triangles|rror|line "; echo "$n done $(date +%T)"; done; echo FIN4

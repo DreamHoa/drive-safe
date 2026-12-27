@@ -16,7 +16,8 @@ export function loadCars(tick = () => {}) {
     await Promise.all(PICS.map(async (n) => { const t = await TL.loadAsync(BASE + 'img/ph/' + n + '.webp'); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8; TX[n] = t; tick(); }));
     for (let i = 0; i < 3; i++) MAT['jeep' + i] = new THREE.MeshStandardMaterial({ map: TX['jeep' + i], vertexColors: true, roughness: i ? 0.38 : 0.34, metalness: i ? 0.05 : 0.62 }); // the first one is bare stainless steel
     MAT.folk = new THREE.MeshStandardMaterial({ map: TX.folk, vertexColors: true, roughness: 0.9, alphaTest: 0.4, side: THREE.DoubleSide }); MAT.folk.userData.clean = 1;
-    await Promise.all(MODELS.map(async (n) => { const g = await L.loadAsync(BASE + `models/ph/${n}.glb`), c = prepCar(n, g.scene, meta[n]); for (const k of ['hi', 'mid', 'lo']) for (const e of c[k] || []) { if (e.m.name === 'folk') e.m = MAT.folk; } put(n, c); tick(); }));
+    const cib = self.createImageBitmap; try { self.createImageBitmap = undefined; } catch { /* read-only here */ } // the published page may not fetch blob: pictures, so they have to go through <img> (as in models.js)
+    try { await Promise.all(MODELS.map(async (n) => { const g = await L.loadAsync(BASE + `models/ph/${n}.glb`), c = prepCar(n, g.scene, meta[n]); for (const k of ['hi', 'mid', 'lo']) for (const e of c[k] || []) { if (e.m.name === 'folk') e.m = MAT.folk; } put(n, c); tick(); })); } finally { try { self.createImageBitmap = cib; } catch { /* same */ } }
     for (let i = 0; i < 3; i++) { const c = { ...CAR.jeepney, name: 'jeepney' + i }; for (const k of ['hi', 'mid', 'lo']) c[k] = c[k].map((e) => (e.m.name === 'art' ? { ...e, m: MAT['jeep' + i] } : e)); put(c.name, c); }
     Object.assign(LOCAL, { jeepney: (a, K) => K.vehicle('jeepney' + (a.id % 3), 0xffffff) });
   })());
