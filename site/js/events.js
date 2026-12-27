@@ -82,7 +82,8 @@ function wantTruck(S, flat, beside) {
   if (Math.abs(t.x - x) > 4.4) { const y = laneOf(S, (t.x + x) / 2); if (laneFree(S, t, y, 12, 8)) merge(S, t, y); }
   if (S.env === 'rural') { const f = leader(S); if (f && f.a !== t && f.a.s < t.s && free(f.a) && !f.a.big && f.gap > 30 && f.gap < 130 && t.s - f.a.s < 170) Object.assign(f.a, { role: 'shoulder', lane: 99, a: -1.7, brake: true, ind: 1, lat: { x0: f.a.x, x1: 4, t: 0, d: 3.5 } }); } // the car in between pulls over
   if (beside && Math.abs(t.x - x) < 2 && gapTo(S, t) > 40) { const l = ENVS[S.env].lanes, i = l.indexOf(x), y = [l[i + 1], l[i - 1]].find((q) => q !== undefined && laneFree(S, t, q, 10, 7)); if (y !== undefined) merge(S, t, y); }
-  if (gapTo(S, t) > e.v * 3) ease(S, t, Math.max(S.cruise - 12, own(t) * 0.72), 3);
+  // on a country road a loaded lorry crawls: nobody can pass it there, so the player has to catch up with it. The last stretch is slower.
+  if (gapTo(S, t) > e.v * 3) ease(S, t, S.env === 'rural' ? S.cruise * (gapTo(S, t) > e.v * 6 ? 0.45 : 0.68) : Math.max(S.cruise - 12, own(t) * 0.72), 3);
 }
 // Someone running across stops dead in front of the car and stays there, staring, until it is no longer about to hit them.
 function startle(S, E, a, x, speed) {
@@ -178,11 +179,11 @@ export const EVENTS = [
     id: 'cargo', sit: 1, env: ['hwy', 'rural'], name: '前方货车掉落货物',
     tip: '跟在装货的车后面，至少保持平时两倍的车距，能不跟就尽快超过去。遇到掉落物以直线重刹为主。',
     stage: (S) => wantTruck(S, true),
-    arm(S, E) { if (!onRoad(S)) return false; const c = S.actors.find((a) => { const g = gapTo(S, a); return a.kind === 'flatbed' && dirOf(a) > 0 && a.role === 'traffic' && !a.script && Math.abs(a.x - S.ego.x) < 4.2 && g > 14 + S.ego.v * 0.6 && g < Math.min(S.ego.v * 3.2, 95); }); if (!c) return false; E.a = scripted(c).id; E.to = laneOf(S, S.ego.x); c.wob = 0.28; E.cue = range(S, 0.8, 1.6); },
+    arm(S, E) { if (!onRoad(S)) return false; const c = S.actors.find((a) => { const g = gapTo(S, a); return a.kind === 'flatbed' && dirOf(a) > 0 && a.role === 'traffic' && !a.script && Math.abs(a.x - S.ego.x) < 4.2 && g > 14 + S.ego.v * 0.6 + Math.max(0, S.ego.v - a.u) * 1.2 + (S.ego.v ** 2 / (2 * G)) * (1 / S.mu - 1.05) && g < Math.min(S.ego.v * 3.2, 95); }); if (!c) return false; E.a = scripted(c).id; E.to = laneOf(S, S.ego.x); c.wob = 0.28; E.cue = range(S, 0.8, 1.6); },
     tick(S, E, tt) {
       const t = byID(S, E.a); if (!t) return E.onset === null ? cancel(S) : undefined;
       if (E.onset === null) { if (tt < E.cue) return; t.wob = 0; E.t1 = tt; live(S, E); }
-      const k = tt - E.t1; for (let i = 0; i < 4; i++) if (k > i * 0.2 && !E['b' + i]) { E['b' + i] = 1; const b = add(S, { kind: 'box', x: t.x + [0.1, -0.5, 0.5, -0.1][i], lane: 99, s: t.s - t.l / 2 - 0.5, y: 1.7, u: t.u - 1, slide: 5.5, spin: 1, role: 'debris', vx: (E.to - t.x) / 0.9 + [0.1, -0.5, 0.5, 0.2][i] }); E.haz.push(b.id); if (E.gap0 === null) E.gap0 = gapTo(S, b); }
+      const k = tt - E.t1; for (let i = 0; i < 4; i++) if (k > i * 0.2 && !E['b' + i]) { E['b' + i] = 1; const b = add(S, { kind: 'box', x: t.x + [0.1, -0.5, 0.5, -0.1][i] * (S.env === 'rural' ? 0.7 : 1), lane: 99, s: t.s - t.l / 2 - 0.5, y: 1.7, u: t.u - 1, slide: 5.5, spin: 1, role: 'debris', vx: (E.to - t.x) / 0.9 + (S.env === 'rural' ? [0, -0.5, 0.15, -0.1] : [0.1, -0.5, 0.5, 0.2])[i] }); E.haz.push(b.id); if (E.gap0 === null) E.gap0 = gapTo(S, b); }
       if (k > 3) t.script = 0;
     },
   },
