@@ -12,9 +12,6 @@ import { cancel, live } from '../kit/live.js';
 // the player who still has room to stop is no reason to wait: they brake as well (heed in kit/cross.js).
 const taken = (S, c) => S.actors.some((a) => { if (a === c || !['traffic', 'rider'].includes(a.role) || a.hidden || dirOf(a) < 0 || a.s < S.ego.s || a.x > S.ego.x + 2) return false; const d = c.s - 5 - a.s, r = a.l / 2 + 1.2; if (a.x < S.ego.x - 2 && (a.u * a.u) / 12 < d - r - 1.5 - a.u) return false; if (a.role === 'rider') return (d + r) / a.u > 1.2 && (d - r) / a.u < 2.6; return a.u < 0.8 ? Math.abs(d) < r + 1.5 : (d + r) / a.u > (a.x < c.x + 4 ? 0.8 : 1.4) && (d - r) / a.u < 5; });
 
-// Going on after the stop: not into somebody passing on the right who can no longer brake.
-const passing = (S, c) => S.actors.some((a) => { const d = c.s - a.s - a.l / 2 - 1.5; return a.role === 'traffic' && !a.hidden && dirOf(a) > 0 && a.x > c.x + 1.5 && d > -a.l - 3 && (d < 0.5 ? a.u > 0.5 : a.u * 1 + (a.u * a.u) / 9 > d); });
-
 export const left_turn = {
   id: 'left_turn', patience: 20, sit: 1, env: ['city'], name: '对向车抢行左转',
   tip: '绿灯不等于安全。过路口前收油备刹，看对向左转车的车轮：轮子一动，就当它会冲过来。',
@@ -24,8 +21,8 @@ export const left_turn = {
     if (E.onset === null) moveUp(S, c.s, (a) => a.x < S.ego.x + 1.9); // from both lanes, to be through the junction in time
     if (E.onset === null) {
       const R = room(S, E, 1.08), go = when(S, E, D, R, R / E.vary, () => !taken(S, c)); if (!go) return; // often just behind a car that goes first, as people do
-      if (E.fake || go < 0) { E.a = null; c.role = 'traffic'; c.v0 = 11; c.T = 1.3; c.ind = 0; c.force = 0; c.u = 0; c.release = S.t + 4; c.script = 1; return cancel(S); } c.u = 1.8; c.a = 3.6; live(S, E, c); return;
+      if (E.fake || go < 0) { E.a = null; c.role = 'traffic'; c.v0 = 11; c.T = 1.3; c.ind = 0; c.force = 0; c.u = 0; c.release = S.t + 4; c.script = 1; return cancel(S); }
+      c.u = 1.8; c.a = 3.6; c.fx = 'left'; live(S, E, c); // from here on: moves/left.js
     }
-    const t = S.t - E.onset; if (c.u > 8 && !E.st) c.a = 0; c.yaw = t > 0.15 && c.h > Math.PI / 2 ? -c.u / 6.4 : 0; if (c.x > S.ego.x - Math.min(2.7, -way(S).opp[0] - 2) && !E.st) { E.st = 1; c.a = -9; E.stT = S.t; } if (E.st && S.t - E.stT > 2.5 && (E.off || S.t - E.stT > 7 || !passing(S, c))) { E.off = 1; c.a = c.u < 6 ? 2.5 : 0; }
   },
 };
