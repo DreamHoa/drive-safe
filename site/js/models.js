@@ -6,24 +6,29 @@ import { MeshoptDecoder } from '../lib/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from '../lib/SkeletonUtils.js';
 import * as T from './tex.js';
 import { PROPS, buildProp } from './props.js';
+import { KINDS, FILES as META, filesFor, modelOf, bigFile, plateType, colorsOf } from './fleet.js';
 import { carPaint, carGlass, withDirt, mixMat, plateMat, plateSize } from './carmat.js';
 
 export const BASE = new URL('../', import.meta.url).href;
 const std = (o) => new THREE.MeshStandardMaterial(o);
 export const M = {}, CAR = {}, WHO = {}; let CLIPS = {};
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-const CARFILES = ['sedan2', 'sedan3', 'hatch', 'wagon', 'truck', 'flatbed', 'bus', 'evgt', 'evsuv', 'csuv', 'psedan', 'old90'], PEOPLE = ['m1', 'm2', 'm3', 'm4', 'f1', 'f2', 'k1', 'k2', 'cow', 'cow2', 'dog'];
+const CARFILES = filesFor('cn'), PEOPLE = ['m1', 'm2', 'm3', 'm4', 'f1', 'f2', 'k1', 'k2', 'cow', 'cow2', 'dog'];
 
 export async function loadModels(tick) {
   const json = (f) => fetch(f).then((r) => { if (!r.ok) throw new Error(f); return r.json(); });
-  const [meta, clips] = await Promise.all([json(BASE + 'models/cars.json'), json(BASE + 'models/clips.json')]);
+  const clips = await json(BASE + 'models/clips.json');
   materials();
   // decode textures through <img>: pages in a sandbox may not fetch blob: addresses
   const cib = self.createImageBitmap; try { self.createImageBitmap = undefined; } catch { /* read-only here */ }
-  const jobs = [...CARFILES.map((n) => loader.loadAsync(BASE + `models/${n}.glb`).then((g) => { CAR[n] = prepCar(n, g.scene, meta[n]); tick(); })), ...PEOPLE.map((n) => loader.loadAsync(BASE + `models/${n}.glb`).then((g) => { WHO[n] = prepBody(n, g.scene); tick(); }))];
-  await Promise.all(jobs); try { self.createImageBitmap = cib; } catch { /* same */ } for (const k in clips) CLIPS[k] = clips[k];
+  const jobs = [...CARFILES.map((n) => loadCar(n).then(tick)), ...PEOPLE.map((n) => loader.loadAsync(BASE + `models/${n}.glb`).then((g) => { WHO[n] = prepBody(n, g.scene); tick(); }))];
+  await Promise.all(jobs); if (!Object.keys(CAR).length) throw new Error('no vehicles'); try { self.createImageBitmap = cib; } catch { /* same */ } for (const k in clips) CLIPS[k] = clips[k];
 }
 export const FILES = CARFILES.length + PEOPLE.length;
+// One vehicle file. Missing or broken: a warning, and build() takes another car of the same class (modelOf in fleet.js)
+export async function loadCar(n) {
+  try { if (!CAR[n]) CAR[n] = prepCar(n, (await loader.loadAsync(BASE + `models/${n}.glb`)).scene, META[n]); return true; } catch (e) { delete CAR[n]; console.warn(`car file ${n}: ${e?.message || e}; another one takes its place`); return false; }
+}
 
 function materials() {
   M.glass = carGlass(0.8); M.darkglass = carGlass(0.93); M.glassF = carGlass(0.5); M.glassR = carGlass(0.8); M.cover = carGlass(0.06, { color: 0x222426 }); M.coverR = carGlass(0.42, { color: 0x3a0406 }); const lens = (e) => carGlass(0.5, { color: 0x980a0c, side: THREE.DoubleSide, emissive: 0xff0a18, emissiveIntensity: e }); M.coverL = lens(0); M.coverLit = [M.coverL, lens(0.12), lens(0.9)];
@@ -44,7 +49,7 @@ function materials() {
 // meta.wheels), tail, brake, ind, head, drl (lamps, lit at run time), shadow (baked dark patch on the road under the car).
 const PARTS = ['hi', 'mid', 'lo', 'wheel', 'tail', 'brake', 'ind', 'head', 'drl', 'shadow'], LAMPS = ['tail', 'brake', 'ind', 'head', 'drl'];
 function prepCar(name, scene, meta) {
-  scene.updateMatrixWorld(true); const out = { name, hi: [], mid: [], lo: [], wheel: [], meta: meta || { l: 11.5, w: 2.5, h: 3.2, tail: [1.05, 1.05, 5.8], head: [0.93, 0.88, -5.8] } };
+  scene.updateMatrixWorld(true); const out = { name, hi: [], mid: [], lo: [], wheel: [], meta: { ...meta } };
   const take = (o) => { const g = o.geometry.clone(); if (g.attributes.position.isInterleavedBufferAttribute || g.attributes.position.normalized || !(g.attributes.position.array instanceof Float32Array)) { const a = g.attributes.position, f = new Float32Array(a.count * 3); for (let i = 0; i < a.count; i++) { f[i * 3] = a.getX(i); f[i * 3 + 1] = a.getY(i); f[i * 3 + 2] = a.getZ(i); } g.setAttribute('position', new THREE.BufferAttribute(f, 3)); } g.applyMatrix4(o.matrixWorld); return g; };
   scene.traverse((o) => {
     if (!o.isMesh) return; let p = o; while (p && !PARTS.includes(p.name)) p = p.parent; const part = p ? p.name : 'hi', m = o.material, n = m.name; if (LAMPS.includes(part)) { out[part] = take(o); return; }
@@ -52,14 +57,16 @@ function prepCar(name, scene, meta) {
     let mat = m; if (/^glassd/.test(n)) mat = out.meta.gen ? M.glassR : M.darkglass; else if (/^glass/.test(n)) mat = out.meta.gen ? M.glassF : M.glass; else if (/^coverr/.test(n)) mat = M.coverR; else if (/^coverl/.test(n)) mat = M.coverL; else if (/^cover/.test(n)) mat = M.cover; else if (n === 'mix') mat = 'mix'; else if (/^led/.test(n)) mat = M.led; else if (/^paint/.test(n)) mat = 'paint'; else if (/^(seat|int|driver)/.test(n)) { m.envMapIntensity = 0.35; m.userData.clean = 1; } else if (/^(chrome|mirror|lens|refl)/.test(n)) m.userData.clean = 1;
     if (mat.isMaterial) { if (!mat.transparent) mat.side = THREE.FrontSide; if (mat.map) mat.map.anisotropy = 8; } if (mat === 'paint') { if (m.aoMap) out.ao = m.aoMap; if (m.map) { out.wear = m.map; m.map.anisotropy = 8; } } const e = { g: take(o), m: mat }; if (n.startsWith('led')) { const a = e.g.attributes.position, b = e.g.attributes.normal, u = new Float32Array(a.count * 2); for (let i = 0; i < a.count; i++) { const back = b.getZ(i) > 0; u[i * 2] = 0.5 + (back ? 1 : -1) * a.getX(i) / (back ? 1.32 : 1.92); u[i * 2 + 1] = (a.getY(i) - 2.43) / 0.56; if (a.getZ(i) > 0) u[i * 2 + 1] = (a.getY(i) - 2.43) / 0.24; else u[i * 2 + 1] = (a.getY(i) - 2.73) / 0.26; } e.g.setAttribute('uv', new THREE.BufferAttribute(u, 2)); } out[part].push(e);
   });
+  if (!out.hi.length) throw new Error('no parts called hi');
+  { const q = out.meta, b = new THREE.Box3(); for (const e of out.hi) { e.g.computeBoundingBox(); b.union(e.g.boundingBox); } const v = b.getSize(new THREE.Vector3()); q.l ??= v.z; q.w ??= v.x; q.h ??= v.y; q.tail ??= [q.w * 0.36, q.h * 0.58, q.l * 0.46]; q.head ??= [q.w * 0.36, q.h * 0.46, -q.l * 0.45]; q.big ??= bigFile(name); if (out.wheel.length && !q.wheels) { console.warn(`car file ${name}: no wheels in fleet.json`); out.wheel = []; } }
   if (!out.lo.length) out.lo = out.hi; if (!out.mid.length) out.mid = null;
   // glare sits in the middle of the lamp glass
   const mid = (g, t) => { if (!g) return t; const a = g.attributes.position, q = [0, 0, 0]; let n = 0; for (let i = 0; i < a.count; i++) if (a.getX(i) > 0.3) { q[0] += a.getX(i); q[1] += a.getY(i); q[2] += a.getZ(i); n++; } return n ? q.map((v) => v / n) : t; };
-  const mt = out.meta; out.tp = mid(out.tail, mt.tail); out.hp = mid(out.head, mt.head || [0.62, 0.66, -mt.l / 2 + 0.1]);
+  const mt = out.meta; out.tp = mid(out.tail, mt.tail); out.hp = mid(out.head, mt.head);
   // find the bodywork behind the plate so the number plate sits flush
   const ray = new THREE.Raycaster(), test = out.hi.map((e) => new THREE.Mesh(e.g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }))), L = out.meta.l;
   const probe = (y, d) => { ray.set(new THREE.Vector3(0, y, d * (L / 2 + 1)), new THREE.Vector3(0, 0, -d)); let best = null; for (const x of [-0.2, 0, 0.2]) { ray.ray.origin.x = x; const h = ray.intersectObjects(test)[0]; if (h && (best === null || (h.point.z - best) * d > 0)) best = h.point.z; } return best === null ? d * L / 2 : best; };
-  const big = /truck|flatbed|bus/.test(name), y1 = out.meta.plate ? out.meta.plate[1] : name === 'bus' ? 0.78 : 0.62, y2 = out.meta.plateF ? out.meta.plateF[1] : name === 'bus' ? 0.62 : 0.42; out.pl = [[y1, probe(y1, 1) + 0.012], [y2, probe(y2, -1) - 0.012], big]; if (name === 'truck') out.backZ = probe(2.2, 1) + 0.012;
+  const y1 = out.meta.plate ? out.meta.plate[1] : 0.62, y2 = out.meta.plateF ? out.meta.plateF[1] : 0.42; out.pl = [[y1, probe(y1, 1) + 0.012], [y2, probe(y2, -1) - 0.012], !!mt.big]; if (mt.back) out.backZ = probe(2.2, 1) + 0.012;
   // new cars: lean the plate with the panel and keep all four corners clear of it
   if (out.meta.gen) out.pl.forEach((q, i) => { if (i > 1) return; const d = i ? -1 : 1, at = (y) => Math.max(...[-0.23, -0.12, 0, 0.12, 0.23].map((x) => { ray.set(new THREE.Vector3(x, y, d * (L / 2 + 1)), new THREE.Vector3(0, 0, -d)); const h = ray.intersectObjects(test)[0]; return h ? h.point.z * d : -9; })), a = at(q[0] + 0.065), b = at(q[0] - 0.065), t = Math.max(-0.35, Math.min(0.35, Math.atan2(b - a, 0.13))); q[1] = d * (Math.max((a + b) / 2, at(q[0])) + 0.008); q[2] = t; });
   return out;
@@ -80,7 +87,7 @@ function vehicle(file, color, id = Math.floor(T.rand() * 1e4)) {
   fill(c.hi, hi, true); if (c.mid) fill(c.mid, md, true); fill(c.lo, lo, false);
   // wheels turn; at speed the spokes smear into a disc
   const wheels = []; if (c.wheel.length) for (const [x, y, z] of m.wheels) { const pivot = new THREE.Group(), spin = new THREE.Group(); fill(c.wheel, spin, true, true); pivot.position.set(x, y, z); if (x > 0) pivot.rotation.y = Math.PI; pivot.add(spin); g.add(pivot); wheels.push([spin, x > 0 ? 1 : -1, pivot]); }
-  const type = PLATES === 'ph' ? (m.hire ? 'phy' : 'ph') : big ? 'yellow' : m.nev ? 'green' : 'blue', pm = plateMat(type), ps = plateSize[type === 'yellow' ? 'big' : type], pg = new THREE.PlaneGeometry(...ps), pr = mesh(pg, pm, 0, r[0], r[1], false), pf = mesh(pg, pm, 0, f[0], f[1], false); pf.rotation.y = Math.PI; pr.rotation.x = -(m.plate?.[3] ?? r[2] ?? 0); if (f[2]) pf.rotation.x = f[2]; hi.add(pr, pf); if (c.mid) { md.add(pr.clone(), pf.clone()); lo.add(pr.clone(), pf.clone()); }
+  const type = plateType(PLATES, m), pm = plateMat(type), ps = plateSize[type === 'yellow' ? 'big' : type], pg = new THREE.PlaneGeometry(...ps), pr = mesh(pg, pm, 0, r[0], r[1], false), pf = mesh(pg, pm, 0, f[0], f[1], false); pf.rotation.y = Math.PI; pr.rotation.x = -(m.plate?.[3] ?? r[2] ?? 0); if (f[2]) pf.rotation.x = f[2]; hi.add(pr, pf); if (c.mid) { md.add(pr.clone(), pf.clone()); lo.add(pr.clone(), pf.clone()); }
   const gen = !!m.gen, L = gen ? M.lamp : { tail: M.tail, head: M.head }, lamp = {}; for (const k of LAMPS) if (c[k]) { const q = lamp[k] = mesh(c[k], L[k][0], 0, 0, 0, false); q.renderOrder = gen ? 0 : 3; g.add(q); }
   const t = c.tp, h = c.hp, TS = S.map((s) => sprite(g, 0xff2412, s * t[0], t[1], t[2] + 0.015, 1)), HS = S.map((s) => sprite(g, 0xfff0d8, s * h[0], h[1], h[2] - 0.015, 1)), IS = S.map((s) => sprite(g, 0xff9418, s * (t[0] + 0.1), t[1], t[2] + 0.01, 0.8)), IL = lamp.ind ? null : S.map((s) => { const q = mesh(new THREE.SphereGeometry(0.045, 10, 8), M.amber, s * (t[0] + 0.1), t[1], t[2] + 0.02, false); q.visible = false; g.add(q); return q; });
   if (lamp.ind) { g.remove(lamp.ind); const src = c.ind, side = (s) => { const p = src.attributes.position, ix = src.index, l = []; for (let i = 0; i < ix.count; i += 3) if (p.getX(ix.getX(i)) * s > 0) l.push(ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)); const q = src.clone(); q.setIndex(l); return q; }; c.indS ??= S.map(side); lamp.ind = S.map((s, i) => { const q = mesh(c.indS[i], M.lamp.ind[0], 0, 0, 0, false); g.add(q); return q; }); }
@@ -104,13 +111,13 @@ function vehicle(file, color, id = Math.floor(T.rand() * 1e4)) {
   };
   u.lod(false, true, 0); u.lights({}); if (c.shadow) { const q = c.shadow.clone(); q.renderOrder = 1; g.add(q); return g; } return blob(g, m.l, m.w);
 }
-function flatbed() {
-  const g = vehicle('flatbed', 0x9fa9b0), P = (geo, m, x, y, z) => { const q = mesh(geo, m, x, y, z); q.receiveShadow = true; g.add(q); return q; }, z0 = -2.35, z1 = 4.72, L = z1 - z0, zc = (z0 + z1) / 2, blue = std({ color: 0x2a4d74, roughness: 0.55, metalness: 0.35 });
+function crates(g) {
+  const P = (geo, m, x, y, z) => { const q = mesh(geo, m, x, y, z); q.receiveShadow = true; g.add(q); return q; }, z0 = -2.35, z1 = 4.72, L = z1 - z0, zc = (z0 + z1) / 2, blue = std({ color: 0x2a4d74, roughness: 0.55, metalness: 0.35 });
   P(new THREE.BoxGeometry(2.42, 0.12, L), M.wood, 0, 1.12, zc); for (const s of [-1, 1]) { P(new THREE.BoxGeometry(0.05, 0.62, L), blue, s * 1.2, 1.47, zc); for (let z = z0 + 0.1; z < z1; z += 0.88) P(new THREE.BoxGeometry(0.08, 0.7, 0.07), M.steel, s * 1.23, 1.45, z); } for (const z of [z0, z1]) P(new THREE.BoxGeometry(2.42, 0.62, 0.05), blue, 0, 1.47, z); for (const x of [-0.8, 0, 0.8]) P(new THREE.BoxGeometry(0.06, 0.62, 0.03), M.steel, x, 1.47, z1 + 0.03);
   const box = new THREE.BoxGeometry(0.75, 0.72, 0.78), im = new THREE.InstancedMesh(box, M.card, 60), o = new THREE.Object3D(), c = new THREE.Color(); let n = 0; for (let z = z0 + 0.5; z < z1 - 0.3; z += 0.82) for (let x = -0.78; x < 1; x += 0.78) for (let y = 0; y < (z > 3.6 ? 1 : 2); y++) if (n < 60) { o.position.set(x + T.rr(-0.02, 0.02), 1.55 + y * 0.73, z + T.rr(-0.02, 0.02)); o.rotation.y = T.rr(-0.05, 0.05); o.updateMatrix(); im.setMatrixAt(n, o.matrix); im.setColorAt(n++, c.setScalar(T.rr(0.75, 1.05))); } im.count = n; im.castShadow = im.receiveShadow = true; im.frustumCulled = false; g.add(im); return g;
 }
-function taxi() {
-  const g = vehicle('sedan2', T.choose([0x1c6f93, 0x1f8a5b, 0xb8860f])), s = mesh(new THREE.BoxGeometry(0.58, 0.13, 0.17), std({ map: T.taxiSign(), emissive: 0xffd65a, emissiveMap: T.taxiSign(), emissiveIntensity: 0.6, roughness: 0.4 }), 0, 1.6, 0.0); g.add(s); return g;
+function taxiSign(g) {
+  const s = mesh(new THREE.BoxGeometry(0.58, 0.13, 0.17), std({ map: T.taxiSign(), emissive: 0xffd65a, emissiveMap: T.taxiSign(), emissiveIntensity: 0.6, roughness: 0.4 }), 0, 1.6, 0.0); g.add(s); return g;
 }
 
 // ---- people and animals
@@ -163,12 +170,15 @@ function prop(k) {
 }
 // A country's own vehicles: kind -> maker(a, KIT) that returns a group. Filled by that country's file, emptied when it is left
 export const LOCAL = {}, KIT = { M, T, std, mesh, blob, rb, wheel, paint, person, vehicle, sprite };
-const small = (g) => { g.scale.setScalar(0.95); return g; }; // the big saloon at the size of an ordinary one, 4.7 m
+const EXTRA = { taxiSign, crates }; // what a kind carries on top of its model ("extra" in fleet.json)
+function drivable(kind, a) {
+  const k = KINDS[kind], q = modelOf(kind, a.id, (f) => !!CAR[f]); if (!q) throw new Error('no vehicles'); const c = colorsOf(kind), swap = !k.models?.includes(q);
+  const g = vehicle(q.file, k.colors && !c.includes(a.color) ? T.choose(c) : a.color ?? c[0]); if (q.scale) g.scale.setScalar(q.scale); if (EXTRA[k.extra] && !swap) EXTRA[k.extra](g); return g;
+}
 export function build(a) {
   const own = LOCAL[a.kind]; if (own) return own(a, KIT);
   if (PROPS.has(a.kind)) return buildProp(a, KIT);
-  const k = a.kind; switch (k) {
-    case 'sedan': return a.id % 3 ? vehicle(a.id % 3 === 1 ? 'sedan2' : 'sedan3', a.color) : small(vehicle('psedan', a.color)); case 'sedanL': return vehicle('psedan', a.color); case 'suv': return vehicle('csuv', a.color); case 'hatch': return vehicle('hatch', a.color); case 'mpv': return vehicle('wagon', a.color); case 'ev': return vehicle('evgt', a.color); case 'evsuv': return vehicle('evsuv', a.color); case 'old90': return vehicle('old90', a.color); case 'taxi': return taxi(); case 'truck': return vehicle('truck', T.choose([0xe2e4e4, 0xd5d8d9, 0xc9d3da, 0xe2e4e4])); case 'flatbed': return flatbed(); case 'bus': return vehicle('bus', 0xe3e6e5);
+  const k = a.kind; if (KINDS[k]?.models) return drivable(k, a); switch (k) {
     case 'person': return person({ dark: a.dark }); case 'child': return person({ child: true }); case 'scooter': return scooter(); case 'tricycle': return tricycle(); case 'dog': return beast('dog', false); case 'cow': return beast(a.id % 2 ? 'cow' : 'cow2', true); default: return prop(k);
   }
 }

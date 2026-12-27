@@ -1,0 +1,38 @@
+{
+"_": "路上有哪些车，只看这个文件。怎么加、怎么换见 交接/换素材.md；改完跑 node test/fleet.test.mjs",
+"colors": [["#e9eaeb", 10], ["#1a1c20", 5], ["#5b6168", 4], ["#8d9297", 2], ["#7a1518", 1], ["#1f3a63", 1], ["#b9b3a5", 1], ["#274038", 1]],
+"plates": {
+  "cn": {"car": "blue", "nev": "green", "big": "yellow", "hire": "blue"},
+  "ph": {"car": "ph", "nev": "ph", "big": "ph", "hire": "phy"}
+},
+"kinds": {
+  "sedan": {"name": "普通轿车", "class": "car", "size": [4.7, 1.82], "models": [{"file": "psedan", "share": 1, "scale": 0.95}, {"file": "sedan2", "share": 1}, {"file": "sedan3", "share": 1}], "share": {"cn": {"hwy": 14, "city": 13, "rural": 21}}, "pick": 1},
+  "sedanL": {"name": "中大型油车轿车", "class": "car", "size": [4.96, 1.88], "models": [{"file": "psedan", "share": 1}], "share": {"cn": {"hwy": 22, "city": 16, "rural": 14}}, "fast": 34, "pick": 1},
+  "suv": {"name": "紧凑油车 SUV", "class": "car", "size": [4.55, 1.86], "models": [{"file": "csuv", "share": 1}], "share": {"cn": {"hwy": 24, "city": 20, "rural": 24}}, "fast": 17, "pick": 2},
+  "hatch": {"name": "两厢小车", "class": "car", "size": [4.2, 1.78], "models": [{"file": "hatch", "share": 1}], "share": {"cn": {"hwy": 2, "city": 10, "rural": 6}}, "pick": 1},
+  "mpv": {"name": "旅行车、商务车", "class": "car", "size": [4.5, 1.83], "models": [{"file": "wagon", "share": 1}], "share": {"cn": {"hwy": 13, "city": 9, "rural": 21}}, "fast": 6, "pick": 1},
+  "ev": {"name": "新能源轿车", "class": "car", "size": [4.99, 1.96], "models": [{"file": "evgt", "share": 1}], "share": {"cn": {"hwy": 14, "city": 15, "rural": 8}}, "fast": 26, "pick": 1},
+  "evsuv": {"name": "新能源 SUV", "class": "car", "size": [5.05, 1.97], "models": [{"file": "evsuv", "share": 1}], "share": {"cn": {"hwy": 11, "city": 11, "rural": 6}}, "fast": 17, "pick": 1},
+  "taxi": {"name": "出租车", "class": "car", "size": [4.55, 1.8], "models": [{"file": "sedan2", "share": 1}], "share": {"cn": {"hwy": 0, "city": 6, "rural": 0}}, "colors": [["#1c6f93", 1], ["#1f8a5b", 1], ["#b8860f", 1]], "livery": 1, "extra": "taxiSign"},
+  "old90": {"name": "九十年代旧轿车", "class": "car", "size": [4.4, 1.74], "models": [{"file": "old90", "share": 1}], "share": {"cn": {"hwy": 0.3, "city": 0.3, "rural": 1}}, "slow": 1},
+  "flatbed": {"name": "敞篷货车", "class": "lorry", "size": [9.6, 2.6], "models": [{"file": "flatbed", "share": 1}], "share": {"cn": {"hwy": 0.45, "city": 0.45, "rural": 0.7}}, "colors": [["#9fa9b0", 1]], "extra": "crates"},
+  "truck": {"name": "厢式货车", "class": "lorry", "size": [9.6, 2.6], "models": [{"file": "truck", "share": 1}], "share": {"cn": {"hwy": 0.55, "city": 0.55, "rural": 0.3}}, "colors": [["#e2e4e4", 2], ["#d5d8d9", 1], ["#c9d3da", 1]]},
+  "bus": {"name": "公交车", "class": "bus", "size": [11.5, 2.5], "models": [{"file": "bus", "share": 1}], "share": {"cn": {"hwy": 1, "city": 1, "rural": 1}}, "colors": [["#e3e6e5", 1]]},
+  "tricycle": {"name": "电动三轮", "class": "trike", "size": [2.9, 1.2], "share": {"cn": {"hwy": 1, "city": 1, "rural": 1}}},
+  "scooter": {"name": "外卖电动车", "class": "bike", "size": [1.8, 0.7], "share": {"cn": {"hwy": 1, "city": 1, "rural": 1}}}
+},
+"files": {
+  "sedan2": {"l": 4.55, "w": 1.69, "h": 1.54, "plate": [0, 0.606, 2.275], "plateF": [0, 0.4, -2.275], "tail": [0.622, 0.925, 1.963], "head": [0.615, 0.714, -1.931]},
+  "sedan3": {"l": 4.6, "w": 1.77, "h": 1.42, "plate": [0, 0.761, 2.171], "tail": [0.663, 0.768, 2.085], "head": [0.654, 0.611, -1.979]},
+  "hatch": {"l": 4.05, "w": 1.74, "h": 1.52, "plate": [0, 0.788, 1.925], "plateF": [0, 0.437, -1.994], "tail": [0.607, 0.868, 1.796], "head": [0.598, 0.745, -1.729]},
+  "wagon": {"l": 4.5, "w": 1.83, "h": 1.44, "plate": [0, 0.753, 2.163], "plateF": [0, 0.377, -2.194], "tail": [0.586, 0.897, 2.026], "head": [0.591, 0.678, -1.977]},
+  "truck": {"l": 9.6, "w": 2.65, "h": 3.29, "plate": [0, 0.694, 4.651], "plateF": [0, 0.514, -4.797], "tail": [0.909, 0.695, 4.635], "head": [0.901, 0.946, -4.635], "back": 1},
+  "flatbed": {"l": 9.6, "w": 2.65, "h": 3.29, "plate": [0, 0.694, 4.651], "plateF": [0, 0.514, -4.797], "tail": [0.909, 0.695, 4.635], "head": [0.901, 0.946, -4.635]},
+  "old90": {"l": 4.4, "w": 1.74, "h": 1.42, "plate": [0, 0.7, 2], "plateF": [0, 0.42, -2.2], "tail": [0.6, 0.757, 2.03], "head": [0.6, 0.66, -2.05]},
+  "evgt": {"l": 4.99, "w": 1.964, "h": 1.38, "nev": 1, "drlTail": 1, "wheels": [[-0.837, 0.367, -1.45], [0.837, 0.367, -1.45], [-0.837, 0.367, 1.45], [0.837, 0.367, 1.45]], "plate": [0, 0.7, 2.45], "plateF": [0, 0.525, -2.45], "tail": [0.7, 0.84, 2.25], "head": [0.7, 0.675, -2.17], "gen": 1},
+  "evsuv": {"l": 5.05, "w": 1.97, "h": 1.74, "nev": 1, "drlTail": 1, "wheels": [[-0.826, 0.394, -1.558], [0.825, 0.394, -1.558], [-0.826, 0.394, 1.442], [0.825, 0.394, 1.442]], "plate": [0, 0.88, 2.4], "plateF": [0, 0.5, -2.5], "tail": [0.65, 1.05, 2.3], "head": [0.72, 0.92, -2.2], "gen": 1},
+  "csuv": {"l": 4.48, "w": 1.85, "h": 1.65, "wheels": [[-0.762, 0.353, -1.27], [0.762, 0.353, -1.27], [-0.762, 0.353, 1.373], [0.762, 0.353, 1.373]], "plate": [0, 0.735, 2.4], "plateF": [0, 0.445, -2.5], "tail": [0.62, 1.1, 2.1], "head": [0.68, 0.9, -1.9], "gen": 1},
+  "psedan": {"l": 4.96, "w": 1.88, "h": 1.42, "wheels": [[-0.81, 0.36, -1.583], [0.806, 0.357, -1.583], [-0.81, 0.357, 1.334], [0.806, 0.357, 1.334]], "glow": 1, "plate": [0, 0.752, 2.38], "plateF": [0, 0.4, -2.45], "tail": [0.68, 0.84, 2.2], "head": [0.72, 0.72, -2.15], "gen": 1},
+  "bus": {"l": 11.5, "w": 2.5, "h": 3.2, "plate": [0, 0.78], "plateF": [0, 0.62], "tail": [1.05, 1.05, 5.8], "head": [0.93, 0.88, -5.8]}
+}
+}
