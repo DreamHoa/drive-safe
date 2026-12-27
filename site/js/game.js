@@ -134,6 +134,7 @@ let roadT = 1e9, lookT = 1e9, leaving = 0, nextRoad = 'hwy', nextLook = null;
 const suits = (d, env) => d.env.includes(env) && (!d.fits || d.fits(ENVS[env])), homeOf = (d) => ROADS.find((k) => d.env[0] === k && suits(d, k)) ?? ROADS.find((k) => suits(d, k)); // some dangers need a second lane, others a narrow street
 function place() { const pool = EVENTS.filter((d) => suits(d, S.env)); $('place').textContent = `${land === 'cn' ? '' : LANDS[land] + ' · '}${road(S.env)} · ${LOOKS[S.look].name}`; $('seen').textContent = only ? '单项练习' : `已遇到 ${pool.filter((d) => trip.used[d.id]).length}/${pool.length} 种`; }
 function journey(dt) { // runs only while driving
+  if (S.hit) { if (leaving > 0) { leaving = 0; if (!soft(S.hit.kind)) fade(0); } return; } // a crash while the picture fades out for the next road is still a crash: stay and explain it
   if (leaving > 0) { leaving -= dt; if (leaving <= 0) { tally(); const v = S.ego.v, set = S.set, e = nextRoad, top = Math.min(e === 'hwy' ? 34 : e === 'city' ? 14 : 19, (limitIn(e) * 1.02) / 3.6); go(e, opt.look === 'any' ? pick(looksFor(e)) : opt.look, 'on'); S.ego.v = Math.min(v, top); if (set !== null) S.set = Math.min(set, top); hint(`进入${road(e)}`, 3); } return; }
   const quiet = !S.ev && !S.hit; lookT -= dt; roadT -= dt;
   if (opt.look === 'any' && !only && lookT <= 0 && !world.to && !nextLook && quiet && roadT > 25) { nextLook = other(looksFor(S.env), S.look); world.drift(nextLook, 16); lookT = 1e9; }
