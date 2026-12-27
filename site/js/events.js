@@ -5,6 +5,7 @@
 // arm(S, E): set it up from the traffic that is there now, return false if it does not fit.
 // tick(S, E, tt): tt counts from arming. live(S, E, actor) marks the moment the danger is visible.
 import { G, KMH, EGO } from './ego.js';
+import { sight } from './road.js';
 import { ENVS, rushing, CROSS, carKind, fastKind, add, byID, gapTo, gapBehind, shift, laneOf, dirOf, ahead, leader, chaser, laneFree, freeSide, me, seen, rnd, range, pick, clamp } from './traffic.js';
 import { MORE, victim, inView, inSight } from './events-more.js'; // circular: use victim only inside functions
 
@@ -330,12 +331,13 @@ export const EVENTS = [
     tip: '绿灯过路口也要左右各扫一眼，尤其是视线被楼房或大车挡住时。看不清，就先降速。',
     arm(S, E) {
       const hs = Math.ceil((S.ego.s + 25) / CROSS) * CROSS, D = hs + 1.4 - S.ego.s - EGO.l / 2, T = D / Math.max(S.ego.v, 1); if (!onRoad(S) || T < 3.9 || T > 5.4) return false; // drives in along the side street, hidden by the corner building until late
-      const u = range(S, 6, 7.8); E.a = add(S, { kind: carKind(S), x: S.ego.x + u * (T + 0.05), lane: 99, s: hs + 2.4, h: -Math.PI / 2, u, role: 'crosser' }).id; E.hs = hs; E.fake = fake(S, E, 0.25);
+      const tight = S.country === 'ph', u = tight ? range(S, 2.6, 3.4) : range(S, 6, 7.8); // houses right at the corner: it creeps out, or nobody could stop
+      E.a = add(S, { kind: carKind(S), x: S.ego.x + u * (T + 0.05), lane: 99, s: hs + 2.4, h: -Math.PI / 2, u, role: 'crosser' }).id; E.hs = hs; E.fake = fake(S, E, 0.25);
     },
     tick(S, E) {
-      const a = byID(S, E.a); if (!a) return cancel(S); const d = E.hs - 10 - S.ego.s; // past the corner?
-      if (E.fake && a.x < 11 + (a.u * a.u) / 14 && a.u > 0) a.a = -7;
-      if (E.onset === null) { if (d < 5 || a.x < 11.5 + (11.5 * 14) / Math.max(d - 5, 1)) { if (E.fake) { if (a.u < 0.5) cancel(S); return; } live(S, E, a); } }
+      const a = byID(S, E.a); if (!a) return cancel(S); const d = E.hs - 10 - S.ego.s, tight = S.country === 'ph'; // past the corner?
+      if (E.fake && a.x < (tight ? way(S).verge + 2.2 : 11) + (a.u * a.u) / 14 && a.u > 0) a.a = -7;
+      if (E.onset === null) { if (tight ? sight(S, a.s - a.w / 2, a.x - a.l / 2) : d < 5 || a.x < 11.5 + (11.5 * 14) / Math.max(d - 5, 1)) { if (E.fake) { if (a.u < 0.5) cancel(S); return; } live(S, E, a); } }
     },
   },
   // ---- country
@@ -354,7 +356,7 @@ export const EVENTS = [
   {
     id: 'tricycle', clear: 1, env: ['rural'], name: '三轮车从岔路突然驶出',
     tip: '乡村路口常常没有信号灯。看到岔路、缺口或停着的农用车就提前收油，随时准备停下。',
-    arm(S, E) { if (!onRoad(S)) return false; E.a = add(S, { kind: 'tricycle', x: way(S).verge + 2.3, lane: 99, s: S.ego.s + out(S), h: -Math.PI / 2, role: 'crosser' }).id; E.fake = fake(S, E, 0.2); },
+    arm(S, E) { if (!onRoad(S)) return false; E.a = add(S, { kind: 'tricycle', x: way(S).verge + (S.country === 'ph' ? 1 : 2.3), lane: 99, s: S.ego.s + out(S), h: -Math.PI / 2, role: 'crosser' }).id; E.fake = fake(S, E, 0.2); },
     tick(S, E) { const c = byID(S, E.a); if (!c) return cancel(S); if (E.onset === null) { if (gapTo(S, c) < room(S, E, 1.1)) { if (E.fake) return cancel(S); c.u = 1.2; c.a = 2.6; live(S, E, c); } } else { if (c.u > 4.2) c.a = 0; if (c.x < S.ego.x + 1.4 && !E.st) { E.st = S.t; c.a = -5; } if (E.st && S.t - E.st > 2.4) c.a = c.u < 3 ? 1.5 : 0; } },
   },
 ];

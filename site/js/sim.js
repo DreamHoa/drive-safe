@@ -54,7 +54,7 @@ function resolve(S, how) {
   for (const a of S.actors) if ([E.a, E.b].includes(a.id) && a.role === 'traffic') { if (a.force !== undefined && a.force < 0) a.release = S.t + 0.8; else { a.force = undefined; a.script = 0; } a.blind = undefined; a.flash = a.horn = false; a.rush = 0; }
   if (E.ids) for (const a of S.actors) if (E.ids.includes(a.id)) a.release = S.t + 1; // the queue starts moving again
   for (const a of S.actors) if (a.role === 'static' || a.role === 'debris') a.leave ??= S.t + (a.role === 'debris' ? 4 : 5); // broken-down cars get going again, debris is cleared
-  if (how === 'avoid') for (const a of S.actors) if (a.role === 'crosser' && (E.haz.includes(a.id) || a.id === E.p)) a.go = S.t + 0.9; // whoever froze now clears the road
+  if (how === 'avoid') for (const a of S.actors) if ((a.role === 'crosser' || (a.role === 'rider' && a.scared)) && (E.haz.includes(a.id) || a.id === E.p)) a.go = S.t + 0.9; // whoever froze now clears the road
   const R = LEVELS[S.level], r = R.rest; S.ev = null; S.hold = null; S.waitT = null; S.next = S.t + (rnd(S) < R.chain ? range(S, 0.4, 1) : range(S, r[0], r[1]));
 }
 
