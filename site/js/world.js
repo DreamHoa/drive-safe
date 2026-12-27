@@ -56,6 +56,19 @@ THREE.ShaderLib.sprite.fragmentShader = THREE.ShaderLib.sprite.fragmentShader.re
   #ifdef FACING
     diffuseColor.a *= vFace;
   #endif`).replace('#include <map_fragment>', '#include <map_fragment>\n#ifdef FACING\n diffuseColor.a *= mix(.12, 1., smoothstep(0., .7, texture2D(map, vMapUv).a)) * smoothstep(.05, .45, vMapUv.y);\n#endif'); // tighter core, faint wide halo (these lamps are brighter than white), fading where it would meet the road
+// Dipped headlights. A SpotLight stands for both lamps, with the beam of a real car instead of a cone: a sharp cut-off one
+// per cent below the lamp, rising towards the kerb (decay carries the side, +1 = kerb on the right), the road evenly lit up to 25 m and
+// fading until 60 m, 80 m along the kerb. What faces the lamps is lit far more than the road, as in life, but the eye
+// adapts and a screen cannot, so close upright surfaces get less than the true amount.
+THREE.ShaderChunk.lights_pars_begin = THREE.ShaderChunk.lights_pars_begin.replace(/void getSpotLightInfo\([\s\S]*?\n\t\}\n#endif/, `void getSpotLightInfo( const in SpotLight s, const in vec3 p, out IncidentLight light ) {
+    vec3 ray = p - s.position, fw = -s.direction, rt = normalize(cross(fw, viewMatrix[1].xyz)), up = cross(rt, fw); float d = length(ray), f = dot(ray, fw), x = dot(ray, rt) * s.decay, g = 1. / max(f, .1);
+    light.direction = -ray / d; light.color = vec3(0.); light.visible = f > 1. && d < s.distance; if (!light.visible) return;
+    float cut = -.0092 + clamp(x * g * .27, 0., .028), lit = smoothstep(cut + .0022, cut - .0022, dot(ray, up) * g), wide = x / (5.2 + .15 * f);
+    light.color = s.color * (mix(.035, 1., lit) * exp(-pow(d / 50., 1.5) - wide * wide) * smoothstep(1.5, 6.5, f) * d / .65);
+  }
+#endif`);
+THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace('getSpotLightInfo( spotLight, geometryPosition, directLight );', `getSpotLightInfo( spotLight, geometryPosition, directLight );
+    { float d = length(geometryPosition - spotLight.position); directLight.color *= mix(1., min(1., (1.9 + .075 * d) * .65 / d), smoothstep(.1, .45, dot(geometryNormal, directLight.direction))); }`);
 const bendX = (camZ, z) => { const z0 = -camZ; if (z0 < 0) return 0; const d = Math.max(-1300, Math.min(1300, -z - z0)); return 60 * (Math.sin((z0 + d) / 445.634) - Math.sin(z0 / 445.634) - Math.cos(z0 / 445.634) * d / 445.634); }; // roadBend() for the CPU
 
 const col = (h) => new THREE.Color(h), V3 = (...a) => new THREE.Vector3(...a);
@@ -155,7 +168,7 @@ export class World {
   skyParams(p) { const u = this.skyU; for (const k of COL) u[k].value.copy(p[k]); u.sun.value.copy(p.sun); u.cloud.value = p.cloud; u.night.value = p.night; u.disc.value = p.disc; }
   buildLights() {
     this.sun = new THREE.DirectionalLight(0xffffff, 3); this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); const c = this.sun.shadow.camera; c.left = -46; c.right = 46; c.top = 46; c.bottom = -46; c.near = 1; c.far = 260; this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.05; this.scene.add(this.sun, this.sun.target); this.town = new THREE.HemisphereLight(0xffd9ae, 0x8a7a68, 0); this.scene.add(this.town); this.scene.fog = new THREE.FogExp2(0xffffff, 0.001);
-    this.heads = [-0.62, 0.62].map((x) => { const s = new THREE.SpotLight(0xfff0dc, 0, 170, 0.62, 0.9, 1.1); s.position.set(x, 0.72, -2.3); s.target.position.set(x * 1.4 + 0.5, -0.35, -36); return s; });
+    { const s = new THREE.SpotLight(0xfff1de, 0, 170, 1.2, 0, 1); s.position.set(0, 0.65, -2.2); s.target.position.set(0, 0.65, -30); this.heads = [s]; }
     this.headG = new THREE.Group(); for (const s of this.heads) this.headG.add(s, s.target); this.scene.add(this.headG); // apart from the car body: hiding a light would recompile every material
   }
   // ---- surfaces
@@ -226,7 +239,7 @@ export class World {
   }
   // Left-hand traffic: the place is reflected as a whole, then whatever carries writing is reflected once more so it reads normally.
   setSide(side) {
-    this.side = side; const sd = (this.sd = side === 'L' ? -1 : 1); this.carG.scale.x = this.headG.scale.x = this.postU.sd.value = this.cabin.U.sd.value = sd; for (const m of this.mir) m.mat.uniforms.sd.value = sd; for (const k in this.trees) for (const q of this.trees[k].inst) q.scale.x = sd;
+    this.side = side; const sd = (this.sd = side === 'L' ? -1 : 1); this.carG.scale.x = this.headG.scale.x = this.postU.sd.value = this.cabin.U.sd.value = this.heads[0].decay = sd; for (const m of this.mir) m.mat.uniforms.sd.value = sd; for (const k in this.trees) for (const q of this.trees[k].inst) q.scale.x = sd;
     for (const k in this.envs) { const u = this.envs[k].userData; if (u.side === sd) continue; u.side = this.envs[k].scale.x = sd; for (const q of u.text) q.scale.x = sd; for (const g of u.shops) { const a = g.attributes.uv; for (let i = 0; i < a.count; i++) a.setX(i, -a.getX(i)); a.needsUpdate = true; } }
   }
   gantries(root) {
@@ -335,7 +348,7 @@ export class World {
   drift(look, secs) { if (look === this.look) return; this.from = this.look1(this.look); for (const k of NUM) this.from[k] = this.P[k]; for (const k of COL) this.from[k].copy(this.P[k]); this.from.sun.copy(this.P.sun); this.to = this.look1(look); this.next = look; this.k = 0; this.secs = secs; }
   applyLook(swap) {
     const p = this.P, m = this.m; this.skyParams(p); this.scene.fog.color.copy(p.hor); this.scene.fog.density = p.fog * (this.env === 'city' && this.look !== 'fog' ? 1.5 : 1); this.r.toneMappingExposure = p.exp; this.sun.color.copy(p.sunC); this.sun.intensity = p.sunI; this.scene.environmentIntensity = p.amb; this.fx.uWet.value = p.wet; this.town.intensity = this.env === 'city' ? p.night * 0.55 : 0;
-    m.lamp.emissiveIntensity = p.night * 9 + (p.lamps - p.night) * 3; m.pool.opacity = p.night * 0.26 + Math.max(0, p.lamps - p.night) * 0.05; this.fac.forEach((f, i) => (f.emissiveIntensity = p.night * 0.75 + Math.max(0, p.lamps - p.night) * 0.3)); this.cabin.lit.forEach((q) => (q.emissiveIntensity = p.night * 0.2)); { const u = this.cabin.U; u.lum.value = (0.78 - 0.5 * p.lamps) / p.exp; u.night.value = p.night; u.veil.value.copy(p.hor).lerp(p.zen, 0.5).multiplyScalar(0.05 * p.amb * (1 - p.night * 0.6)); u.veilSun.value.copy(p.sunC).multiplyScalar(p.sunI * 0.018); this.cabin.wiper.visible = p.rain < 0.02; } this.shop.forEach((s) => (s.emissiveIntensity = p.night * 0.95 + Math.max(0, p.lamps - p.night) * 0.6)); m.white.roughness = m.yellow.roughness = 0.55 - p.wet * 0.3; this.hillM && this.hillM.color.copy(p.hor).lerp(col(0x5b7280).lerp(col(0x05080c), p.night), Math.max(0, 0.38 - p.fog * 60) + p.night * 0.3); for (const s of this.heads) s.intensity = p.night * 78 + Math.max(0, p.lamps - p.night) * 14; this.rainU.k.value = p.rain; this.rain.visible = this.splash.visible = p.rain > 0.02; this.rainU.c.value.copy(p.hor).lerp(col(0xffffff), 0.35); this.postU.rain.value = p.rain; this.postU.bloom.value = 0.05 + p.lamps * 0.1;
+    m.lamp.emissiveIntensity = p.night * 9 + (p.lamps - p.night) * 3; m.pool.opacity = p.night * 0.26 + Math.max(0, p.lamps - p.night) * 0.05; this.fac.forEach((f, i) => (f.emissiveIntensity = p.night * 0.75 + Math.max(0, p.lamps - p.night) * 0.3)); this.cabin.lit.forEach((q) => (q.emissiveIntensity = p.night * 0.2)); { const u = this.cabin.U; u.lum.value = (0.78 - 0.5 * p.lamps) / p.exp; u.night.value = p.night; u.veil.value.copy(p.hor).lerp(p.zen, 0.5).multiplyScalar(0.05 * p.amb * (1 - p.night * 0.6)); u.veilSun.value.copy(p.sunC).multiplyScalar(p.sunI * 0.018); this.cabin.wiper.visible = p.rain < 0.02; } this.shop.forEach((s) => (s.emissiveIntensity = p.night * 0.95 + Math.max(0, p.lamps - p.night) * 0.6)); m.white.roughness = m.yellow.roughness = 0.55 - p.wet * 0.3; this.hillM && this.hillM.color.copy(p.hor).lerp(col(0x5b7280).lerp(col(0x05080c), p.night), Math.max(0, 0.38 - p.fog * 60) + p.night * 0.3); for (const s of this.heads) s.intensity = p.night * 1.05 + Math.max(0, p.lamps - p.night) * 0.2; this.rainU.k.value = p.rain; this.rain.visible = this.splash.visible = p.rain > 0.02; this.rainU.c.value.copy(p.hor).lerp(col(0xffffff), 0.35); this.postU.rain.value = p.rain; this.postU.bloom.value = 0.05 + p.lamps * 0.1;
   }
   setOpposite() { for (const o of this.opp) this.scene.remove(o.g); this.opp = []; if (this.env !== 'hwy') return; for (let i = 0; i < 9; i++) { const kind = ['sedan', 'truck', 'suv', 'hatch', 'sedan', 'truck', 'mpv', 'suv', 'sedan'][i], g = build({ id: i, kind, color: T.choose([0xe9eaeb, 0x1a1c20, 0x8d9297, 0x7a1518, 0x1f3a63]) }); g.rotation.y = Math.PI; const x = kind === 'truck' ? -21.2 : T.choose([-13.7, -17.5]); this.scene.add(g); this.opp.push({ g, x, z: i * 95 - 190 + T.rr(0, 50), v: kind === 'truck' ? 24 : x > -15 ? 33 : 29 }); } }
   resize(w, h) {
@@ -371,11 +384,11 @@ export class World {
     const blink = (time * 1.45) % 1 < 0.52, seen = new Set(), lo = { night: P.lamps > 0.25 ? P.lamps : 0, wet: P.wet > 0.3 ? P.wet : 0, blink, time }, dens = this.scene.fog.density * 0.5, dim = (dz) => Math.exp(-((dens * dz) ** 2)); this.things.length = 0; // lamps carry about twice as far through fog as bodywork
     for (const a of S.actors) {
       let g = this.models.get(a.id); if (!g) { g = build(a); this.models.set(a.id, g); this.scene.add(g); if (a.kind === 'door' || g.userData.flip) g.scale.x = sd; } seen.add(a.id); const dz = a.s - e.s; g.visible = !a.hidden && dz > -330 && dz < 620 && !(a.role === 'walker' && Math.abs(dz) > 110); if (!g.visible) continue;
-      g.position.set(a.x * sd, a.y + (this.env === 'city' && (a.x > 4.2 || a.x < -14) ? 0.15 : 0), -a.s); g.rotation.y = -(a.h + a.sway) * sd; const u = g.userData, ch = Math.cos(a.h) * (dz < -1 ? -1 : 1); if (u.lod) u.lod(dz > 46 || dz < -40, dz > -16 && dz < 55); if (u.lights) u.lights({ ...lo, brake: a.brake, ind: a.ind * sd, hazard: a.hazard, v: a.u, flash: a.flash, front: ch < 0.5, back: ch > -0.5, drl: dz < 0 && dz > -200 && a.role !== 'parked', dim: dim(dz) }); // front, back: which end the player can see
+      g.position.set(a.x * sd, a.y + (this.env === 'city' && (a.x > 4.2 || a.x < -14) ? 0.15 : 0), -a.s); g.rotation.y = -(a.h + a.sway) * sd; const u = g.userData, ch = Math.cos(a.h) * (dz < -1 ? -1 : 1); if (u.lod) u.lod(dz > 46 || dz < -40, dz > -16 && dz < 55, dz); if (u.lights) u.lights({ ...lo, brake: a.brake, ind: a.ind * sd, hazard: a.hazard, v: a.u, flash: a.flash, front: ch < 0.5, back: ch > -0.5, drl: dz < 0 && dz > -200 && a.role !== 'parked', dim: dim(dz) }); // front, back: which end the player can see
       if (u.pose) u.pose(dt, a.u, a.scared); if (u.roll) { if (a.kind === 'box') u.roll.rotation.set(-a.spin * 1.4, a.spin * 0.3, 0); else u.roll.rotation.x -= (a.u / 0.12) * dt; } if (u.hinge) { u.hinge.rotation.y = a.open * 1.15; g.position.set(a.hx * sd, 0, -(a.s + 0.05)); }
       this.things.push({ g, r: (a.l || 5) / 2 + 0.6, small: !u.lights });
     }
-    for (const [id, g] of this.models) if (!seen.has(id)) { this.scene.remove(g); this.models.delete(id); } for (const o of this.opp) { o.z -= (o.v + e.v) * dt; if (o.z < -240) o.z += 855; o.g.position.set(o.x * sd, 0, z - o.z); o.g.userData.lod(o.z > 80 || o.z < -10, false); o.g.userData.lights({ ...lo, v: o.v, front: o.z > -1, back: o.z < 1, dim: dim(o.z) }); this.things.push({ g: o.g, r: 5.5 }); }
+    for (const [id, g] of this.models) if (!seen.has(id)) { this.scene.remove(g); this.models.delete(id); } for (const o of this.opp) { o.z -= (o.v + e.v) * dt; if (o.z < -240) o.z += 855; o.g.position.set(o.x * sd, 0, z - o.z); o.g.userData.lod(o.z > 80 || o.z < -10, false, o.z); o.g.userData.lights({ ...lo, v: o.v, front: o.z > -1, back: o.z < 1, dim: dim(o.z) }); this.things.push({ g: o.g, r: 5.5 }); }
   }
   // One picture. kind: 0 the driver's eyes, 1 the wet-road reflection, 2 a mirror. Objects are not culled by three.js because
   // the road is bent in the vertex shader, so everything this camera cannot see is left out here.
