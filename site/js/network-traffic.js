@@ -1,4 +1,4 @@
-import { along, roads, lights, surface, TAU } from './network.js';
+import { along, roads, lights, surface } from './network.js';
 import { add, clamp, pick, range, rnd } from './traffic.js';
 import { phase, CROSS } from './signals.js';
 import { services, localSpeed, kerbMotion } from './network-local.js';
@@ -80,7 +80,38 @@ export function signalAhead(S, a = S.ego) {
   return null;
 }
 
+// Place incidents at trip creation. A driver coming from the opposite
+// direction sees the same vehicle in the same place. No proximity spawns.
+function breakdowns(S) {
+  const options = [range(S, 555, 602) - 278, M - (range(S, 520, 566) - 260)];
+  S.breakdowns = [];
+  for (const d of options) {
+    if (rnd(S) < 0.38) continue;
+    const p = along('main', d, 3.32);
+    const car = add(S, { ...p, kind: pick(S, ['hatch', 'sedan', 'taxi']), role: 'stranded',
+      hazard: true, pavement: 0 });
+    S.breakdowns.push({ x: car.x, s: car.s, h: car.h });
+  }
+}
+
+function passStopped(S, a) {
+  if (a.road !== 'main') return;
+  for (const car of S.breakdowns) {
+    if (Math.hypot(car.x-a.x, car.s-a.s) > 60) continue;
+    const along = (car.x-a.x)*Math.sin(a.h) + (car.s-a.s)*Math.cos(a.h);
+    if (along > 58 || along < -28 || Math.cos(car.h-a.h) < 0.94) continue;
+    // Move just inside the lane, slow before drawing alongside and then
+    // unwind. The travel lane remains passable alongside the stopped car.
+    const t = clamp(Math.min((58-along)/40, (along+28)/20), 0, 1);
+    const shift = 0.96*t*t*(3-2*t);
+    a.x -= Math.cos(a.h)*shift; a.s += Math.sin(a.h)*shift;
+    a.sway = (along > 0 ? -1 : 1)*t*(1-t)*0.15;
+    a.passing = true;
+  }
+}
+
 export function seedNetwork(S) {
+  breakdowns(S);
   services(S, circuits, sample);
   if (S.country === 'ph') {
     for (const progress of [112, 238, 413, 945]) {
@@ -110,6 +141,7 @@ function decide(S, a, others) {
   const bend = angle(front.h - a.h);
   let speed = Math.min(a.limit, front.limit + 2) * a.v0;
   speed = Math.min(speed, a.big ? 15 : 28, Math.abs(bend) > 0.58 ? 5.4 : 40);
+  if (a.passing) speed = Math.min(speed, a.big ? 6.2 : 8.4);
   if (a.driver.name === 'learner') speed *= 0.94 + 0.06 * Math.sin(S.t + a.id);
   let stop = Infinity;
   a.ind = Math.abs(bend) > 0.55 ? Math.sign(bend) : 0;
@@ -122,7 +154,7 @@ function decide(S, a, others) {
   const f = Math.sin(a.h), n = Math.cos(a.h);
   const radial = Math.hypot(a.x - 260, a.s - 240);
   for (const b of others) {
-    if (a === b || !b.solid || b.hidden) continue;
+    if (a === b || !b.solid || b.hidden || b.role === 'stranded') continue;
     const dx = b.x - a.x, ds = b.s - a.s;
     if (Math.abs(dx) > 85 || Math.abs(ds) > 85) continue;
     const along = dx*f + ds*n, side = dx*n - ds*f, course = Math.cos(b.h - a.h);
@@ -168,6 +200,8 @@ export function flow(S, dt) {
     if (S.hit?.id === a.id) continue;
     a.u = Math.max(0, a.u + a.a * dt); a.progress += a.u * dt;
     Object.assign(a, sample(a.route, a.progress));
+    a.sway = 0; a.passing = false;
+    passStopped(S, a);
     if (S.country === 'ph') kerbMotion(a, dt);
   }
 }

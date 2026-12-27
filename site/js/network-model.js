@@ -100,6 +100,15 @@ export function buildNetwork(w) {
         if (a.d % 12 < 3) box(white, bx, y + 0.97, -bz, 0.11, 0.14, 0.09, h);
       }
     }
+    // Sound screens on the inside of the viaduct obscure the downstream
+    // lanes. Leave windows between stretches for a view over the water.
+    if (a.bridge && x > 1560 && (s > 48 || s < -9)) {
+      const [wx, , wz] = offset(mid, half - 0.1);
+      box(blue, wx, y + 1.6, -wz, 0.14, 2.15, len + 0.06, h);
+      box(m.rail, wx, y + 2.7, -wz, 0.19, 0.1, len + 0.06, h);
+      box(m.post, wx, y + 1.6, -wz, 0.24, 2.4, 0.13, h);
+      if (a.d % 30 < len) box(ochre, wx, y + 1.26, -wz, 0.32, 0.34, 1, h);
+    }
     if (a.bridge || main && y > 0.01 && x > 1280) {
       box(stone, x, y - 0.67, s, half * 2, 1.3, len + 0.14, h, pitch);
       if (a.d % 30 < len && y > 3) {
@@ -276,7 +285,7 @@ export function buildNetwork(w) {
     const dark = e.tunnel ? Math.max(0, Math.min(1, depth / 25)) : 0;
     world.r.toneMappingExposure = world.P.exp * (1 + dark * 0.34);
     world.sun.intensity = world.P.sunI * (1 - dark * 0.95);
-    for (const light of world.heads) light.intensity = Math.max(world.P.lamps, dark) * 44;
+    for (const light of world.heads) light.intensity = Math.max(world.P.night * 78 + Math.max(0, world.P.lamps - world.P.night) * 14, dark * 68);
   };
   return root;
 }

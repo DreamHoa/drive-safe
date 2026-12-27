@@ -404,7 +404,7 @@ $('free-road').onclick = () => begin(null, true);
 function resetPosition() {
   if (mode !== 'run' || S.env !== 'network' || S.hit) return;
   if (S.ego.v > 2) { hint('减速至步行速度后再归位', 2.5); return; }
-  letGo(); recover(S); world.calmDown(); $('c').focus({ preventScroll: true });
+  letGo(); if (!recover(S)) { hint('附近有车，稍后再归位', 2); return; } world.calmDown(); $('c').focus({ preventScroll: true });
   film.length = 0; trace.length = 0;
 }
 $('b-reset').onclick = resetPosition;
@@ -412,7 +412,12 @@ $('city-drive').onclick = () => {
   setOpt('env', 'city'); setOpt('level', 'natural');
   begin(null);
 };
- $('cr').onclick = () => { mode = 'credits'; show('credits'); }; $('cr-back').onclick = menu; $('pickone').onclick = list; $('l-back').onclick = menu; $('next').onclick = () => go(S.env, S.look); $('d-re-play').onclick = () => replay(trip.done.at(-1), 'debrief'); $('p-re').onclick = () => replay(lastClip(), 'pause'); $('t-re').onclick = () => { if (mode === 'run' && !S.hit) { pause(); replay(lastClip(), 'pause'); } };
+function continueDrive() {
+  if (S.env !== 'network' || !recover(S, true)) return go(S.env, S.look);
+  letGo(); film.length = trace.length = 0; S.inp = { thr: 0, brk: 0, steer: 0 };
+  world.calmDown(); fade(0); resume(); snd.start(); hint('已在附近停车，观察车流后起步', 3);
+}
+$('cr').onclick = () => { mode = 'credits'; show('credits'); }; $('cr-back').onclick = menu; $('pickone').onclick = list; $('l-back').onclick = menu; $('next').onclick = continueDrive; $('d-re-play').onclick = () => replay(trip.done.at(-1), 'debrief'); $('p-re').onclick = () => replay(lastClip(), 'pause'); $('t-re').onclick = () => { if (mode === 'run' && !S.hit) { pause(); replay(lastClip(), 'pause'); } };
 $('rp-seat').onclick = () => view('seat'); $('rp-above').onclick = () => view('above'); $('rp-on').onclick = playOn; $('rp-slow').onclick = () => { rp.slow = !rp.slow; rp.first = false; paintReplay(); }; $('rp-x').onclick = closeReplay; $('rp-marks').addEventListener('click', (e) => { const b = e.target.closest('[data-at]'); if (b) seek(rp.c.marks[b.dataset.at].t, true); });
 { const el = $('rp-line'), to = (e) => { const r = el.getBoundingClientRect(); seek(rp.c.from + clamp((e.clientX - r.left) / r.width, 0, 1) * (rp.c.end - rp.c.from), true); }; el.addEventListener('pointerdown', (e) => { el.setPointerCapture(e.pointerId); to(e); }); el.addEventListener('pointermove', (e) => el.hasPointerCapture(e.pointerId) && to(e)); }
 $('s-rows').addEventListener('click', (e) => { const b = e.target.closest('[data-play]'); if (b) replay(trip.done[b.dataset.play], 'summary'); });
