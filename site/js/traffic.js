@@ -196,7 +196,7 @@ export function populate(S, first) {
     const end = e.s + F; S.pk ??= e.s + 25;
     while (S.pk < end) {
       const c = Math.abs(S.pk - Math.round(S.pk / CROSS) * CROSS), r = rnd(S);
-      if (K.zone) { if (c > 18 && r < K.share && Math.sin(S.pk / 19) + Math.sin(S.pk / 47) > -0.2) { const tri = rnd(S) < 0.3 && kindOf(S, 'trike'); add(S, { kind: tri || carKind(S), x: K.x + (tri ? range(S, -0.25, 0.3) : range(S, -0.04, 0.06)), s: S.pk, role: 'parked' }); } } // on and off, with tricycles among them
+      if (K.zone) { if (c > 18 && r < K.share && Math.sin(S.pk / 19) + Math.sin(S.pk / 47) > -0.2 && !S.actors.some((a) => a.kerb && Math.abs(a.kerb.at - S.pk) < 9)) { const tri = rnd(S) < 0.3 && kindOf(S, 'trike'); add(S, { kind: tri || carKind(S), x: K.x + (tri ? range(S, -0.25, 0.3) : range(S, -0.04, 0.06)), s: S.pk, role: 'parked' }); } } // on and off, with tricycles among them
       else if (c > 40 && r < 0.13) { add(S, { kind: kindOf(S, 'bus') || carKind(S), x: K.x + 0.03, s: S.pk + 5, role: 'parked', ind: 1 }); S.pk += 15; }
       else if (c > 26 && r < K.share) add(S, { kind: carKind(S), x: K.x, s: S.pk, role: 'parked' });
       S.pk += range(S, 6.2, 11);
@@ -226,11 +226,11 @@ function transit(S, a) { // every quarter of a second
   if (!K) {
     a.hail ??= S.t + range(S, 3, 30); if (S.t < a.hail || S.ev || a.lat || a.u < 3) return; a.hail = S.t + 1.5;
     const at = a.s + d * (6 + (a.u * a.u) / 2.4), lane = a.lane, busy = (x) => S.actors.some((b) => b !== a && b.solid && !b.hidden && Math.abs(b.x - x) < (b.w + a.w) / 2 + 0.1 && (b.s - at) * d > -20 && (b.s - at) * d < 13);
-    if (S.env === 'city' && Math.abs(at - Math.round(at / CROSS) * CROSS) < 24) return; // not at a junction
+    if (S.env === 'city' && Math.abs(at - Math.round(at / CROSS) * CROSS) < 24 || at > S.pk - 12) return; // not at a junction, nor where the parked cars are not there yet
     const kerb = d > 0 ? (S.env === 'city' ? R.maxX - a.w / 2 - 0.12 : R.shoulder) : S.env === 'city' ? R.minX + a.w / 2 + 0.12 : R.opp[0] - R.shoulder, edge = d > 0 ? R.edges[1] - a.w / 2 - 0.15 : R.edges[0] + a.w / 2 + 0.15;
-    const x = !busy(kerb) ? kerb : S.env === 'city' && rnd(S) < 0.25 ? edge : null; if (x === null) return;
+    const x = !busy(kerb) ? kerb : S.env === 'city' && (a.seek = (a.seek || 0) + 1) > 6 && rnd(S) < 0.3 ? edge : null; if (x === null) return; // looks for a gap between the parked cars for a hundred metres first
     if (!sight({ env: S.env, country: S.country, ego: { s: at - d * 50, x: lane } }, at, x)) return; // nor where a bend hides it from whoever comes behind
-    a.kerb = { at, x, on: 0, till: 0, lane, wait: 0 }; a.ind = 1; return;
+    a.kerb = { at, x, on: 0, till: 0, lane, wait: 0 }; a.ind = 1; a.seek = 0; return;
   }
   const left = (K.at - a.s) * d;
   if (K.on === 0) {
@@ -251,7 +251,7 @@ function round(S, a) {
   const o = a.round && byID(S, a.round); if (a.round) { if (!o || a.s - a.l / 2 > o.s + o.l / 2 + 2.5) { a.round = 0; a.ind = 1; a.lat = { x0: a.x, x1: a.lane, t: 0, d: 2.2 }; } return; }
   const f = !a.lat && a.u < 1.5 && ahead(S, a, a.s, a.x, 1), K = f && f.a && f.a.kerb; if (!K || K.on !== 1 || K.till - S.t < 3 || a.big || f.g - a.l / 2 > 9) { a.held = 0; return; }
   a.nerve ??= rnd(S) < 0.5 ? range(S, 1.5, 4) : 99; a.held = (a.held || 0) + 0.25; if (a.held < a.nerve) return; const x = f.a.x - f.a.w / 2 - a.w / 2 - 0.55, e = S.ego;
-  if (S.actors.some((b) => b !== a && b !== f.a && b.solid && !b.hidden && b.role !== 'parked' && Math.abs(b.x - x) < 1.9 && b.s > a.s - 12 && b.s - a.s < 24 + b.u * 5) || (Math.abs(e.x - x) < 1.9 && e.s > a.s - 14 - e.v * 3 && e.s - a.s < 50)) return;
+  if (S.actors.some((b) => b !== a && b !== f.a && b.solid && !b.hidden && b.role !== 'parked' && Math.abs(b.x - x) < 1.4 && b.s > a.s - 12 && b.s - a.s < 22 + b.u * 3.8) || (Math.abs(e.x - x) < 1.4 && e.s > a.s - 14 - e.v * 3 && e.s - a.s < 50)) return;
   a.round = f.a.id; a.ind = -1; a.lat = { x0: a.x, x1: x, t: 0, d: 2 };
 }
 

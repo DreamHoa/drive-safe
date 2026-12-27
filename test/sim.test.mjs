@@ -1,7 +1,8 @@
 // The whole simulation without graphics, in about a minute: node test/sim.test.mjs [part]
 // Parts run side by side: regression (cars that once overlapped or got stuck), car (the player's car), behind (what braking does to whoever follows), blind and looked (changing lane without looking, and after),
 // rush (fast cars from behind), traffic (long drives stay sane), kinds (every danger arms, shows and ends),
-// country (traffic speeds in the Philippines), bends (the player's car and everybody else on every bend of every road).
+// country (traffic speeds in the Philippines), bends (the player's car and everybody else on every bend of every road),
+// jeepney (in the Philippines they stop at the kerb, let people out, look and move off; others go round).
 import { fork } from 'node:child_process';
 import { EVENTS, ENVS, createDrive, step, leader, laneFree, laneOf, freeSide, me, latestBrake, overlap, gapBehind, KMH, EGO, WRAP } from '../site/js/sim.js';
 import { add, rnd, shift, populate, FAR, stepActors } from '../site/js/traffic.js';
@@ -140,6 +141,25 @@ const parts = {
     const h = look('ph', 'hwy'), c = look('ph', 'city'), r = look('ph', 'rural'), k = Object.values(h.mean).map((q) => q.toFixed(0)).join('/');
     check(Object.values(h.mean).every((q) => q > 64 && q < 122) && h.fast < 153, 'ph expressway: lanes, fastest car', `${k}, ${h.fast.toFixed(0)} km/h`); check(Object.values(c.mean).every((q) => q > 24 && q < 47) && c.fast < 66, 'ph city', `${Object.values(c.mean).map((q) => q.toFixed(0)).join('/')}, ${c.fast.toFixed(0)} km/h`); check(Object.values(r.mean).every((q) => q > 40 && q < 64) && r.slow > 0.08, 'ph provincial road, share of slow vehicles', `${Object.values(r.mean).map((q) => q.toFixed(0)).join('/')} km/h, ${(r.slow * 100).toFixed(0)}%`); check(h.own > 65 && c.own > 22 && r.own > 35, 'ph: the player gets along', [h.own, c.own, r.own].map((q) => q.toFixed(0)).join('/') + ' km/h');
     const run = () => { const S = createDrive({ env: 'hwy', seed: 7 }); while (S.t < 40 && S.state !== 'done') cruise(S, 100 * KMH); return JSON.stringify([S.ego, S.actors.map((a) => [a.s, a.x, a.u])]); }, one = run(); createDrive({ env: 'city', country: 'ph', seed: 3 }); check(ENVS.hwy.limit === 100, 'ph limit in force'); check(run() === one && ENVS.hwy.limit === 120, 'China is the same before and after');
+  },
+
+  jeepney() {
+    const box = (a, k = 2.05) => { const C = Math.cos(a.h + a.sway), N = Math.sin(a.h + a.sway); return [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([i, j]) => [a.s + (i * a.l * C - j * a.w * N) / k, a.x + (i * a.l * N + j * a.w * C) / k]); };
+    for (const [env, speed, least] of [['city', 32, 25], ['rural', 54, 2]]) {
+      let T = 0, stops = 0, kerb = 0, out = 0, touch = 0, crash = 0, sharp = 0, longest = 0, far = 0; for (let i = 1; i <= 9; i++) {
+        const known = new Set(), still = {}, { S } = drive({ env, country: 'ph', seed: i * 37 + 3, speed, head: 2, r: 1.1, looks: true, wander: 5, time: 170, each: (S) => {
+          S.next = 1e9; const tick = Math.round(S.t * 60) % 6 === 0; for (const a of S.actors) { const K = a.kerb; if (!K) continue; const id = a.id + '/' + K.at; if (K.on === 1 && !known.has(id)) { known.add(id); stops++; if (Math.abs(K.x - K.lane) > 1) kerb++; far = Math.max(far, Math.abs(a.s - K.at)); }
+            if (a.u < 0.3) longest = Math.max(longest, S.t - (still[a.id] ??= S.t)); else delete still[a.id]; if (!tick) continue; for (const b of S.actors) { if (b === a || !b.solid || b.hidden || Math.abs(a.s - b.s) > 10) continue; if (overlap(box(a), box(b))) touch++; if (K.out && b.a < -4 && Math.cos(b.h) * Math.cos(a.h) > 0 && (a.s - b.s) * Math.cos(a.h) > 0) sharp++; } }
+          if (tick) out = Math.max(out, S.actors.filter((a) => a.foot !== undefined).length); } }); T += S.t; if (S.hit) crash++;
+      }
+      check(stops >= least && far < 1.7, `${env}: jeepneys stop`, `${stops} times in ${(T / 60).toFixed(0)} minutes, ${kerb} beside the lane`); check(out > 0 || env === 'rural', `${env}: people get out`); check(touch < stops * 0.5, `${env}: none of them touches anything`, `${touch} tenths of a second`); check(!crash && sharp < 5, `${env}: moving off makes nobody brake hard, the player never crashes`, `${sharp}, ${crash}`); check(longest < 40, `${env}: longest stop`, `${longest.toFixed(0)} s`);
+    }
+    let round = 0, bad = 0, wait = 0; for (let q = 0; q < 24; q++) { // one stands at the edge of the lane, a car comes up behind: with the other side clear, and with somebody coming
+      const S = createDrive({ env: 'city', country: 'ph', seed: q * 7 + 1 }), busy = q % 2; S.actors = []; S.frozen = 1; S.next = 1e9; S.ego.v = 0; const s = S.ego.s + 90, j = add(S, { kind: 'jeepney', role: 'traffic', x: 0.45, lane: 0, s, v0: 9, T: 1.2, think: 0, big: true }); j.kerb = { at: s, x: 0.45, on: 1, till: S.t + 11, lane: 0, wait: 0, in: 1 };
+      const b = add(S, { kind: ['sedan', 'suv', 'evsuv'][q % 3], role: 'traffic', x: 0, lane: 0, s: s - 35, u: 8, v0: 9, T: 1.2, think: 0, nerve: 1.5 }); if (busy) for (let i = 0; i < 4; i++) add(S, { kind: 'sedan', role: 'traffic', x: -3, lane: -3, h: Math.PI, s: s + 40 + i * 22, u: 5, v0: 5, T: 1.2 });
+      let r = 0; while (S.t < 24) { step(S, { thr: 0, brk: 1, steer: 0 }, dt); if (b.round && S.t < 11) r = 1; if (S.actors.some((a) => a !== b && overlap(box(b, 2.02), box(a, 2.02)))) bad++; } if (busy) wait += 1 - r; else round += r;
+    }
+    check(round === 12 && !bad, 'the car behind goes round when the other side is clear', `${round}/12, touched something ${bad} times`); check(wait === 12, 'and waits when somebody is coming', `${wait}/12`);
   },
 
   kinds() { // each danger on its own, in every road it belongs to
