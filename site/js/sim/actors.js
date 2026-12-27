@@ -4,6 +4,7 @@ import { think, drive } from './drivers.js';
 import { G } from './ego.js';
 import { clamp, rnd } from './random.js';
 import { curve } from './road.js';
+import { ENVS } from './rules.js';
 
 export function stepActors(S, dt) {
   S.thinkT = (S.thinkT || 0) + dt; const th = S.thinkT > 0.25; if (th) S.thinkT = 0;
@@ -18,7 +19,7 @@ export function stepActors(S, dt) {
       if (a.script && !S.ev && a.idle > 6 && !a.release) { a.script = 0; a.force = undefined; a.blind = undefined; a.hazard = false; } if (a.lat && (a.lat.j = (a.lat.j || 0) + dt) > 2.5 && a.lat.t < a.lat.d * 0.35) { a.lat = null; a.lane = laneOf(S, a.x); a.idle = 0; } } else a.idle = 0;
     if (a.closing) a.open = Math.max(0, a.open - dt * 2);
     if (a.role === 'traffic') { if (th) think(S, a); drive(S, a, dt); }
-    else if (a.ghost) { if (a.u < 9 && !a.lat && !a.off1 && a.x > -2 && !S.actors.some((b) => b !== a && b.role === 'traffic' && a.s - b.s < 14 + b.u * 1.5 && b.s - a.s < 14 && b.x > a.x + 1) && !(S.ego.x > a.x + 1 && S.ego.s - a.s < 12 && a.s - S.ego.s < 25 + S.ego.v * 6)) { a.off1 = 1; shift(a, 7.6, a.x > 2 ? 2.5 : 4); } const f = ahead(S, a, a.s, a.x, -1); a.a = f && f.g - a.l / 2 < 5 + (a.u * a.u) / 9 ? -7 : clamp(((Math.abs(S.ego.x - a.x) < 2.2 && a.s > S.ego.s && a.s - S.ego.s < 95 ? 3 : 7.5) - a.u) * 2, -4, 1.5); a.hazard = true; } // going the wrong way and has noticed: creeps on, stops for what is in front, gets onto the shoulder when it can
+    else if (a.ghost) { const inner = a.x <= -2; if (a.u < 9 && !a.lat && !a.off1 && !(inner && a.s > S.ego.s && a.s - S.ego.s < 11 && S.ego.v < 3) && !S.actors.some((b) => !inner && b !== a && b.role === 'traffic' && a.s - b.s < 14 + b.u * 0.6 + (b.u * b.u) / 12 && b.s - a.s < 14 && b.x > a.x + 1) && !(!inner && S.ego.x > a.x + 1 && S.ego.s - a.s < 12 && a.s - S.ego.s < 25 + S.ego.v * 6)) { a.off1 = 1; if (inner) shift(a, ENVS[S.env].minX + a.w / 2 - 0.05, 3); else shift(a, 7.6, a.x > 2 ? 2.5 : 4); } const f = ahead(S, a, a.s, a.x, -1); a.a = (f && f.g - a.l / 2 < 5 + (a.u * a.u) / 8) || (a.off1 && !a.lat && a.x < -4.5) ? -7 : clamp(((Math.abs(S.ego.x - a.x) < 2.2 && a.s > S.ego.s && a.s - S.ego.s < 95 ? 3 : 7.5) - a.u) * 2, -4, 1.5); a.hazard = true; } // going the wrong way and has noticed: creeps on, stops for what is in front, gets onto the shoulder when it can, or close to the barrier from the innermost lane
     else if (a.role === 'shoulder' && (a.u > 0.5 || a.roll)) { const f = ahead(S, a, a.s, a.x, dirOf(a)); if (f && f.v < a.u && f.g - a.l / 2 < 3 + a.u * 1.6) { a.roll ??= a.u; a.a = -3; } else if (a.roll) { a.a = clamp(a.roll - a.u, 0, 1); if (a.u > a.roll - 0.1) { a.a = 0; a.roll = undefined; } } } // a tractor trundling along the edge does not run into who stands there
     else if (a.role === 'rider' && !a.script) { const f = ahead(S, a, a.s, a.x, 1); a.a = f && f.g - 0.9 < 4 + a.u && f.v < a.u ? -clamp((a.u - f.v) ** 2 / (2 * Math.max(f.g - 2, 0.15)), 3, 7) : a.u < 6 ? 0.8 : 0; }
     else if (a.foot !== undefined && (a.x - a.foot) * Math.sin(a.h) >= 0) { a.x = a.foot; a.foot = undefined; a.h = rnd(S) < 0.5 ? 0 : Math.PI; } // stepped off a jeepney, now walks on along the road
