@@ -110,10 +110,10 @@ def shop(name,sub,kind,sign,ink,f,style,wall,frame,shut=False):
     sy0,sy1=34,268; b=(24,sy0,W-24,sy1); s=grad(b[2]-b[0],b[3]-b[1],[min(255,c*1.08+6) for c in sign],[c*.86 for c in sign]); ns=grad(b[2]-b[0],b[3]-b[1],[c*.8 for c in sign],[c*.8 for c in sign]); SW,SH=s.size
     for q,lit in((ImageDraw.Draw(s),0),(ImageDraw.Draw(ns),1)):
         if style in(1,4): [q.line((x,0,x,SH),fill=tuple(int(c*.9*(.8 if lit else 1)) for c in sign),width=3) for x in range(0,SW,SW//12)]
-        big=font(f,min(150,int((SW*.62)/max(3,len(name)))),900); cx=SW*(.5 if style%3 else .4); yy=SH*.45 if sub else SH*.5
+        big=font(f,min(128 if sub else 150,int((SW*.6)/max(3,len(name)))),900); cx=SW*(.5 if style%3 else .4); yy=SH*.4 if sub else SH*.5
         if not lit: text(q,(cx+5,yy+6),name,big,tuple(int(c*.45) for c in sign))
         text(q,(cx,yy),name,big,ink)
-        if sub: text(q,(cx,SH*.84),sub,font('noto',34,500),ink if not lit else tuple(int(v*.8) for v in ink))
+        if sub: text(q,(cx,SH*.85),sub,font('noto',34,500),ink if not lit else tuple(int(v*.8) for v in ink))
         if style%3==0: text(q,(SW*.84,SH*.4),R.choice(['营业中','欢迎光临','外卖']),font('noto',46,700),ink); text(q,(SW*.84,SH*.7),'138****%04d'%(sum(map(ord,name or 'x'))%10000),font('noto',30,500),ink)
     if shut: ns=Image.new('RGB',ns.size)
     a=np.asarray(day).astype(np.float32); sh=np.zeros((H,W),np.float32); sh[sy0+16:sy1+60,30:W-10]=1; sh=np.asarray(Image.fromarray((sh*255).astype('uint8')).filter(ImageFilter.GaussianBlur(20))).astype(np.float32)/255; day=Image.fromarray((a*(1-.55*sh[...,None])).astype('uint8')); d=ImageDraw.Draw(day)
