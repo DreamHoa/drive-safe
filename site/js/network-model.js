@@ -2,6 +2,7 @@
 // the island, tunnel cut and hill physically obscure whatever is behind them.
 import * as T from '../lib/three.module.js';
 import { along, roads, sections, junctions, lights, locate } from './network.js';
+import { bays } from './network-local.js';
 import { CROSS, phase } from './signals.js';
 
 const shaded = (color, extra) => new T.MeshStandardMaterial({ color, ...extra });
@@ -251,6 +252,13 @@ export function buildNetwork(w) {
   sign('service', roads.service.length - 68, '汇入主路', 'MERGE');
   sign('entry', roads.entry.length - 110, '让行', 'YIELD');
 
+  if (ph) for (const bay of bays) {
+    const h = bay.route === 0 ? 0 : bay.route === 1 ? Math.PI/2 : -Math.PI/2;
+    const x = bay.x + 3.7*Math.cos(h), s = bay.s - 3.7*Math.sin(h);
+    box(blue, x, 2.94, s, 2.05, 0.22, 5.8, h);
+    for (const k of both) box(m.post, x + k*2.5*Math.sin(h), 1.46, s + k*2.5*Math.cos(h), 0.12, 2.92, 0.12);
+    box(ochre, x, 0.58, s, 0.58, 0.19, 3.3, h);
+  }
   for (const { geo, mat, list } of batch.values()) {
     const mesh = new T.InstancedMesh(geo, mat, list.length);
     list.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));

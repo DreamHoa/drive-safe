@@ -1,6 +1,7 @@
 import { along, roads, lights, surface, TAU } from './network.js';
 import { add, clamp, pick, range, rnd } from './traffic.js';
 import { phase, CROSS } from './signals.js';
+import { services, localSpeed, kerbMotion } from './network-local.js';
 import { EGO } from './ego.js';
 
 const angle = h => Math.atan2(Math.sin(h), Math.cos(h));
@@ -80,6 +81,13 @@ export function signalAhead(S, a = S.ego) {
 }
 
 export function seedNetwork(S) {
+  services(S, circuits, sample);
+  if (S.country === 'ph') {
+    for (const progress of [112, 238, 413, 945]) {
+      const p = sample(0, progress);
+      add(S, { ...p, route: 0, progress, kind: 'scooter', role: 'traffic', T: 1, u: 5, v0: 0.76 });
+    }
+  }
   circuits.forEach(({ length }, route) => {
     const count = Math.floor(length / [155, 195, 186, 193, 180, 185, 212, 229, 166][route]);
     for (let i = 0; i < count; i++) {
@@ -139,6 +147,7 @@ function decide(S, a, others) {
         Math.abs(side) < 6 && course > 0.72 && along > -7 && along < 9 && b.u > 2)
       speed = Math.min(speed, Math.max(2, b.u - 3));
   }
+  if (S.country === 'ph') speed = localSpeed(S, a, others, speed);
   if (stop < Infinity) speed = Math.min(speed, Math.sqrt(4.5 * stop), stop * 1.5);
   if (a.u < 0.15 && speed < 0.25) a.readyAt = S.t + a.driver.delay;
   if (S.t < a.readyAt) speed = 0;
@@ -155,8 +164,10 @@ export function flow(S, dt) {
     S.planAt = S.t + 0.105;
   }
   for (const a of S.actors) {
-    if (a.route == null || S.hit?.id === a.id) continue;
+    if (a.route == null) { if (a.walk != null) kerbMotion(a, dt); continue; }
+    if (S.hit?.id === a.id) continue;
     a.u = Math.max(0, a.u + a.a * dt); a.progress += a.u * dt;
     Object.assign(a, sample(a.route, a.progress));
+    if (S.country === 'ph') kerbMotion(a, dt);
   }
 }
