@@ -80,11 +80,10 @@ road('outer', 260, 258).line(260, 400).arc(190, 400, 70, 0, 90)
   .arc(-170, -230, 70, 180, 270).line(260, -300);
 road('circle', 281, 240, true).arc(260, 240, 21, 0, 360);
 road('main', 278, 240).line(1500, 240).arc(1500, -30, 270, 90, -90).line(260, -300);
-road('coast', 260, 0).line(1200, 0);
-road('entry', 1080, 1.8, true).sweep(943, 28, -82).arc(943, 131.3, 103.3, -90, -270)
-  .sweep(1090, 234.6, 95);
+road('coast', 260, 0).line(820, 0);
+road('entry', 810, -1.8, true).sweep(1070, 234.6, 165);
 road('exit', 1170, 234.6, true).sweep(1300, 212, 78).arc(1300, 106.9, 105.1, 90, -90)
-  .line(1200, 1.8);
+  .line(810, 1.8);
 road('service', 420, -301.8, true).sweep(795, -1.8, 210);
 
 for (const r of Object.values(roads)) {

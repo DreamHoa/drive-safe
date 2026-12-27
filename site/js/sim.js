@@ -7,6 +7,8 @@ import { always } from './events-more.js';
 import { atJunction, isCity, phase, stopLine, upcoming } from './signals.js';
 import { approach, turnStep } from './routes.js';
 import { crossTraffic } from './cross-traffic.js';
+import { startNetwork, driveNetwork } from './network-drive.js';
+import { seedNetwork, flow, signalAhead } from './network-traffic.js';
 import { localTransport } from './ph-life.js';
 import { streetLife, neighbours } from './street.js';
 export { G, KMH, VMAX, EGO, thrust, drag, WRAP, CROSS, ENVS, LOOKS, LEVELS, EVENTS, byId, rnd, gapTo, gapBehind, leader, chaser, laneFree, laneOf, halfW, freeSide, me, easySpeed };
@@ -87,6 +89,7 @@ export function createDrive({ env, look = 'day', level = 'max', only = null, see
   if (only && level === 'natural') level = 'max';
   setCountry(country);
   const V = ENVS[env].start * KMH, S = { env, look, level, only, side, country, seed: seed | 0, lightOffset: (seed >>> 0) % 46, linkAt: env === 'hwy' ? 1100 : 650, t: 0, dist: 0, actors: [], hist: [], nextId: 1, want: {}, used, tries: {}, done: [], ev: null, hold: null, next: 0, tick: 0, waitT: null, hit: null, scrape: 0, state: 'drive', inp: { thr: 0, brk: 0, steer: 0 }, mu: LOOKS[look].mu, set: null, ego: newEgo(V) };
+  if (env === 'network') { startNetwork(S); seedNetwork(S); return S; }
   rnd(S); const r = rnd(S); S.ego.s = env === 'city' ? -WRAP + CROSS * Math.floor(r * 65) + 20 : 600 + Math.floor(r * (env === 'hwy' ? 20 : 38)) * 420; // in town just past a junction
   if (at !== null) S.ego.s = at; else for (let i = 0; i < 20 && env !== 'city' && easySpeed(S, S.ego.s) < V; i++) S.ego.s += 20; S.ego.v = Math.min(V, easySpeed(S, S.ego.s)); // not in the middle of a sharp bend
   S.next = only ? 3 : level === 'natural' ? range(S, 16, 35) : range(S, 4, 8); populate(S, true); neighbours(S); return S;
@@ -102,7 +105,16 @@ export function overlap(A, B) {
 function collide(S) {
   const e = S.ego, box = corners(e.s, e.x, EGO.l, EGO.w, e.psi);
   for (const a of S.actors) {
-    if (!a.solid || a.hidden || a.y > 1.3 || Math.abs(a.s - e.s) > 13 || Math.abs(a.x - e.x) > 9 || !overlap(box, corners(a.s, a.x, a.l, a.w, a.h + a.sway))) continue;
+    if (!a.solid || a.hidden || Math.abs(a.y - (e.y || 0)) > 1.3 || Math.abs(a.s - e.s) > 13 || Math.abs(a.x - e.x) > 9 || !overlap(box, corners(a.s, a.x, a.l, a.w, a.h + a.sway))) continue;
+    if (S.env === 'network') {
+      const relative = a.h - e.psi, dx = a.x-e.x, ds = a.s-e.s;
+      const forward = dx * Math.sin(e.psi) + ds * Math.cos(e.psi);
+      const speed = Math.hypot(e.v - a.u*Math.cos(relative), e.vy - a.u*Math.sin(relative));
+      const side = Math.abs(forward) < (a.l + EGO.l)/2 - 1;
+      const rear = !side && forward < 0 && Math.cos(relative) > 0;
+      S.hit = { t: S.t, kind: a.kind, id: a.id, v: e.v, speed, side, rear, push: -12 };
+      e.v *= 0.3; break;
+    }
     const rs = e.v * Math.cos(e.psi) - a.u * Math.cos(a.h), rx = e.v * Math.sin(e.psi) + e.vy - a.u * Math.sin(a.h), side = Math.abs(a.s - e.s) < (EGO.l + a.l) / 2 - 0.8, rear = !side && a.s < e.s && dirOf(a) > 0;
     S.hit = { t: S.t, kind: a.kind, id: a.id, v: e.v, speed: Math.hypot(rs, rx * 0.6), side, rear, push: rear ? -4 : -14 };
     // changing lanes into someone, as opposed to being run into from behind
@@ -113,8 +125,23 @@ function collide(S) {
     break;
   }
 }
+function recordHit(S) {
+  if (S.hit && !S.hit.logged) { S.hit.logged = 1; const own = S.ev && S.ev.onset !== null && (!S.hit.id || S.ev.haz.includes(S.hit.id) || !S.hit.lane); if (own) { resolve(S, 'crash'); S.hit.event = 1; } else S.done.push({ id: null, name: S.hit.kind === 'edge' ? '撞上路边' : S.hit.rear ? '被后车追尾' : S.hit.lane ? '变道时撞上旁边的车' : '正常行驶中碰撞', how: 'crash', react: null, v0: e.v, t: S.t }); }
+  if (S.hit && S.t - S.hit.t > 1.1) S.state = 'done';
+}
+
+function stepNetwork(S, inp, dt) {
+  const light = signalAhead(S);
+  driveNetwork(S, inp, dt);
+  if (light?.colour === 'red' && light.dist >= 0 && signalAhead(S)?.dist < 0) S.redUntil = S.t + 3;
+  flow(S, dt);
+  if (!S.hit) collide(S);
+  recordHit(S);
+}
+
 export function step(S, inp, dt) {
   if (S.state === 'done') return; setCountry(S.country); const e = S.ego; S.t += dt; S.inp = inp; S.mu += (LOOKS[S.look].mu - S.mu) * Math.min(1, dt / 5);
+  if (S.env === 'network') return stepNetwork(S, inp, dt);
   const H = S.hist; if (!H.length || S.t - H.at(-1).t > 0.05) { H.push({ t: S.t, v: e.v, x: e.x, a: e.a }); if (H.length > 60) H.shift(); }
   if (S.level === 'natural' && !S.hit) approach(S);
   const city = isCity(S), junction = city && atJunction(S);
@@ -135,8 +162,7 @@ export function step(S, inp, dt) {
   stepActors(S, dt);
   const E = S.ev; if (E && E.onset !== null && !S.hit) { const tt = S.t - E.onset; if (E.lift === null && inp.thr <= 0) E.lift = tt; if (E.brake === null && inp.brk > 0.1 && !E.preBrk) { E.brake = tt; E.brakeM = S.dist - E.dist0; } if (E.steer === null && Math.abs(inp.steer) > 0.25 && Math.sign(inp.steer) !== E.preSt) E.steer = tt; }
   if (!S.hit) collide(S);
-  if (S.hit && !S.hit.logged) { S.hit.logged = 1; const own = S.ev && S.ev.onset !== null && (!S.hit.id || S.ev.haz.includes(S.hit.id) || !S.hit.lane); if (own) { resolve(S, 'crash'); S.hit.event = 1; } else S.done.push({ id: null, name: S.hit.kind === 'edge' ? '撞上路边' : S.hit.rear ? '被后车追尾' : S.hit.lane ? '变道时撞上旁边的车' : '正常行驶中碰撞', how: 'crash', react: null, v0: e.v, t: S.t }); }
-  if (S.hit && S.t - S.hit.t > 1.1) S.state = 'done';
+  recordHit(S);
   // recycle what is out of sight, keep the road populated
   S.pop = (S.pop || 0) + dt; if (S.pop > 0.2 && !S.frozen) { S.pop = 0; const F = FAR[S.env], B = BACK[S.env]; S.actors = S.actors.filter((a) => !(a.role === 'cross' && a.hidden) && a.s > e.s - (B + 40) && a.s < e.s + F + 160); populate(S, false); neighbours(S); }
   if (e.s > (S.env === 'city' ? -900 : WRAP + 600)) { const d = WRAP; e.s -= d; for (const a of S.actors) { a.s -= d; if (a.service != null) a.service -= d; if (a.served != null) a.served -= d; } if (S.pk) S.pk -= d; if (S.lastBlock !== undefined) S.lastBlock -= d / CROSS; if (S.ev && S.ev.hs) S.ev.hs -= d; }
