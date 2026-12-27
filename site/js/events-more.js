@@ -7,7 +7,7 @@ import { EVENTS, live, cancel } from './events.js'; // circular: only use these 
 // Length and width in metres. What they look like is in props.js.
 Object.assign(SIZE, {
   pothole: [1.6, 1.1], patch: [14, 2.9], water: [18, 3.3], mud: [46, 3], rock: [0.95, 0.9], rubble: [7, 4], cones: [120, 4], board: [3.4, 2.05], sign: [0.3, 0.9], smoke: [1, 1], rubber: [0.5, 0.35],
-  tractor: [6.7, 2.0], bicycle: [1.75, 0.6], moto: [2.0, 0.72], ambulance: [5.5, 2.0], signal: [9, 12], slip: [290, 3.4], block: [1, 2.4], waver: [0.45, 0.5], triangle: [0.15, 0.5],
+  tractor: [6.7, 2.0], bicycle: [1.75, 0.6], moto: [2.0, 0.72], ambulance: [5.5, 2.0], signal: [9, 12], slip: [290, 3.4], block: [1, 2.4], waver: [0.45, 0.5], bag: [0.12, 0.28], triangle: [0.15, 0.5],
 });
 
 // ---- small helpers, the first few as in events.js -----------------------
@@ -83,7 +83,7 @@ const FX = {
       if (c.some((q) => q.d < 1.5 || (q.u * q.u) / (2 * q.d) > 4.4)) continue; L.on = 1; stopper(S, x, s + d * 0.5, { leave: a.t0 + a.dur + (x === 0 ? 0.6 : 1) });
     }
   },
-  on(S, a) { const b = byID(S, a.on); if (!b) { a.hidden = true; return; } a.s = b.s + a.ds; a.x = b.x + a.dx; a.u = b.u; }, // rides along with another vehicle
+  on(S, a) { const b = byID(S, a.on); if (!b) { a.hidden = true; return; } a.hidden = b.hidden; a.s = b.s + a.ds; a.x = b.x + a.dx; a.u = b.u; }, // rides along with another vehicle
   kerb(S, a) { // stopped at the kerb with half the car in the lane; moves off again when there is room
     if (S.t < a.goT) return; a.ind = -1; if (S.t < a.goT + 1.4 || !laneFree(S, a, 0, 5, 14)) return; a.fx = undefined; a.force = 1.3; shift(a, 0, 3); later(S, a, [3.4, free]);
   },
@@ -390,7 +390,7 @@ export const MORE = [
     tip: '夜里会车时灯光刺眼，对方灯前闪过的黑影可能是人或没开灯的车。会车前就减速，近光只照得到几十米，车速要和它配得上。',
     arm(S, E) {
       const e = S.ego, f = leader(S); if (e.v < 8 || (f && f.gap < 130)) return false; drop(S, 0, 125); S.hold = { x: 0 }; const p = rnd(S) < 0.5, u = p ? 1.3 : range(S, 6, 8);
-      E.a = put(S, p ? 'person' : 'moto', p ? 1.05 : 0.75, e.s + (p ? 225 : 175), { role: 'crosser', solid: true, u, dark: true, lamp: 0, fx: 'aside', ax: p ? 3.4 : 2.3, rt: 0.8 }).id;
+      E.a = put(S, p ? 'person' : 'moto', p ? 1.05 : 0.75, e.s + (p ? 225 : 175), { role: 'crosser', solid: true, u, dark: true, lamp: 0, fx: 'aside', ax: p ? 3.4 : 2.3, rt: 0.8 }).id; if (p) put(S, 'bag', 1.05, e.s + 225, { fx: 'on', on: E.a, ds: 0, dx: pick(S, [-0.27, 0.27]) }); // dark clothes, but the shopping in one hand is pale and hangs where the dipped beam reaches
       if (!S.actors.some((a) => a.role === 'traffic' && dirOf(a) < 0 && a.s > e.s + 330 && a.s < e.s + 430)) add(S, { kind: pick(S, CARS), x: -3.5, lane: -3.5, s: e.s + 400, u: 16, v0: 16, T: 1.4, h: Math.PI, role: 'traffic', think: 9 }); // its headlights show the silhouette
     },
     tick(S, E, tt) { const a = byID(S, E.a); if (!a) return cancel(S); if (E.onset === null) { if (gapTo(S, a) < 55 * (E.vary ??= range(S, 0.95, 1.2))) { if (mine(S, a, 2.4)) live(S, E, a); else cancel(S); } else if (tt > 45) cancel(S); } },
@@ -404,7 +404,7 @@ export const MORE = [
       S.hold = { x }; const k = hw ? range(S, -0.5, 0.6) : range(S, -0.7, 0.1); // on a narrow road there is room to pass on the right
       E.a = put(S, 'rock', x + k, s, { solid: true, role: 'debris', size: 1 }).id; put(S, 'rock', x + k + 1.35, s + 2.2, { solid: true, role: 'debris', size: 0.6, l: 0.55, w: 0.55 }); put(S, 'rubble', x + 1.5, s + 1, {}); put(S, 'sign', sx, s - 80, { sign: 'rocks' }); victim(S, E, x, s);
     },
-    tick(S, E) { const a = byID(S, E.a); if (!a) return cancel(S); until(S, E, a); if (E.onset === null && gapTo(S, a) < (E.lit || Math.min(room(S, E, 1.1), (E.wet ? 130 : 115) * near[S.look]))) { if (mine(S, a, 2.5)) live(S, E, a); else cancel(S); } },
+    tick(S, E) { const a = byID(S, E.a); if (!a) return cancel(S); until(S, E, a); if (E.onset === null && gapTo(S, a) < (E.lit || Math.min(room(S, E, 1.1), (E.wet ? 80 : 115) * near[S.look]))) { if (mine(S, a, 2.5)) live(S, E, a); else cancel(S); } },
   },
 ];
 

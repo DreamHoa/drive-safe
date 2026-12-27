@@ -4,7 +4,7 @@
 import * as THREE from '../lib/three.module.js';
 import * as T from './tex.js';
 
-export const PROPS = new Set(['pothole', 'patch', 'water', 'mud', 'rock', 'rubble', 'cones', 'board', 'sign', 'triangle', 'smoke', 'rubber', 'tractor', 'bicycle', 'moto', 'ambulance', 'signal', 'slip', 'block', 'waver']);
+export const PROPS = new Set(['pothole', 'patch', 'water', 'mud', 'rock', 'rubble', 'cones', 'board', 'sign', 'triangle', 'smoke', 'rubber', 'tractor', 'bicycle', 'moto', 'ambulance', 'signal', 'slip', 'block', 'waver', 'bag']);
 const std = (o) => new THREE.MeshStandardMaterial(o), once = {}, keep = (k, f) => (once[k] ??= f()), V3 = (...a) => new THREE.Vector3(...a);
 const flat = (o) => std({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, roughness: 0.95, ...o });
 const mesh = (geo, mat, x = 0, y = 0, z = 0, cast = true) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = cast; m.frustumCulled = false; return m; };
@@ -171,7 +171,8 @@ function moto(a, K) {
   P(rb(0.3, 0.28, 0.42, 0.08), K.M.steel, 0, 0.44, -0.02); P(rb(0.27, 0.24, 0.5, 0.1), body, 0, 0.8, -0.2, 0.12); P(rb(0.27, 0.11, 0.78, 0.05), K.M.trim, 0, 0.8, 0.42, 0.06); P(rb(0.2, 0.15, 0.4, 0.06), body, 0, 0.7, 0.66, 0.2); P(rb(0.13, 0.05, 0.5, 0.02), body, 0, 0.63, -0.68, 0.05); P(rb(0.13, 0.05, 0.42, 0.02), body, 0, 0.66, 0.7, -0.15); for (const s of [-1, 1]) { P(tube(V3(s * 0.08, 0.3, -0.68), V3(s * 0.08, 0.95, -0.44), 0.02), K.M.chrome, 0, 0, 0); P(tube(V3(s * 0.1, 0.3, 0.62), V3(s * 0.12, 0.72, 0.5), 0.022), K.M.steel, 0, 0, 0); P(tube(V3(s * 0.05, 1.02, -0.4), V3(s * 0.36, 1.06, -0.26), 0.014), K.M.trim, 0, 0, 0); P(tube(V3(s * 0.28, 1.05, -0.3), V3(s * 0.34, 1.22, -0.33), 0.006), K.M.trim, 0, 0, 0); P(rb(0.12, 0.08, 0.02, 0.025), K.M.darkglass, s * 0.36, 1.25, -0.33); }
   P(tube(V3(0.13, 0.32, -0.1), V3(0.17, 0.36, 0.72), 0.042, 12), K.M.chrome, 0, 0, 0); const lens = P(new THREE.SphereGeometry(0.095, 18, 12), a.lamp ? K.M.head[1] : K.M.chrome, 0, 0.94, -0.52); lens.scale.z = 0.6; P(rb(0.13, 0.05, 0.04, 0.015), a.lamp ? K.M.tail[1] : K.M.tail[0], 0, 0.74, 0.88); P(new THREE.PlaneGeometry(0.2, 0.14), keep('mplate', () => std({ color: 0xe2ad22, roughness: 0.5 })), 0, 0.6, 0.93, -0.15);
   const r = K.person({ seated: true, who: a.dark ? 'm3' : ['m1', 'm2'][a.id % 2], dark: a.dark }); r.position.set(0, 0.27, 0.24); g.add(r); helmet(g, r, a.dark ? K.M.trim : K.paint([0xd6d8d8, 0x1d2126, 0xa3231d][a.id % 3]), K.M.darkglass);
-  if (a.lamp) { const h = aim(K.sprite(g, 0xfff0d8, 0, 0.94, -0.62, 1), '-1.0'), t = aim(K.sprite(g, 0xff2412, 0, 0.74, 0.95, 0.5), '1.0'); g.userData.lights = (o) => { const n = o.night || 0, d = o.dim ?? 1; h.visible = o.front !== false; h.scale.setScalar(0.95 + n * 1.3); h.material.opacity = (0.8 + 0.2 * n) * d; h.material.color.setRGB(1.6 + n * 2, 1.4 + n * 1.8, 1.15 + n * 1.5); t.visible = o.back !== false && (n > 0 || !!o.brake); t.scale.setScalar(o.brake ? 0.9 : 0.55); t.material.opacity = (o.brake ? 0.9 : 0.5) * d; }; } else g.userData.lights = () => {};
+  if (a.dark) { const q = P(box(0.09, 0.035, 0.012), std({ color: 0x8c1410, emissive: 0xff2a14, emissiveIntensity: 0, roughness: 0.3 }), 0, 0.68, 0.94); q.castShadow = false; g.userData.lights = (o) => { q.material.emissiveIntensity = 0.75 * (o.night || 0); }; } // no light, but the reflector on the tail answers the headlights
+  else if (a.lamp) { const h = aim(K.sprite(g, 0xfff0d8, 0, 0.94, -0.62, 1), '-1.0'), t = aim(K.sprite(g, 0xff2412, 0, 0.74, 0.95, 0.5), '1.0'); g.userData.lights = (o) => { const n = o.night || 0, d = o.dim ?? 1; h.visible = o.front !== false; h.scale.setScalar(0.95 + n * 1.3); h.material.opacity = (0.8 + 0.2 * n) * d; h.material.color.setRGB(1.6 + n * 2, 1.4 + n * 1.8, 1.15 + n * 1.5); t.visible = o.back !== false && (n > 0 || !!o.brake); t.scale.setScalar(o.brake ? 0.9 : 0.55); t.material.opacity = (o.brake ? 0.9 : 0.5) * d; }; } else g.userData.lights = () => {};
   g.userData.pose = (dt, u) => { for (const w of W) w.rotation.x -= (u * dt) / 0.3; }; return K.blob(g, 2, 0.6);
 }
 
@@ -219,5 +220,10 @@ function waver(a, K) { // someone at the kerb with a raised arm
   g.userData.pose = (dt, u, s) => { pose(dt, u, s); t += dt; arm.quaternion.copy(q0).multiply(q.setFromEuler(e.set(0, 0, 0))); arm.rotation.z += 0; arm.quaternion.multiply(q.setFromEuler(e.set(a.wx ?? 0, a.wy ?? 0, a.wz ?? -1.9))); fore.quaternion.copy(q1).multiply(q.setFromEuler(e.set(0, 0, 0.25 + 0.3 * Math.sin(t * 6)))); }; return g;
 }
 
-const MAKE = { pothole, water, mud, rock, rubble, cones, board, sign, triangle, smoke, rubber, tractor, bicycle, moto, ambulance, signal, slip, waver, patch, block: () => new THREE.Group() };
+function bag() { // thin white carrier bag with something in it, swinging a little with the steps
+  const g = new THREE.Group(), b = new THREE.Group(), G = new THREE.CylinderGeometry(0.075, 0.13, 0.3, 14, 5), p = G.attributes.position; b.position.y = 0.74; for (let i = 0; i < p.count; i++) { const q = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + 0.13 * Math.sin(q * 5 + p.getY(i) * 22) + 0.08 * Math.sin(q * 9); p.setXYZ(i, p.getX(i) * k, p.getY(i) - 0.27, p.getZ(i) * k * 0.72); } G.computeVertexNormals();
+  b.add(mesh(G, keep('bag', () => std({ color: 0xdfe3e2, roughness: 0.42, side: THREE.DoubleSide })))); for (const s of [-1, 1]) b.add(mesh(tube(V3(s * 0.05, -0.13, 0), V3(0, 0.02, 0), 0.007, 5), keep('bag'), 0, 0, 0, false)); g.add(b); let t = 0; g.userData.pose = (dt, u) => { t += dt * (1 + u * 3.4); b.rotation.x = 0.16 * Math.sin(t) * Math.min(1, u); b.rotation.z = 0.05 * Math.sin(t * 0.5); }; return g;
+}
+
+const MAKE = { bag,  pothole, water, mud, rock, rubble, cones, board, sign, triangle, smoke, rubber, tractor, bicycle, moto, ambulance, signal, slip, waver, patch, block: () => new THREE.Group() };
 export const buildProp = (a, K) => MAKE[a.kind](a, K);
