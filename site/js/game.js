@@ -21,8 +21,8 @@ const thing = (a) => THING[a?.kind ?? a] ?? (a?.l > 2.5 || a?.l === undefined ? 
 
 let world, S, snap, lastEv = null, mode = 'load', trip = null, only = null, last = 0, time = 0, slow = 0, frames = 0, idle = 0, demo = true, toastT = 0, seenDone = 0, prevV = 0, inp = { thr: 0, brk: 0, steer: 0 };
 // Which country's roads are on screen. Its files are fetched the first time somebody chooses it.
-const LANDS = { cn: { name: '中国', hwy: [120, '高速公路'], city: [60, '城市道路'], rural: [70, '乡村公路'] }, ph: { name: '菲律宾', hwy: [100, '高速公路'], city: [60, '市区街道'], rural: [60, '省道'] } }; // limits as on the signs there
-let land = 'cn', fetching = null; const lands = () => typeof world?.loadCountry === 'function', limitIn = (env) => LANDS[land][env][0], road = (env) => LANDS[land][env][1]; // the simulation keeps its own limits: they set how far off a danger shows
+const LANDS = { cn: { name: '中国', hwy: '高速公路', city: '城市道路', rural: '乡村公路' }, ph: { name: '菲律宾', hwy: '高速公路', city: '市区街道', rural: '省道' } };
+let land = 'cn', fetching = null; const lands = () => typeof world?.loadCountry === 'function', limitIn = (env) => ENVS[env].limit, road = (env) => LANDS[land][env]; // limits and traffic speeds of a country are in traffic.js
 const scene = (env, look, side = S.side, c = land) => (lands() ? world.setScene(env, look, side, c) : world.setScene(env, look, side));
 async function fetchLand(c, tell) { await world.loadCountry(c, tell); land = c; } // world keeps one country at a time, so this may have to load again
 const snd = new Sound(), coarse = matchMedia('(pointer:coarse)').matches;
@@ -124,7 +124,7 @@ function startTrip(id = null) {
 }
 let guide = [];
 function go(env, look, how = 'again') { // how: 'start' of a trip, 'on' into another kind of road, 'again' after a crash
-  S = createDrive({ env, look, level: opt.level, only, seed: (Math.random() * 2 ** 31) | 0, used: trip.used, side: sd() < 0 ? 'L' : 'R' }); S.next = Math.max(S.next, GRACE); snap = lastEv = null; trace.length = film.length = 0; demo = false; seenDone = 0; if (how !== 'on') { letGo(); guide = []; } leaving = 0; nextLook = null;
+  S = createDrive({ env, look, level: opt.level, only, seed: (Math.random() * 2 ** 31) | 0, used: trip.used, side: sd() < 0 ? 'L' : 'R', country: land }); S.next = Math.max(S.next, GRACE); snap = lastEv = null; trace.length = film.length = 0; demo = false; seenDone = 0; if (how !== 'on') { letGo(); guide = []; } leaving = 0; nextLook = null;
   if (how === 'again') { roadT = Math.max(roadT, 25); lookT = lookT > 1e6 ? 40 : Math.max(lookT, 30); } else { roadT = 150 + Math.random() * 60; lookT = 60 + Math.random() * 45; } // a crash does not hold up the change of road and weather
   scene(env, look); world.mirrorOn = opt.mirror; document.body.dataset.side = S.side; mode = 'run'; show(null); fade(0); toastT = 0; hintT = 0; $('hint').textContent = ''; $('toast').hidden = true; $('b-cruise').setAttribute('aria-pressed', 'false');
   $('limit').textContent = limitIn(env); place(); $('c').focus({ preventScroll: true }); snd.start(); last = performance.now();
@@ -132,7 +132,7 @@ function go(env, look, how = 'again') { // how: 'start' of a trip, 'on' into ano
 let roadT = 1e9, lookT = 1e9, leaving = 0, nextRoad = 'hwy', nextLook = null;
 function place() { const pool = EVENTS.filter((d) => d.env.includes(S.env)); $('place').textContent = `${land === 'cn' ? '' : LANDS[land].name + ' · '}${road(S.env)} · ${LOOKS[S.look].name}`; $('seen').textContent = only ? '单项练习' : `已遇到 ${pool.filter((d) => trip.used[d.id]).length}/${pool.length} 种`; }
 function journey(dt) { // runs only while driving
-  if (leaving > 0) { leaving -= dt; if (leaving <= 0) { tally(); const v = S.ego.v, set = S.set, e = nextRoad, top = e === 'hwy' ? 34 : e === 'city' ? 14 : 19; go(e, opt.look === 'any' ? pick(looksFor(e)) : opt.look, 'on'); S.ego.v = Math.min(v, top); if (set !== null) S.set = Math.min(set, top); hint(`进入${road(e)}`, 3); } return; }
+  if (leaving > 0) { leaving -= dt; if (leaving <= 0) { tally(); const v = S.ego.v, set = S.set, e = nextRoad, top = Math.min(e === 'hwy' ? 34 : e === 'city' ? 14 : 19, (limitIn(e) * 1.02) / 3.6); go(e, opt.look === 'any' ? pick(looksFor(e)) : opt.look, 'on'); S.ego.v = Math.min(v, top); if (set !== null) S.set = Math.min(set, top); hint(`进入${road(e)}`, 3); } return; }
   const quiet = !S.ev && !S.hit; lookT -= dt; roadT -= dt;
   if (opt.look === 'any' && !only && lookT <= 0 && !world.to && !nextLook && quiet && roadT > 25) { nextLook = other(looksFor(S.env), S.look); world.drift(nextLook, 16); lookT = 1e9; }
   if (nextLook && quiet && (!world.to || world.k >= 0.5)) { S.look = nextLook; nextLook = null; lookT = 70 + Math.random() * 60; place(); } // the road follows once the sky has visibly changed
@@ -144,7 +144,7 @@ function resume() { mode = 'run'; show(null); last = performance.now(); $('c').f
 const hush = () => snd.update(S, { on: false, sd: sd() });
 function tally() { if (!trip || demo) return; const d = S.dist - (S.counted || 0); trip.clean += d; trip.best = Math.max(trip.best, trip.clean); trip.dist += d; trip.time += S.t - (S.countedT || 0); S.counted = S.dist; S.countedT = S.t; }
 function menu() { mode = 'menu'; show('menu'); fade(0); only = null; trip = null; startDemo(); const p = (store.trips || []).at(-1); $('past').textContent = p ? `上次：${p.km.toFixed(1)} 公里，反应中位数 ${p.med ? p.med.toFixed(2) + ' 秒' : '无'}，碰撞 ${p.crash} 次` : ''; }
-function startDemo() { demo = true; S = createDrive({ env: opt.env === 'any' ? 'hwy' : opt.env, look: opt.look === 'any' ? 'day' : opt.look, level: 'max', seed: 11, side: sd() < 0 ? 'L' : 'R' }); S.next = 1e9; S.set = S.ego.v; scene(S.env, S.look); world.mirrorOn = false; }
+function startDemo() { demo = true; S = createDrive({ env: opt.env === 'any' ? 'hwy' : opt.env, look: opt.look === 'any' ? 'day' : opt.look, level: 'max', seed: 11, side: sd() < 0 ? 'L' : 'R', country: land }); S.next = 1e9; S.set = S.ego.v; scene(S.env, S.look); world.mirrorOn = false; }
 function fade(v, fast) { $('black').style.transition = fast ? 'opacity .08s' : 'opacity .5s'; $('black').style.opacity = v; }
 
 // ======== the last seconds, kept to explain what happened ========
