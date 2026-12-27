@@ -1,0 +1,4 @@
+const {drive}=await import('/home/user/drive-safe/test/driver.mjs');const {inSight,behind}=await import('/home/user/drive-safe/site/js/dangers/kit/sight.js');
+const o={};for(let i=1;i<=24;i++){let E=null,a;let p={};drive({env:'rural',seed:i*19+4,speed:68,head:2,r:1.1,looks:true,wander:5,time:170,each:(S)=>{if(S.ev!==E){if(E&&p.last!==undefined&&E.onset===null&&!E.fake&&p.n>0){const k=E.id;const f=p.f;o[k]??=[];o[k].push(`seen ${p.vis}/${p.n} lead ${f}`);}E=S.ev;p={n:0,vis:0,last:0};}
+ if(E&&['dog','cow','runner','tricycle'].includes(E.id)&&E.onset===null){const a=S.actors.find(q=>q.id===E.a);if(a&&E.vary){const g=a.s-S.ego.s;p.last=g;const b=S.actors.filter(q=>q.role==='traffic'&&Math.cos(q.h)>0&&q.s>S.ego.s).map(q=>(a.s-q.s)).sort((x,y)=>x-y).filter(d=>d>-5)[0];p.n++;if(inSight(S,a))p.vis++;p.f=(b??999).toFixed(0)+' g'+g.toFixed(0)+' v'+S.ego.v.toFixed(0);}}}});}
+for(const k in o)console.log(k,o[k].join('; '));
