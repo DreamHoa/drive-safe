@@ -26,3 +26,7 @@
 - [x] 13. 最终表格写进记录，交回主会话 — 见记录第 7 节
 - [x] 14.（dangers 代改 events.js）乡村 cargo 来得更快、夜里高速落物改公平 — 乡村货车开得更慢让玩家追上（`wantTruck`），雨天要离得更远才掉，箱子落点靠近车道中间、右边留出能过的空；高速落物在黄昏、夜里、雨里多一辆打双闪的车和三角牌（用 events-more.js 的 `victim`），165 米就能认出；其余天气按图上真看得到的距离：雾 52 米；抛锚车没开双闪时雾里 60 米 — fair：乡村 cargo 晴 0/33 雨 0/27 走神 1/31；高速 cargo、debris、stopped 专心 0/165；wx 夜里高速落物 12/14→1/66；sim.test 五部分全过
 - [x] 15.（game 代改）车流按国家的车速开 — `traffic.js` 的 `ROADS`、`PASSING` 按国家分，`setCountry()` 在每次 `createDrive`、`step` 时切换，`ENVS…limit` 跟着变；菲律宾：高速 95–112 / 85–100 / 65–80，赶时间的 130–150；市区 25–45；省道 45–65，两成是 26–40 的慢车（一半多是三轮车）— 中国逐帧结果不变；sim.test 八部分全过（新增 country）；fair 菲律宾每种 8 次：专心 高速 3/623、市区 0/347、省道 0/347，全部合格
+- [x] 16.（game 接手）路宽按国家分 — `ENVS` 每种路有 width、lanes、opp、mid、edges、shoulder、park、rider、walk、verge、minX、maxX（说明写在 traffic.js 的 ENVS 上方），由 `setCountry()` 填 — 中国逐帧不变；菲律宾市区每向一条 3 米车道、右侧时断时续停车、限速 40，省道每条 3.05 米
+- [ ] 17. 弯道：road.js 到位后接进 ego.js、traffic.js（漂移、推头、车流和定速过弯减速、方向盘）— 键盘不难开，太快会滑出去
+- [ ] 18. 测试司机看弯减速，sim.test 新增 bends，其余部分和 fair 全过
+- [ ] 19. 界面：第一次遇弯提示“弯前先减速”，撞出弯的说明，回放镜头和标签跟着弯

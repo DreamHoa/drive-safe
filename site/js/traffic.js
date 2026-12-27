@@ -6,11 +6,18 @@ import { G, KMH, EGO } from './ego.js';
 export const WRAP = 16800; // the road repeats exactly after this distance
 export const CROSS = 240; // city junction spacing
 
-export const ENVS = {
-  hwy: { name: '高速公路', limit: 120, start: 100, lanes: [-3.75, 0, 3.75], minX: -6.7, maxX: 9.0, edge: '护栏' },
-  city: { name: '城市道路', limit: 60, start: 40, lanes: [-3.3, 0], minX: -13.95, maxX: 4.1, edge: '路沿' },
-  rural: { name: '乡村公路', limit: 70, start: 60, lanes: [0], minX: -7.6, maxX: 5.0, edge: '路外树木' },
-};
+// The road of the country in use (setCountry below fills this in; read it when needed, do not copy it). x of everything
+// across the road, metres to the right of the default lane:
+//   width            of one lane            lanes   middle of each lane going our way, left to right
+//   opp              middle of the oncoming lanes, nearest first; [] behind a central barrier
+//   mid              line between the two directions (null: barrier)
+//   edges            [left, right] painted edge or end of the driving lanes, both directions together
+//   shoulder         where a car stands that has pulled over (null: nowhere to go)
+//   park             { x, share, zone }: parked cars, share of the places taken, zone: only in some stretches (null: none)
+//   rider, walk      where scooters keep to the side; pavement [from, to] for people on foot (null: none)
+//   verge            where a person or an animal waits at the roadside before stepping out
+//   minX, maxX       kerb, barrier or trees: the player's car cannot go beyond
+export const ENVS = { hwy: {}, city: {}, rural: {} };
 // Peak tyre-road friction under full ABS braking.
 export const LOOKS = {
   day: { name: '晴天', mu: 0.95 }, overcast: { name: '阴天', mu: 0.95 }, dusk: { name: '黄昏', mu: 0.95 },
@@ -119,21 +126,32 @@ export const freeSide = (S, a, front = 6, back = 3) => { const l = ENVS[S.env].l
 // mean spacing (m), share of lorries and, where they are common, of slow vehicles (tricycles, tired old cars).
 const ROADS = {
   cn: {
+    road: {
+      hwy: { name: '高速公路', width: 3.75, lanes: [-3.75, 0, 3.75], opp: [], mid: null, edges: [-5.625, 5.625], shoulder: 7.6, park: null, rider: null, walk: null, verge: 8.4, minX: -6.7, maxX: 9.0, edge: '护栏' },
+      city: { name: '城市道路', width: 3.3, lanes: [-3.3, 0], opp: [-6.6, -9.9], mid: -4.95, edges: [-11.55, 1.65], shoulder: null, park: { x: 2.95, share: 0.6, zone: false }, rider: 1.5, walk: [5.4, 7.6], verge: 4.5, minX: -13.95, maxX: 4.1, edge: '路沿' },
+      rural: { name: '乡村公路', width: 3.5, lanes: [0], opp: [-3.5], mid: -1.75, edges: [-5.25, 1.75], shoulder: 3.1, park: null, rider: null, walk: null, verge: 4.3, minX: -7.6, maxX: 5.0, edge: '路外树木' },
+    },
     limit: { hwy: 120, city: 60, rural: 70 }, start: { hwy: 100, city: 40, rural: 60 }, hurry: [148, 182], rush: [150, 182],
     hwy: [{ x: -3.75, v: [118, 136], gap: 90, trucks: 0 }, { x: 0, v: [102, 120], gap: 76, trucks: 0.1 }, { x: 3.75, v: [80, 98], gap: 74, trucks: 0.55 }],
-    city: [{ x: -3.3, v: [46, 62], gap: 62, trucks: 0 }, { x: 0, v: [36, 54], gap: 70, trucks: 0 }, { x: -6.6, v: [40, 55], gap: 75, opp: 1, trucks: 0 }, { x: -9.9, v: [36, 50], gap: 70, opp: 1, trucks: 0 }],
+    city: [{ x: -3.3, v: [46, 62], gap: 62, trucks: 0 }, { x: 0, v: [36, 54], gap: 70, trucks: 0, bus: 0.07 }, { x: -6.6, v: [40, 55], gap: 75, opp: 1, trucks: 0, bus: 0.07 }, { x: -9.9, v: [36, 50], gap: 70, opp: 1, trucks: 0, bus: 0.07 }],
     rural: [{ x: 0, v: [58, 76], gap: 125, trucks: 0.34 }, { x: -3.5, v: [58, 78], gap: 150, opp: 1, trucks: 0.2 }],
   },
-  ph: { // expressway 100; the city trunk road says 60 but moves at 25-45; the provincial road has plenty of slow traffic
-    limit: { hwy: 100, city: 60, rural: 60 }, start: { hwy: 90, city: 34, rural: 52 }, hurry: [130, 150], rush: [130, 150],
+  ph: { // expressway 100; an ordinary street, one narrow lane each way, moves at 20-40; the provincial road has plenty of slow traffic
+    road: {
+      hwy: { name: '高速公路', width: 3.75, lanes: [-3.75, 0, 3.75], opp: [], mid: null, edges: [-5.625, 5.625], shoulder: 7.6, park: null, rider: null, walk: null, verge: 8.4, minX: -6.7, maxX: 9.0, edge: '护栏' },
+      city: { name: '市区街道', width: 3.0, lanes: [0], opp: [-3.0], mid: -1.5, edges: [-4.5, 1.5], shoulder: null, park: { x: 2.42, share: 0.75, zone: true }, rider: 1.0, walk: [3.8, 4.9], verge: 3.7, minX: -4.65, maxX: 3.4, edge: '路沿' },
+      rural: { name: '省道', width: 3.05, lanes: [0], opp: [-3.05], mid: -1.525, edges: [-4.575, 1.525], shoulder: 2.7, park: null, rider: null, walk: null, verge: 3.3, minX: -7.0, maxX: 4.0, edge: '路边的墙和树' },
+    },
+    limit: { hwy: 100, city: 40, rural: 60 }, start: { hwy: 90, city: 30, rural: 50 }, hurry: [130, 150], rush: [130, 150],
     hwy: [{ x: -3.75, v: [95, 112], gap: 86, trucks: 0 }, { x: 0, v: [85, 100], gap: 74, trucks: 0.1 }, { x: 3.75, v: [65, 80], gap: 72, trucks: 0.5 }],
-    city: [{ x: -3.3, v: [31, 45], gap: 54, trucks: 0 }, { x: 0, v: [25, 40], gap: 60, trucks: 0 }, { x: -6.6, v: [30, 44], gap: 66, opp: 1, trucks: 0 }, { x: -9.9, v: [25, 40], gap: 62, opp: 1, trucks: 0 }],
-    rural: [{ x: 0, v: [45, 65], gap: 115, trucks: 0.28, slow: 0.2 }, { x: -3.5, v: [45, 65], gap: 135, opp: 1, trucks: 0.2, slow: 0.2 }],
+    city: [{ x: 0, v: [24, 40], gap: 48, trucks: 0, bus: 0.03, slow: 0.22 }, { x: -3.0, v: [24, 40], gap: 52, opp: 1, trucks: 0, bus: 0.03, slow: 0.22 }],
+    rural: [{ x: 0, v: [45, 65], gap: 115, trucks: 0.28, slow: 0.2 }, { x: -3.05, v: [45, 65], gap: 135, opp: 1, trucks: 0.2, slow: 0.2 }],
   },
 };
 let here = 'cn', LANES = ROADS.cn, PASS;
 // Everything that asks ENVS for the limit follows the country of the drive that is being stepped (sim.js calls this).
-export function setCountry(c = 'cn') { if (c === here) return; here = ROADS[c] ? c : 'cn'; LANES = ROADS[here]; PASS = PASSING[here]; for (const k in ENVS) { ENVS[k].limit = LANES.limit[k]; ENVS[k].start = LANES.start[k]; } }
+export function setCountry(c = 'cn') { if (c === here) return; here = ROADS[c] ? c : 'cn'; LANES = ROADS[here]; PASS = PASSING[here]; fill(); }
+function fill() { for (const k in ENVS) Object.assign(ENVS[k], LANES.road[k], { limit: LANES.limit[k], start: LANES.start[k] }); }
 const hurry = () => LANES.hurry; // km/h of those who come up from behind far too fast,
 export const rushing = () => LANES.rush; // and of the one that is a danger (events.js)
 export const FAR = { hwy: 520, city: 300, rural: 430 }, BACK = { hwy: 340, city: 170, rural: 230 };
@@ -142,17 +160,17 @@ export const seen = (S) => ({ hwy: 185, city: 125, rural: 165 })[S.env] * (S.loo
 // Drivers who catch up from behind: how often, how much faster than the player (m/s), and their top speed (km/h).
 const PASSING = {
   cn: { hwy: { every: [2.5, 5.5], dv: [6, 12], cap: 185, fast: 0.45, most: 38 }, city: { every: [6, 14], dv: [2, 7], cap: 88, most: 60 }, rural: { every: [14, 30], dv: [3, 8], cap: 110, most: 30 } },
-  ph: { hwy: { every: [2.5, 5.5], dv: [5, 10], cap: 152, fast: 0.35, most: 38 }, city: { every: [6, 14], dv: [2, 5], cap: 62, most: 60 }, rural: { every: [12, 26], dv: [3, 8], cap: 90, most: 30 } },
+  ph: { hwy: { every: [2.5, 5.5], dv: [5, 10], cap: 152, fast: 0.35, most: 38 }, city: { every: [8, 18], dv: [2, 4], cap: 48, most: 60 }, rural: { every: [12, 26], dv: [3, 8], cap: 90, most: 30 } },
 };
-PASS = PASSING.cn;
+PASS = PASSING.cn; fill();
 
 // Speed at which someone can turn up here without running into whoever is ahead.
 const calm = (S, x, s, dir, v) => { const f = ahead(S, null, s, x, dir); return f ? Math.min(v, Math.sqrt(f.v * Math.abs(f.v) + 7 * Math.max(0, f.g - 14) + 1) || 1) : v; };
 function spawnIn(S, L, s, o = {}) {
   const dense = S.look === 'fog' || S.look === 'rain' ? 0.82 : 1, tr = rnd(S) < L.trucks;
-  let kind = tr ? (rnd(S) < (S.env === 'rural' ? 0.7 : 0.45) ? 'flatbed' : 'truck') : carKind(S); if (kind === 'old90' && S.env === 'hwy' && L.x < -3) kind = 'sedan'; if (S.env === 'city' && L.x !== -3.3 && rnd(S) < 0.07) kind = 'bus';
+  let kind = tr ? (rnd(S) < (S.env === 'rural' ? 0.7 : 0.45) ? 'flatbed' : 'truck') : carKind(S); if (kind === 'old90' && S.env === 'hwy' && L.x < -3) kind = 'sedan'; if (L.bus && rnd(S) < L.bus) kind = 'bus';
   const slow = !tr && L.slow && rnd(S) < L.slow; if (slow && rnd(S) < 0.6) kind = 'tricycle';
-  const big = tr || kind === 'bus', v0 = (slow ? range(S, 26, 40) : big ? range(S, Math.min(L.v[0], 74), Math.min(L.v[1], 88)) : range(S, L.v[0], L.v[1]) * (kind === 'old90' ? 0.94 : 1)) * KMH * dense * (S.look === 'fog' ? 0.8 : 1);
+  const big = tr || kind === 'bus', v0 = (slow ? range(S, ...(S.env === 'city' ? [16, 27] : [26, 40])) : big ? range(S, Math.min(L.v[0], 74), Math.min(L.v[1], 88)) : range(S, L.v[0], L.v[1]) * (kind === 'old90' ? 0.94 : 1)) * KMH * dense * (S.look === 'fog' ? 0.8 : 1);
   return add(S, { kind, x: L.x, lane: L.x, s, u: calm(S, L.x, s, L.opp ? -1 : 1, v0), v0, h: L.opp ? Math.PI : 0, T: range(S, 0.85, 1.7) + (S.mu < 0.7 ? 0.3 : 0), big, close: !big && rnd(S) < 0.22, rt: big ? range(S, 0.8, 1.3) : range(S, 0.6, 1.1), role: 'traffic', think: range(S, 0, 2), ...o });
 }
 function overtakers(S) {
@@ -177,15 +195,17 @@ export function populate(S, first) {
   }
   if (!first) overtakers(S);
   if (S.env === 'city') {
+    const K = ENVS.city.park, W = ENVS.city.walk;
     const end = e.s + F; S.pk ??= e.s + 25;
     while (S.pk < end) {
       const c = Math.abs(S.pk - Math.round(S.pk / CROSS) * CROSS), r = rnd(S);
-      if (c > 40 && r < 0.13) { add(S, { kind: 'bus', x: 2.98, s: S.pk + 5, role: 'parked', ind: 1 }); S.pk += 15; }
-      else if (c > 26 && r < 0.6) add(S, { kind: carKind(S), x: 2.95, s: S.pk, role: 'parked' });
+      if (K.zone) { if (c > 18 && r < K.share && Math.sin(S.pk / 19) + Math.sin(S.pk / 47) > -0.2) { const tri = rnd(S) < 0.3; add(S, { kind: tri ? 'tricycle' : carKind(S), x: K.x + (tri ? range(S, -0.25, 0.3) : range(S, -0.04, 0.06)), s: S.pk, role: 'parked' }); } } // on and off, with tricycles among them
+      else if (c > 40 && r < 0.13) { add(S, { kind: 'bus', x: K.x + 0.03, s: S.pk + 5, role: 'parked', ind: 1 }); S.pk += 15; }
+      else if (c > 26 && r < K.share) add(S, { kind: carKind(S), x: K.x, s: S.pk, role: 'parked' });
       S.pk += range(S, 6.2, 11);
     }
-    if (S.actors.filter((a) => a.role === 'walker').length < 9) add(S, { kind: 'person', x: range(S, 5.4, 7.6), s: first ? e.s + range(S, 0, F) : end, u: 1.3, h: rnd(S) < 0.5 ? 0 : Math.PI, role: 'walker', solid: false });
-    if (S.actors.filter((a) => a.rider).length < 2 && S.t > (S.nextRider || 0)) { S.nextRider = S.t + range(S, 6, 14); add(S, { kind: 'scooter', x: 1.5, lane: 99, s: first ? e.s + 140 : end, u: range(S, 5.2, 7.2), role: 'rider', rider: 1 }); }
+    if (S.actors.filter((a) => a.role === 'walker').length < 9) add(S, { kind: 'person', x: range(S, ...W), s: first ? e.s + range(S, 0, F) : end, u: 1.3, h: rnd(S) < 0.5 ? 0 : Math.PI, role: 'walker', solid: false });
+    if (S.actors.filter((a) => a.rider).length < 2 && S.t > (S.nextRider || 0)) { S.nextRider = S.t + range(S, 6, 14); add(S, { kind: 'scooter', x: ENVS.city.rider, lane: 99, s: first ? e.s + 140 : end, u: range(S, 5.2, 7.2), role: 'rider', rider: 1 }); }
   }
 }
 
@@ -195,7 +215,7 @@ const open = (S, a, x, front, back) => laneFree(S, a, x, front, back) && !S.acto
 function think(S, a) { // lane choice of an ordinary driver
   if (a.lat || a.script || a.role !== 'traffic' || dirOf(a) < 0) return;
   const lanes = ENVS[S.env].lanes, mid = laneOf(S, a.x); if (a.u > 3 && !a.wob && !a.off && Math.abs(a.x - mid) > 0.3) return shift(a, mid, 2.5); // ended up off centre after swerving: ease back
-  if (S.env === 'rural') return;
+  if (lanes.length < 2) return;
   if (a.plan !== undefined) { if (S.t > a.planT) { if (open(S, a, a.plan, a.u < 4 ? 5 : 10, a.u < 4 ? 3 : 6)) shift(a, a.plan, range(S, 2.2, 3.4)); else a.ind = 0; a.plan = undefined; } return; }
   if (S.env === 'hwy' && !a.quick && S.actors.some((b) => b.quick && Math.abs(b.x - a.x) < 1.5 && b.v0 > a.v0 + 4 && a.s > b.s && a.s - b.s < Math.max(0, b.u - a.u) * 10 + 85)) { // someone in a great hurry behind: most let them by
     const n = lanes.indexOf(mid), y = [lanes[n + 1], lanes[n - 1]].find((x) => x !== undefined && open(S, a, x, 8, 5)); if (a.pace > 0 && Math.abs(a.s - S.ego.s) < 30) a.pace = 0; if (y !== undefined) { a.plan = y; a.planT = S.t + range(S, 0.3, 0.8); a.ind = Math.sign(y - a.x); return; }
@@ -227,7 +247,7 @@ function drive(S, a, dt) { // intelligent-driver model: real closing speeds, rea
   if (S.env === 'hwy' && a.pace === undefined && !a.big) { const d = a.s - S.ego.s, side = Math.abs(a.x - S.ego.x); if (side > 2.4 && side < 4.6 && d > -30 && d < 9 && Math.abs(a.u - S.ego.v) < 12 && S.ego.v > 19) a.pace = rnd(S) < 0.95 && !S.actors.some((b) => b.pace > 0 && Math.abs(b.s - S.ego.s) < 12 && Math.abs(b.x - a.x) < 2) ? range(S, 6, 14) : 0; }
   else if (a.pace === 0 && Math.abs(a.s - S.ego.s) > 40) a.pace = undefined;
   if (a.pace > 0 && S.ego.v > 19) { const back = S.ego.s - a.s, side = Math.abs(a.x - S.ego.x); if (side > 2.4 && side < 4.6 && back > -5 && back < 28) { if (back < 9) a.pace = Math.max(0, a.pace - dt); v0 = Math.max(4, S.ego.v + clamp((back - 1.8) * 0.4, -1.5, 7)); if ((a.u > v0 || g > a.u + 12) && g > a.u * 0.6 + Math.max(0, a.u - v) * 4) { a.a = clamp((v0 - a.u) * 1.5, -2.5, 1.8); a.brake = false; return; } } }
-  const want = (f && f.a && f.v < 0.5 && f.a.role !== 'traffic' && S.env !== 'rural' ? 6 : 2.2) + a.u * T + Math.max(0, (a.u * (a.u - v)) / (2 * Math.sqrt((a.big ? 0.8 : 1.6) * (a.quick ? 9 : 3)))), A = (a.big ? 0.9 : a.quick ? 2.6 : 1.8) * (a.u < v0 * 0.65 ? 1.65 : 1); // people pull away briskly after a hold-up
+  const want = (f && f.a && f.v < 0.5 && f.a.role !== 'traffic' && ENVS[S.env].lanes.length > 1 ? 6 : 2.2) + a.u * T + Math.max(0, (a.u * (a.u - v)) / (2 * Math.sqrt((a.big ? 0.8 : 1.6) * (a.quick ? 9 : 3)))), A = (a.big ? 0.9 : a.quick ? 2.6 : 1.8) * (a.u < v0 * 0.65 ? 1.65 : 1); // people pull away briskly after a hold-up
   let acc = A * Math.min(1 - (a.u / v0) ** 4, g < 250 ? 1 - (want / Math.max(g, 0.4)) ** 2 : 1); // whichever holds them back more: the speed they like or the car in front
   if (f && g > 4 && !(f.a ? f.a.a < -2.5 : f.dec)) acc = Math.max(acc, -(1 + (Math.max(0, a.u - v) ** 2 / (2 * Math.max(g - 3, 1))) * 1.7 + Math.max(0, 0.5 - g / Math.max(a.u, 1)) * 5)); // someone merged in close but is not slowing: just ease off until the gap is back
   if (f && g < 120 && (f.a ? f.a.a < -2.5 : f.dec)) { const b = S.mu * G * 0.9, need = (a.u * a.u) / (2 * Math.max(g - 2 + (v * v) / (2 * b), 1)); if (need > 2.2) acc = Math.min(acc, -need * 1.15); } // brake lights and a dipping nose: brakes just as hard

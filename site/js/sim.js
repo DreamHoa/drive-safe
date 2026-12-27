@@ -95,7 +95,7 @@ export function step(S, inp, dt) {
   if (S.hit && S.t - S.hit.t > 1.1) S.state = 'done';
   // recycle what is out of sight, keep the road populated
   S.pop = (S.pop || 0) + dt; if (S.pop > 0.2 && !S.frozen) { S.pop = 0; const F = FAR[S.env], B = BACK[S.env]; S.actors = S.actors.filter((a) => a.s > e.s - (B + 40) && a.s < e.s + F + 160); populate(S, false); }
-  if (e.s > (S.env === 'city' ? -900 : WRAP + 600)) { const d = S.env === 'city' ? CROSS * 60 : WRAP; e.s -= d; for (const a of S.actors) a.s -= d; if (S.pk) S.pk -= d; if (S.ev && S.ev.hs) S.ev.hs -= d; }
+  if (e.s > (S.env === 'city' ? -900 : WRAP + 600)) { const d = WRAP; e.s -= d; for (const a of S.actors) a.s -= d; if (S.pk) S.pk -= d; if (S.ev && S.ev.hs) S.ev.hs -= d; }
 }
 // Replay from the moment the danger showed: how late could a full brake have started?
 export function latestBrake(snap, max = 3) {
