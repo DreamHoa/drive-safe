@@ -6,7 +6,7 @@
 // tick(S, E, tt): tt counts from arming. live(S, E, actor) marks the moment the danger is visible.
 import { G, KMH, EGO } from './ego.js';
 import { ENVS, CROSS, carKind, fastKind, add, byID, gapTo, gapBehind, shift, laneOf, dirOf, ahead, leader, chaser, laneFree, freeSide, me, seen, rnd, range, pick, clamp } from './traffic.js';
-import { MORE } from './events-more.js';
+import { MORE, victim } from './events-more.js'; // circular: use victim only inside functions
 
 export function live(S, E, ...as) {
   if (E.onset !== null) return; E.onset = S.t; E.haz.push(...as.filter(Boolean).map((a) => a.id)); S.used[E.id] = (S.used[E.id] || 0) + 1; S.waitT = null;
@@ -190,8 +190,8 @@ export const EVENTS = [
   {
     id: 'debris', clear: 1, env: ['hwy', 'rural'], name: '路面突然出现遗撒物',
     tip: '夜里近光灯只能照亮几十米，车速要降到“灯光照到的距离内刹得住”。发现异物先重刹，确认旁边没车再绕。',
-    arm(S, E) { const x = laneOf(S, S.ego.x); if (!onRoad(S) || (S.env === 'hwy' && !clearLane(S, x, out(S) + 20))) return false; const a = add(S, { kind: 'tyre', x: x + 0.3, lane: x, s: S.ego.s + out(S), role: 'debris' }); add(S, { kind: 'plank', x: x - 0.4, lane: x, s: a.s + 1.6, role: 'debris', pal: a.id }); E.a = a.id; S.hold = { x }; if (S.env === 'rural') swerver(S, E, a); },
-    tick(S, E) { const a = byID(S, E.a); if (!a) return cancel(S); swerve(S, E, a); if (E.onset === null && gapTo(S, a) < Math.min(room(S, E), S.look === 'night' ? 85 : 150)) { if (inLane(S, a)) live(S, E, a); else cancel(S); } },
+    arm(S, E) { const x = laneOf(S, S.ego.x); if (!onRoad(S) || (S.env === 'hwy' && !clearLane(S, x, out(S) + 20))) return false; const a = add(S, { kind: 'tyre', x: x + 0.3, lane: x, s: S.ego.s + out(S), role: 'debris' }); add(S, { kind: 'plank', x: x - 0.4, lane: x, s: a.s + 1.6, role: 'debris', pal: a.id }); E.a = a.id; S.hold = { x }; victim(S, E, x, a.s); if (S.env === 'rural') swerver(S, E, a); },
+    tick(S, E) { const a = byID(S, E.a); if (!a) return cancel(S); swerve(S, E, a); if (E.onset === null && gapTo(S, a) < (E.lit || Math.min(room(S, E), { night: 60, fog: 52, rain: 90, dusk: 110 }[S.look] ?? 150))) { if (inLane(S, a)) live(S, E, a); else cancel(S); } },
   },
   {
     id: 'stopped', clear: 1, env: ['hwy', 'rural'], looks: ['fog', 'night', 'rain'], name: '看不清的前方停着一辆车',
