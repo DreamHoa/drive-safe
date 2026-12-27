@@ -9,7 +9,7 @@ function simp(p, ratio, error, wn = 0.5, lock = false) {
   const P = p.getAttribute('POSITION').getArray(), N = p.getAttribute('NORMAL').getArray(), U = p.getAttribute('TEXCOORD_0')?.getArray(), n = P.length / 3, k = U ? 5 : 3, A = new Float32Array(n * k); for (let i = 0; i < n; i++) { A.set([N[i * 3], N[i * 3 + 1], N[i * 3 + 2]], i * k); if (U) A.set([U[i * 2], U[i * 2 + 1]], i * k + 3); }
   const ix = new Uint32Array(p.getIndices().getArray()), [r] = MeshoptSimplifier.simplifyWithAttributes(ix, P, 3, A, k, U ? [wn, wn, wn, 0.4, 0.4] : [wn, wn, wn], null, Math.floor((ix.length * ratio) / 3) * 3, error, lock === 2 ? ['Permissive', 'Prune'] : lock ? ['LockBorder'] : []); p.setIndices(p.getIndices().clone().setArray(new Uint32Array(r)));
 }
-const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder }), OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../site/models/');
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder }), OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../site/models/cars/');
 const CARS = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'newcars.json')));
 // sizes are printed: copy them into "files" of site/models/fleet.json
 for (const [name, c] of Object.entries(CARS)) {

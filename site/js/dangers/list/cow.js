@@ -1,0 +1,11 @@
+// 牛从路边走上公路
+import { add, byID, gapTo } from '../../sim/around.js';
+import { onRoad, out, way, fake, room } from '../kit/basic.js';
+import { cancel, live } from '../kit/live.js';
+
+export const cow = {
+  id: 'cow', patience: 14, clear: 1, env: ['rural'], name: '牛从路边走上公路',
+  tip: '牲畜走得慢，但不会躲车，而且常常不止一头。提前停住等它过去，不要从它前面抢过。',
+  arm(S, E) { if (!onRoad(S)) return false; const s = S.ego.s + out(S); E.a = add(S, { kind: 'cow', x: way(S).verge, lane: 99, s, h: -Math.PI / 2, role: 'crosser' }).id; add(S, { kind: 'cow', x: way(S).verge + 4.1, lane: 99, s: s + 3, h: -1.2, role: 'prop', solid: false }); E.fake = fake(S, E, 0.2); },
+  tick(S, E) { const c = byID(S, E.a); if (!c) return cancel(S); if (E.onset === null) { if (gapTo(S, c) < room(S, E, 1.1)) { if (E.fake) return cancel(S); c.u = 1.7; live(S, E, c); } } else if (c.x < 0.4 && !E.st) { E.st = S.t; c.u = 0.5; } if (E.st && S.t - E.st > 2) c.u = 1.9; },
+};

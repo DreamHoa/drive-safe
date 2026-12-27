@@ -4,10 +4,10 @@
 // country (traffic speeds in the Philippines), bends (the player's car and everybody else on every bend of every road),
 // jeepney (in the Philippines they stop at the kerb, let people out, look and move off; others go round).
 import { fork } from 'node:child_process';
-import { EVENTS, ENVS, createDrive, step, leader, laneFree, laneOf, freeSide, me, latestBrake, overlap, gapBehind, easySpeed, KMH, EGO, WRAP } from '../site/js/sim.js';
-import { add, rnd, shift, populate, FAR, stepActors } from '../site/js/traffic.js';
-import { MORE } from '../site/js/events-more.js';
-import { curve, bends, sight } from '../site/js/road.js';
+import { EVENTS, ENVS, createDrive, step, leader, laneFree, laneOf, freeSide, me, latestBrake, overlap, gapBehind, easySpeed, KMH, EGO, WRAP } from '../site/js/drive/index.js';
+import { add, rnd, shift, populate, FAR, stepActors } from '../site/js/sim/index.js';
+import { MORE } from '../site/js/dangers/index.js';
+import { curve, bends, sight } from '../site/js/sim/road.js';
 import { drive } from './driver.mjs';
 const dt = 1 / 60; let bad = 0;
 const check = (ok, name, val = '') => { if (!ok) bad++; console.log(`${ok ? '✓' : '✗'} ${name}${val === '' ? '' : ': ' + val}`); };

@@ -1,10 +1,10 @@
 <!DOCTYPE html><meta charset=utf8><title>Danger props check</title><style>body{margin:0}canvas{display:block;width:100vw;height:100vh}</style><canvas id=c></canvas><script type=module>
-// Stills of the things in props.js, driven by props.cjs. shot(): objects placed by hand. play(): a real danger from the simulation.
-import { createDrive, step, leader, gapTo, easySpeed, KMH } from '../site/js/sim.js';
-import { SIZE } from '../site/js/traffic.js';
-import { World } from '../site/js/world.js';
+// Stills of the things on the road, driven by props.cjs. shot(): objects placed by hand. play(): a real danger from the simulation.
+import { createDrive, step, leader, gapTo, easySpeed, KMH } from '../site/js/drive/index.js';
+import { SIZE } from '../site/js/sim/index.js';
+import { World } from '../site/js/view/world.js';
 const w = (window.W = new World(document.getElementById('c'))); await w.load(() => {}); let id = 0;
-function draw(S, o, env, look) { S.side = o.side || 'R'; w.mirrorOn = o.mirror !== false; w.resize(innerWidth, innerHeight); w.setScene(env, look, o.side || 'R', o.country); w.headTarget = o.head || 0; const t = o.t ?? 20.1; for (let k = 0; k < 40; k++) w.sync(S, 1 / 60, t + k / 60); if (o.eye) { const c = w.cam, sync = w.sync; c.position.y = o.eye[0]; c.rotation.x = o.eye[1] ?? c.rotation.x; if (o.eye[2]) c.position.x += o.eye[2]; c.fov = o.eye[3] ?? c.fov; c.updateProjectionMatrix(); c.updateMatrixWorld(); w.carG.visible = false; w.hideCar = 1; } const n = []; for (let k = 0; k < 2; k++) { w.render(); n.push(w.r.info.render.calls); } return { calls: n, tris: w.r.info.render.triangles }; }
+function draw(S, o, env, look) { S.side = o.side || 'R'; w.mirrorOn = o.mirror !== false; w.resize(innerWidth, innerHeight); w.setScene(env, look, o.side || 'R', o.country); w.headTarget = o.head || 0; const t = o.t ?? 20.1; for (let k = 0; k < 40; k++) w.sync(S, 1 / 60, t + k / 60); if (o.eye) { const c = w.cam, sync = w.sync; c.position.y = o.eye[0]; c.rotation.x = o.eye[1] ?? c.rotation.x; if (o.eye[2]) c.position.x += o.eye[2]; c.fov = o.eye[3] ?? c.fov; c.updateProjectionMatrix(); c.updateMatrixWorld(); w.carG.visible = false; } const n = []; for (let k = 0; k < 2; k++) { w.render(); n.push(w.r.info.render.calls); } return { calls: n, tris: w.r.info.render.triangles }; }
 // o: { env, look, ego, list: [[kind, x, metres ahead of the driver, extra], ...], eye: [height, pitch, sideways, fov] }
 window.shot = async (o) => {
   if (o.country) await w.loadCountry(o.country);

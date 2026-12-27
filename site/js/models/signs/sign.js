@@ -1,0 +1,29 @@
+// Warning signs, one picture per sort (PIC).
+import * as THREE from '../../../lib/three.module.js';
+import { keep, std, painted } from '../kit/materials.js';
+import { box, mesh, join } from '../kit/shape.js';
+import { guideSign } from '../kit/sign-face.js';
+import * as T from '../kit/tex.js';
+import { zh } from '../kit/tex.js';
+
+const PIC = { // black pictures on a yellow triangle, drawn in a 256 square, the ground at y = 200
+  merge: (g) => { g.lineWidth = 17; g.beginPath(); g.moveTo(118, 204); g.lineTo(118, 112); g.stroke(); g.beginPath(); g.moveTo(160, 204); g.quadraticCurveTo(158, 168, 122, 146); g.stroke(); g.beginPath(); g.moveTo(118, 82); g.lineTo(96, 118); g.lineTo(140, 118); g.fill(); },
+  rocks: (g) => { g.beginPath(); g.moveTo(172, 202); g.lineTo(172, 112); g.lineTo(150, 128); g.lineTo(156, 150); g.lineTo(134, 164); g.lineTo(140, 184); g.lineTo(116, 202); g.fill(); for (const [x, y, r] of [[128, 118, 11], [112, 148, 9], [92, 180, 13], [122, 142, 5]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } },
+  water: (g) => { g.fillRect(92, 134, 72, 26); g.beginPath(); g.moveTo(106, 134); g.lineTo(116, 114); g.lineTo(146, 114); g.lineTo(156, 134); g.fill(); g.lineWidth = 9; for (const y of [178, 196]) { g.beginPath(); for (let x = 74; x <= 182; x += 4) g.lineTo(x, y + Math.sin(x / 9) * 5); g.stroke(); } },
+  narrow: (g) => { g.lineWidth = 14; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(128 + s * 38, 204); g.lineTo(128 + s * 38, 172); g.lineTo(128 + s * 15, 140); g.lineTo(128 + s * 15, 96); g.stroke(); } },
+  bump: (g) => { g.beginPath(); g.moveTo(66, 200); g.quadraticCurveTo(92, 198, 104, 168); g.quadraticCurveTo(114, 160, 128, 186); g.quadraticCurveTo(142, 160, 152, 168); g.quadraticCurveTo(164, 198, 190, 200); g.fill(); },
+  farm: (g) => { g.lineWidth = 9; g.beginPath(); g.arc(148, 176, 23, 0, 7); g.stroke(); g.beginPath(); g.arc(98, 186, 13, 0, 7); g.stroke(); g.fillRect(84, 142, 52, 24); g.fillRect(130, 122, 8, 30); g.fillRect(96, 122, 6, 24); g.beginPath(); g.arc(142, 114, 9, 0, 7); g.fill(); g.fillRect(134, 124, 18, 28); },
+};
+const tri = (k) => T.canvasTex(256, 256, (g) => { g.lineJoin = 'round'; g.lineCap = 'round'; const p = () => { g.beginPath(); g.moveTo(128, 22); g.lineTo(238, 214); g.lineTo(18, 214); g.closePath(); }; g.fillStyle = g.strokeStyle = '#111'; g.lineWidth = 32; p(); g.fill(); g.stroke(); g.strokeStyle = g.fillStyle = '#f2b705'; g.lineWidth = 10; p(); g.save(); g.translate(128, 142); g.scale(0.9, 0.9); g.translate(-128, -142); p(); g.fill(); g.stroke(); g.restore(); g.fillStyle = g.strokeStyle = '#111'; g.lineCap = 'butt'; PIC[k](g); });
+const plateSign = (lines, bg, fg, w, h) => T.canvasTex(w, h, (g) => { g.fillStyle = bg; g.fillRect(0, 0, w, h); g.strokeStyle = fg; g.lineWidth = 9; g.strokeRect(14, 14, w - 28, h - 28); g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; for (const [t, x, y, s] of lines) { g.font = `700 ${s}px ${zh}`; g.fillText(t, x * w, y * h); } });
+const lanes3 = (dir) => T.canvasTex(320, 320, (g) => { g.fillStyle = '#f08a16'; g.fillRect(0, 0, 320, 320); g.strokeStyle = g.fillStyle = '#111'; g.lineWidth = 9; g.strokeRect(13, 13, 294, 294); const shut = dir === 2 ? 1 : dir < 0 ? 2 : 0; for (let i = 0; i < 3; i++) { const x = 80 + i * 80; g.lineWidth = 15; g.beginPath(); g.moveTo(x, 270); g.lineTo(x, i === shut ? 150 : 105); g.stroke(); if (i === shut) { g.fillStyle = '#b3121a'; g.fillRect(x - 32, 128, 64, 22); g.fillStyle = '#111'; } else { g.beginPath(); g.moveTo(x, 60); g.lineTo(x - 27, 112); g.lineTo(x + 27, 112); g.fill(); } } });
+const face = (k, dir) => keep('face' + k + (dir || ''), () => { const t = k === 'works' ? plateSign([['前方施工', 0.5, 0.34, 100], ['减速慢行', 0.5, 0.7, 84]], '#f08a16', '#111', 480, 320) : k === 'lane' ? lanes3(dir) : k === 'exit' ? guideSign([['↗', 0.8, 0.52, 190, 'center']], 640, 320) : k === 'exitT' ? T.canvasTex(320, 200, (g) => { g.clearRect(0, 0, 320, 200); g.fillStyle = '#fff'; g.font = `700 150px ${zh}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('出口', 160, 104); }) : k === 'exit1' ? guideSign([['出口', 0.5, 0.33, 130, 'center'], ['100 m', 0.5, 0.71, 110, 'center']], 512, 384) : tri(k); return std({ map: t, roughness: 0.45, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.07, transparent: !!PIC[k] || k === 'exitT', alphaTest: PIC[k] || k === 'exitT' ? 0.5 : 0 }); });
+export default function sign(a) {
+  const g = new THREE.Group(), k = a.sign || 'works', P = [], G = 0x8b9093; let w = 0.95, h = 0.95, y = 2.35;
+  if (k === 'works') [w, h, y] = [1.5, 1, 1.15]; else if (k === 'lane') [w, h, y] = [1.15, 1.15, 1.25]; else if (k === 'exit') [w, h, y] = [2.6, 1.3, 2.7]; else if (k === 'exit1') [w, h, y] = [2, 1.5, 2.8];
+  if (PIC[k]) P.push([new THREE.CylinderGeometry(0.035, 0.035, y + 0.35, 10).translate(0, (y + 0.35) / 2, -0.03), G]); else for (const s of [-1, 1]) P.push([box(0.06, y + h / 2, 0.05, s * w * 0.34, (y + h / 2) / 2, -0.05), G]); if (y < 1.5) for (const s of [-1, 1]) P.push([box(0.07, 0.06, 0.9, s * w * 0.34, 0.03, 0), 0x33373a]);
+  if (!PIC[k]) P.push([box(w, h, 0.02, 0, y, -0.012), 0x7c8184]); else { const s = new THREE.Shape([new THREE.Vector2(0, h * 0.46), new THREE.Vector2(w * 0.47, -h * 0.4), new THREE.Vector2(-w * 0.47, -h * 0.4)]); P.push([new THREE.ShapeGeometry(s).rotateY(Math.PI).translate(0, y, -0.01), 0x7c8184]); }
+  g.add(mesh(join(P), keep('mpost', () => painted({ roughness: 0.5, metalness: 0.4 })))); g.add(mesh(new THREE.PlaneGeometry(w, h), face(k, a.dir), 0, y, 0.005, false)); if (k === 'merge' || k === 'lane' || k === 'exit') g.userData.flip = 1;
+  if (k === 'exit') { const t = mesh(new THREE.PlaneGeometry(1.3, 0.81), face('exitT'), -0.36, y, 0.012, false); g.add(t); g.userData.pose = () => { t.scale.x = Math.sign(g.scale.x) || 1; }; } // on roads that keep left the arrow changes sides, the writing stays the right way round
+  return g;
+}

@@ -1,7 +1,7 @@
 // A scripted driver used by the tests. o: speed (km/h), head (s behind the car in front),
 // r (reaction time, s), looks (checks mirrors and side lanes), wander (changes lane every so many seconds),
 // straight (only ever brakes for a danger, never steers round it).
-import { createDrive, step, leader, chaser, laneFree, laneOf, halfW, freeSide, me, easySpeed, byId, ENVS, KMH, G, gapTo, gapBehind } from '../site/js/sim.js';
+import { createDrive, step, leader, chaser, laneFree, laneOf, halfW, freeSide, me, easySpeed, byId, ENVS, KMH, G, gapTo, gapBehind } from '../site/js/drive/index.js';
 export function drive(o) {
   const S = createDrive({ env: o.env, look: o.look || 'day', level: o.level || 'max', seed: o.seed, only: o.only || null, used: o.used || {}, side: 'R', country: o.country, at: o.at ?? null }), dt = 1 / 60, M = { lane: laneOf(S, 0), moveT: 0, clash: 0, n: 0 };
   const V0 = o.speed * KMH; let V = V0; const ls = ENVS[o.env].lanes, shoulder = o.env === 'rural' ? ENVS.rural.shoulder : undefined; S.ego.v = Math.min(S.ego.v, V);

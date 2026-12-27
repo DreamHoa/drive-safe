@@ -1,6 +1,6 @@
 # Drive Safe · 突发路况反应训练
 
-在第一人称视角里自由驾驶，练习观察车流、控制车距和处理突发情况。当前有 42 种情况，包含前车急刹、盲区来车、突然横穿、路面落物和施工并线。
+在第一人称视角里自由驾驶，练习观察车流、控制车距和处理突发情况。当前有 49 种情况，包含前车急刹、盲区来车、突然横穿、路面落物和施工并线。
 
 ## 在本机玩
 
@@ -44,4 +44,4 @@ npm run test:browser
 
 可设置 `CHROMIUM_PATH` 指向已有的 Chromium。用 `UI_ONLY=1 npm run test:browser` 跳过 3D 绘制，单独检查控件、流程、布局和成绩。可用 `node test/play.cjs 截图目录 land,practice` 单测国家切换和重练。
 
-入口在 `site/index.html`。物理与交通在 `site/js/sim.js`、`ego.js`、`traffic.js`，情况定义在 `events*.js`，场景在 `world.js` 和 `ph.js`，训练、回放和成绩在 `game.js`。素材署名见游戏首页「素材来源」和 `site/licenses.txt`。
+入口在 `site/index.html`。代码在 `site/js/`：`sim/` 物理与交通，`dangers/` 突发情况，`models/` 车、人、树和路上的东西，`places/` 两个国家的路和景物，`view/` 天气和画面，`app/` 训练、回放和成绩。每块怎么改、怎么分工见 `交接/并行开发.md`，结构检查用 `npm run check`。素材署名见游戏首页「素材来源」和 `site/licenses.txt`。

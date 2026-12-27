@@ -18,7 +18,8 @@
 
 ## 分支
 
-- 只用一个分支 `claude/nice-davinci-xbtrms`（用户 12 月 27 日指定），所有子代理的文件都在这里，游戏也从这里运行。
+- 主干是 `claude/nice-davinci-xbtrms`，游戏从这里运行。整理结构的分支 `structure` 已在 12 月 27 日并进来，不用再看。
+- 几个会话同时做时，各开自己的分支，合并的先后见 `交接/并行开发.md` 第四节。子代理在同一个会话里仍然用同一个分支。
 - 每做完计划里的一步：`bash 交接/step.sh 名字 "3/8 做了什么"`，只提交该子代理自己的文件并推送，标题以 `[名字]` 开头。带 autosave 的是自动存的半成品。
 - 旧的 `claude/nice-davinci-xbtrms-名字` 分支停在 12 月 26 日，内容都已并进来，不用再看。
 
@@ -35,15 +36,7 @@
 
 ## 分工
 
-| 名字 | 做什么 | 文件 |
-|---|---|---|
-| world | 画面、后视镜、车内、国家切换 | `site/js/world.js`、`test/mirrors.*` |
-| cars | 车辆模型 | `site/js/models.js`、`site/models/`、`build/`（`ph/` 除外）、`test/cars.*` |
-| sim | 车流、危险、车的物理 | `site/js/{sim,traffic,events,ego}.js`、`test/{fair,cover,driver,sim.test}.mjs` |
-| game | 操作、界面、声音、讲解 | `site/js/{game,sound}.js`、`site/index.html`、`test/play.cjs` |
-| dangers | 新增 21 种情况 | `site/js/{events-more,props}.js`、`test/{more,props}.*` |
-| ph | 菲律宾道路和景物 | `site/js/ph.js`、`site/models/ph/`、`site/tex/ph/`、`build/ph/`、`test/ph.*` |
-| fleet | 2026 年真实车型调查 | `build/fleet.md` |
+谁可以改哪些文件：`交接/并行开发.md` 第四节，准确的清单在 `交接/paths.sh`。12 月 27 日整理结构后，多了 `core`（公用部分）、`things`（人、动物、路上的东西）、`trees`（树）、`cn`（中国的路和楼）四块；旧计划和记录里写的 `world.js`、`models.js`、`sim.js` 等已经拆开，新位置看那一页的第一节。
 
 ## 云端机器会丢什么
 

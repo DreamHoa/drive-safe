@@ -1,0 +1,11 @@
+// Paints a tree from two sides, for the pictures that stand further off.
+import * as THREE from '../../../lib/three.module.js';
+import { col } from '../kit/colour.js';
+
+// Paints a tree from the front and from the side into one picture (left half, right half), and which way each spot faces into another.
+export function portrait(view, parts, w) {
+  const r = view.r, make = (srgb) => new THREE.WebGLRenderTarget(1024, 640, { samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4, colorSpace: srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace }), out = [make(true), make(false)], sc = [new THREE.Scene(), new THREE.Scene()], cam = new THREE.OrthographicCamera(-w / 2, w / 2, 1.05, 0, 0.1, 10), tone = r.toneMapping, clear = r.getClearColor(new THREE.Color()), ca = r.getClearAlpha();
+  for (const [g, map, color] of parts) { const leaf = !!g.attributes.color, o = { map, color, vertexColors: leaf, alphaTest: leaf ? 0.4 : 0, side: THREE.DoubleSide, toneMapped: false, fog: false }; sc[0].add(new THREE.Mesh(g, new THREE.MeshBasicMaterial(o))); const m = new THREE.MeshBasicMaterial(o); m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvN=normal;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vN;').replace('#include <opaque_fragment>', 'outgoingLight=normalize(vN)*.5+.5;\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'facing'; sc[1].add(new THREE.Mesh(g, m)); }
+  r.toneMapping = THREE.NoToneMapping; const sh = r.shadowMap.enabled; r.shadowMap.enabled = false; out.forEach((rt, i) => { r.setClearColor(i ? new THREE.Color(0.5, 0.8, 0.5) : col(0x37461c), 0); r.setRenderTarget(rt); r.clear(); r.autoClear = false; for (const v of [0, 1]) { rt.viewport.set(v * 512, 0, 512, 640); rt.scissor.set(v * 512, 0, 512, 640); rt.scissorTest = true; r.setRenderTarget(rt); cam.position.set(v ? 5 : 0, 0, v ? 0 : 5); cam.rotation.y = v * Math.PI / 2; cam.updateMatrixWorld(); r.render(sc[i], cam); } r.autoClear = true; rt.scissorTest = false; });
+  r.setRenderTarget(null); r.toneMapping = tone; r.shadowMap.enabled = sh; r.setClearColor(clear, ca); return out.map((q) => q.texture);
+}
