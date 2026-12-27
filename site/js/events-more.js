@@ -112,7 +112,7 @@ export const MORE = [
     arm(S, E) {
       const f = follow(S, S.env === 'rural' ? 6 : 4.5, 1.2), e = S.ego; if (!f || e.v < 11) return false; let c = chaser(S); if (c && (c.a.script || c.a.lat || c.gap < 3)) return false; c = c && c.gap < 95 ? c.a : null;
       if (!c) { const x = laneOf(S, e.x); drop(S, x, -260, -80); c = add(S, { kind: pick(S, CARS), x, lane: x, s: e.s - 100, u: e.v + 10, role: 'traffic', think: 9 }); }
-      scripted(c); Object.assign(c, { close: true, T: 0.6, v0: Math.max(c.v0 || 0, e.v + 10), rt: range(S, 0.55, 0.8) }); E.b = c.id; E.fake = rnd(S) < 0.2; E.wait = E.fake ? 1.5 : range(S, 1.5, 4); E.hard = range(S, 0.42, 0.64); E.to = range(S, 0.2, 0.5);
+      scripted(c); Object.assign(c, { close: true, T: 0.6, v0: Math.max(c.v0 || 0, e.v + 10), rt: range(S, 0.55, 0.8) }); E.b = c.id; E.fake = rnd(S) < 0.2 && !S.tries.close_follow; E.wait = E.fake ? 1.5 : range(S, 1.5, 4); E.hard = range(S, 0.42, 0.64); E.to = range(S, 0.2, 0.5);
     },
     tick(S, E, tt) {
       const c = byID(S, E.b); if (!c) return cancel(S);
@@ -120,7 +120,7 @@ export const MORE = [
         const g = gapBehind(S, c), x = laneOf(S, S.ego.x); if (Math.abs(x - c.x) > 1.5 && !c.lat && (E.after || 0) < 3 && g > 5 && Math.abs(x - S.ego.x) < 1.2 && laneFree(S, c, x, 4, 5)) { E.after = (E.after || 0) + 1; c.ind = Math.sign(x - c.x); shift(c, x, 2.2); } else if (Math.abs(x - c.x) < 1) E.off = undefined; // stays on the bumper
         if (g < -3 || (Math.abs(x - c.x) > 1.5 && !c.lat && (E.after > 2 || g < 5 || S.t - (E.off ??= S.t) > 6))) { c.v0 = Math.max(12, c.u); return cancel(S); }
         steady(S); if (g < 8 + c.u * 0.6) E.t1 ??= tt; if (E.t1 === undefined || tt - E.t1 < E.wait) return; if (E.fake) return cancel(S);
-        const f = follow(S, 2.9, 1.2); if (!f || Math.abs(c.x - S.ego.x) > 1.5) { if (tt - E.t1 > 16) cancel(S); return; } E.a = scripted(f.a).id; f.a.force = -S.mu * G * E.hard; live(S, E, f.a);
+        const f = follow(S, 2.9, 1.2); if (!f) wantLeader(S); if (!f || Math.abs(c.x - S.ego.x) > 1.5) { if (tt - E.t1 > 16) cancel(S); return; } E.a = scripted(f.a).id; f.a.force = -S.mu * G * E.hard; live(S, E, f.a);
       } else { const a = byID(S, E.a); if (a && a.script && a.u < E.v0 * E.to) { a.force = undefined; a.script = 0; } }
     },
   },
@@ -134,7 +134,7 @@ export const MORE = [
       for (const x of rnd(S) < 0.5 ? [ls[i - 1], ls[i + 1]] : [ls[i + 1], ls[i - 1]]) {
         if (x === undefined || S.actors.some((a) => a.solid && a.role !== 'parked' && a.role !== 'walker' && Math.abs(a.x - x) < 1.9 && a.s > e.s - 1 && a.s < e.s + 45)) continue;
         const back = S.actors.filter((a) => plain(a) && Math.abs(a.x - x) < 1 && a.s <= e.s - 1).sort((p, q) => q.s - p.s)[0]; if (back && back.big && e.s - back.s < 90) continue;
-        const own = back && !back.big && e.s - back.s < 90; if (!own) drop(S, x, -far - 60, -90); const c = own ? back : add(S, { kind: pick(S, CARS), x, lane: x, s: e.s - 105, u: e.v + 7, role: 'traffic', T: 1, think: 9 }); scripted(c); c.v1 = c.v0 || e.v + 3; c.v0 = e.v + 9; c.pace = 99; E.b = c.id; E.fake = rnd(S) < 0.22; E.wait = range(S, 0.8, 2.2); E.hard = range(S, 0.28, 0.4); return;
+        const own = back && !back.big && e.s - back.s < 90; if (!own) drop(S, x, -far - 60, -90); const c = own ? back : add(S, { kind: pick(S, CARS), x, lane: x, s: e.s - 105, u: e.v + 7, role: 'traffic', T: 1, think: 9 }); scripted(c); c.v1 = c.v0 || e.v + 3; c.v0 = e.v + 9; c.pace = 99; E.b = c.id; E.fake = rnd(S) < 0.22 && !S.tries.blind_spot; E.wait = range(S, 0.8, 2.2); E.hard = range(S, 0.28, 0.4); return;
       }
       return false;
     },
@@ -142,7 +142,7 @@ export const MORE = [
       const c = byID(S, E.b), e = S.ego; if (!c) return cancel(S); const back = e.s - c.s, end = () => { c.pace = 0; c.v0 = c.v1; }; if (c.pace) c.v0 = Math.max(5, e.v + (back > 10 ? clamp(back * 0.13, 2.5, 9) : clamp((back - 3.5) * 0.4, -1.5, 2.5)) + 0.7); // comes up quickly, then stays there
       if (E.onset === null) {
         if (Math.abs(c.x - e.x) > 4.9 || Math.abs(c.x - e.x) < 2.2) { end(); return cancel(S); } steady(S); if (back > 1.2 && back < 7.5 && Math.abs(c.u - e.v) < 2) E.t1 ??= tt; if (E.t1 === undefined && tt > 14) { end(); c.script = 0; return cancel(S); } if (E.t1 === undefined || tt - E.t1 < E.wait) return;
-        if (E.fake || tt - E.t1 > 14) { end(); return cancel(S); } const f = follow(S, 2.9, 1.1); if (!f) return; E.a = scripted(f.a).id; f.a.force = -S.mu * G * E.hard; E.t2 = tt; live(S, E, f.a, c);
+        if (E.fake || tt - E.t1 > 14) { end(); return cancel(S); } const f = follow(S, 2.9, 1.1); if (!f) { wantLeader(S); return; } E.a = scripted(f.a).id; f.a.force = -S.mu * G * E.hard; E.t2 = tt; live(S, E, f.a, c);
       } else {
         const a = byID(S, E.a), k = tt - E.t2; if (a && a.script && a.force < 0 && a.u < E.v0 * 0.55) a.force = 0; if (a && a.script && k > 5) { a.force = undefined; a.script = 0; }
         if (e.v < c.u - 1.5 || k > 6) end(); const dx = Math.abs(c.x - e.x); if (dx < 2.9 && back > -2 && !E.t3) E.t3 = tt; if (E.t3 && tt - E.t3 > 0.7) { c.horn = true; c.force = -5; if (tt - E.t3 > 2.2) { c.horn = false; c.force = undefined; c.script = 0; } } // hoots and brakes, a little late
@@ -160,7 +160,7 @@ export const MORE = [
       const i = ls.indexOf(from), to = ls[i + d], far = ls[i + 2 * d]; if (to === undefined) return false; const g = S.actors.filter((a) => plain(a) && (!a.big || S.env === 'hwy'));
       const A = far !== undefined && g.find((a) => { const ds = a.s - e.s; return Math.abs(a.x - far) < 0.6 && ds > (a.big ? -1 : -3) && ds < (a.big ? 24 : 20) && Math.abs(a.u - e.v) < 9; }); // from the lane beyond, about level
       const c = A ? null : chaser(S, from), B = c && !c.a.big && !c.a.script && !c.a.lat && c.gap > 3 && c.gap < 32 && c.rel > -4 ? c.a : null, o = A || B; if (!o || !laneFree(S, o, to, 4, 4) && !B) return false;
-      scripted(o); o.ind = Math.sign(to - o.x); E.a = o.id; E.x = o.x; E.to = to; E.cue = range(S, 0.3, 0.6); E.fake = rnd(S) < 0.2; E.yield = range(S, 1.1, 2); if (B) { E.rear = 1; E.B = 1; }
+      scripted(o); o.ind = Math.sign(to - o.x); E.a = o.id; E.x = o.x; E.to = to; E.cue = range(S, 0.3, 0.6); E.fake = rnd(S) < 0.2 && !S.tries.merge_both; E.yield = range(S, 1.1, 2); if (B) { E.rear = 1; E.B = 1; }
     },
     tick(S, E, tt) {
       const a = byID(S, E.a), e = S.ego; if (!a) return cancel(S);
@@ -217,7 +217,7 @@ export const MORE = [
     tip: '看到右侧有加速车道，就提前看有没有车要进来。它打灯加速，就松一点油门让它进，或者确认左边没车后提前让出右侧车道。',
     arm(S, E) {
       const e = S.ego, x = laneOf(S, e.x); if (e.v < 17 || x < -1 || Math.abs(e.x - x) > 0.8) return false; const f = leader(S); if (x > 1 && f && f.gap < 45) return false;
-      if (S.actors.some((a) => a.kind === 'slip' && a.s > e.s - 200)) return false; E.x = x; E.fake = rnd(S) < 0.17;
+      if (S.actors.some((a) => a.kind === 'slip' && a.s > e.s - 200)) return false; E.x = x; E.fake = rnd(S) < 0.17 && !S.tries.ramp_merge;
       if (!x) { const r = S.actors.filter((a) => plain(a) && a.x > 3 && a.s > e.s + 30 + Math.max(0, e.v - a.u) * 7 && a.s < e.s + 215 && a.u < e.v + 2).sort((p, q) => q.s - p.s)[0]; if (!r) return false; scripted(r); E.b = r.id; r.force = 0; } // squeezed out into the player's lane
       S.actors = S.actors.filter((a) => !(plain(a) && a.x > 3 && a.id !== E.b && a.s > e.s + (x ? 45 : 175))); S.hold = { x: 3.75 }; const big = rnd(S) < 0.6;
       E.p = put(S, 'slip', 7.35, e.s + 215 + SIZE.slip[0] / 2, {}).id; put(S, 'sign', 9.6, e.s + 190, { sign: 'merge' }); E.c = add(S, { kind: big ? 'truck' : pick(S, CARS), x: 7.35, lane: 99, s: e.s + 240, u: 11, v0: big ? 23 : 27, big, T: 1.2, role: 'traffic', script: 1, force: 0.6, think: 9 }).id;
