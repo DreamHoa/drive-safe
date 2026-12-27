@@ -9,9 +9,15 @@ import { here, ENVS, LEVELS } from './rules.js';
 // ---- how they drive -----------------------------------------------------
 // Room in that lane, and no broken-down car standing further along it.
 const open = (S, a, x, front, back) => laneFree(S, a, x, front, back) && !S.actors.some((b) => b.role === 'static' && Math.abs(b.x - x) < 2 && b.s > a.s && b.s - a.s < 60 + a.u * 7);
+// A narrow street: nobody stays for minutes behind a bicycle or scooter that keeps to the edge, they pass it half a metre to the left, still on their own side.
+function skirt(S, a) {
+  const b = S.actors.find((q) => q.role === 'rider' && !q.script && q.x > 0.7 && q.u < a.v0 - 1 && q.s > a.s - a.l / 2 - 1.5 && q.s < a.s + 8 + a.u * 2.2); if (a.lat || a.tuck) return false;
+  if (b && !a.skirt && a.u > 2 && a.w < 2.05 && Math.abs(a.x - a.lane) < 0.3) { a.skirt = 1; a.lat = { x0: a.x, x1: b.x - (b.w + a.w) / 2 - 0.35, t: 0, d: 1.8 }; } else if (!b && a.skirt) { a.skirt = 0; a.lat = { x0: a.x, x1: a.lane, t: 0, d: 2.2 }; }
+  return !!a.skirt;
+}
 export function think(S, a) { // lane choice of an ordinary driver
   if (a.kind === 'jeepney') transit(S, a); if (a.kerb) return; if (a.squeeze) return squeezed(S, a);
-  if (here === 'ph' && !a.script && a.role === 'traffic' && dirOf(a) > 0 && ENVS[S.env].lanes.length < 2) { round(S, a); if (a.round) return; }
+  if (here === 'ph' && !a.script && a.role === 'traffic' && dirOf(a) > 0 && ENVS[S.env].lanes.length < 2) { round(S, a); if (a.round || skirt(S, a)) return; }
   if (a.lat || a.script || a.role !== 'traffic' || dirOf(a) < 0) return;
   const lanes = ENVS[S.env].lanes, mid = laneOf(S, a.x); if (a.u > 3 && !a.wob && !a.off && Math.abs(a.x - mid) > 0.3) return shift(a, mid, 2.5); // ended up off centre after swerving: ease back
   if (lanes.length < 2) return;
