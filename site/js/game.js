@@ -369,7 +369,7 @@ function hud(dt) {
 }
 function frame(stamp) {
   requestAnimationFrame(frame); let dt = Math.min(0.1, (stamp - last) / 1000 || 0.016); last = stamp; if (dt < 0) dt = 0.016; // up to 0.1 s so slow computers still run in real time
-  if (!S || mode === 'load') return; if (mode === 'retry-ready') { pads(); return; } const i = input(dt); if (mode === 'replay') { play(dt); think(4); return; } if (mode === 'pause' || mode === 'summary' || mode === 'debrief') think(10); if (mode === 'pause') return;
+  if (!S || mode === 'load') return; if (mode === 'retry-ready') { pads(); if (idle++ % 6 === 0) { world.sync(S, 0.0001, time); world.render(); } return; } const i = input(dt); if (mode === 'replay') { play(dt); think(4); return; } if (mode === 'pause' || mode === 'summary' || mode === 'debrief') think(10); if (mode === 'pause') return;
   if (mode === 'run') { advance(dt, i); time += dt; snd.update(S, { on: true, sd: sd(), head: world.head?.x ? world.head.x * sd() : 0, horn: i.horn, wet: world.P?.rain }); hud(dt); journey(dt); if (S.hit) think(7); if (S.state === 'done') crashed(); } else if (demo) { S.set ??= S.ego.v; const f = leader(S); S.set = f && f.gap < 60 ? Math.min(S.set, S.ego.v - f.rel) : ENVS[S.env].start / 3.6; advance(dt, { thr: 0, brk: 0, steer: 0 }); if (S.state === 'done') startDemo(); time += dt; } else { if (idle++ % 6) return; dt = 0.0001; }
   world.sync(S, dt, time); world.render();
   if (mode === 'run') { slow += stamp - (frame.p || stamp); if (++frames === 45) { const ms = slow / 45; if (ms > 22 && world.quality > 0.4) { world.quality *= 0.8; world.resize(innerWidth, innerHeight); } else if (ms > 30 && !world.lite) world.lite = true; frames = slow = 0; } } frame.p = stamp;
