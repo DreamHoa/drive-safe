@@ -15,7 +15,7 @@ export function phase(S, centre) {
 
 export function atJunction(S) {
   const d = nearest(S.ego.s) - S.ego.s;
-  return d >= -22 && d < Math.max(96, S.ego.v * 6.5);
+  return d >= -22 && d < Math.max(105 + stopLine(S) + 2.5, S.ego.v * 6.5);
 }
 
 // Act on the front bumper, not the vehicle centre. Once committed at amber,

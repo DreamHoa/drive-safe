@@ -63,7 +63,7 @@ function wanted(S, inp, turn) { // turn: how fast the road itself is turning, ra
 // drifts slowly outwards. They never pull harder than a calm driver would, so a bend taken too fast runs wide.
 const HANDS = 0.9, CALM = 0.42;
 // bend: a comfortable speed here, with room to slow down for what is coming; cruise control keeps to it
-export function stepEgo(S, inp, env, dt, bend = 99) {
+export function forward(S, inp, dt, bend) {
   const e = S.ego, mu = S.mu, mg = mu * G; controls(S, inp, dt);
   // --- forward
   const drive = gearbox(e, dt); let a;
@@ -75,6 +75,12 @@ export function stepEgo(S, inp, env, dt, bend = 99) {
   a = clamp(a, -mg, mg * 0.62); // the driven wheels carry about 60% of the weight
   e.abs = e.p > 0.88 && e.v > 2 ? 1 : 0;
 
+  return a;
+}
+
+export function stepEgo(S, inp, env, dt, bend = 99) {
+  const e = S.ego, mu = S.mu, mg = mu * G;
+  const a = Math.min(forward(S, inp, dt, bend), S.turnLimit ?? Infinity);
   // --- sideways: single-track model with tyres that let go, in small steps
   const k0 = curve(S.env, S.country, e.s), pull = S.hit ? 0 : clamp(k0 * e.v * e.v * HANDS, -mg * CALM, mg * CALM) / (1 + Math.max(0, 0.95 - mu) * 0.0255 * e.v), want = wanted(S, inp, k0 * e.v) + pull, v2 = Math.max(e.v * e.v, 9), full = 0.52; const slide = e.v > 5 ? Math.atan(e.vy / e.v) : 0, over = Math.sign(slide) * Math.max(0, Math.abs(slide) - 0.03);
   const goal = clamp(want * (WB / v2 + 0.0026) + over * 0.8, -full, full); // in a slide the hands turn into it by themselves

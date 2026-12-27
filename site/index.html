@@ -63,10 +63,17 @@ button.main{background:var(--sign);border-color:#fff;font-weight:600;font-size:1
 @media(max-width:600px){body #hud #toast{left:50%;top:112px;max-width:92vw}}
 #junction{position:absolute;right:18px;top:14px;padding:8px 12px;background:rgba(9,15,19,.84);border-radius:12px;font-size:14px;text-align:center;font-variant-numeric:tabular-nums}
 [data-side=L] #junction{right:auto;left:18px}
+#routes{display:flex;gap:4px;margin-top:6px}
+#routes button{pointer-events:auto;touch-action:manipulation;font-size:14px;padding:3px 8px;min-height:40px;flex:1 0 auto}
+#routes button[aria-pressed=true]{color:#092719;background:#a3f1cb}
+#route-note{font-size:13px;color:#ffe1a3}
+#phase[data-state=link]:before{display:none}
+@media(max-width:680px){#junction,[data-side=L] #junction{left:50%;right:auto;transform:translateX(-50%);top:112px;padding:5px 7px;width:max-content}#routes button{min-height:40px}body #hud #toast:not([hidden]){top:auto;bottom:35%}}
+@media(max-height:480px){#junction,[data-side=L] #junction{transform:none;left:auto;right:6px;top:6px;padding:4px 6px;width:auto;font-size:13px}[data-side=L] #junction{right:auto;left:6px}#routes button{padding:2px 5px;min-height:34px;font-size:13px}}
 #phase:before{content:"";display:inline-block;border-radius:50%;width:.8em;height:.8em;margin-right:8px;background:var(--signal);box-shadow:0 0 7px var(--signal)}
 #phase[data-state=green]{--signal:#53e496}#phase[data-state=amber]{--signal:#ffbd41}#phase[data-state=red]{--signal:#ff5454}
 </style>
-<div id="hud"><div id="junction" hidden><div id="phase"></div></div><div id="info"><div id="place"></div><div><span id="seen"></span>　<span id="clean"></span></div></div><div id="btns"><button id="b-pause">暂停</button><button id="b-cruise" aria-pressed="false">定速</button><button id="b-horn">喇叭</button></div><div id="toast" role="status" hidden><p id="t-n"></p><div><span id="t-r"></span><span id="t-g"></span><button id="t-re">回放</button></div></div><div id="gap" hidden><span id="g-m"></span><span id="g-s"></span><span id="g-r"></span></div><p id="hint"></p><div id="spd"><div class="lamps" aria-hidden="true"><span id="l-abs">ABS</span><span id="l-skid">打滑</span></div><div class="ped" aria-hidden="true"><span><i id="p-b"></i></span><span><i id="p-g"></i></span></div><span id="v">0</span><span>km/h</span><span id="limit" title="限速">120</span></div>
+<div id="hud"><div id="junction" hidden><div id="phase"></div><div id="routes" role="group" aria-label="下一路口方向"><button aria-label="左转 J"></button><button aria-label="直行 K"></button><button aria-label="右转 L"></button></div><div id="route-note" hidden></div></div><div id="info"><div id="place"></div><div><span id="seen"></span>　<span id="clean"></span></div></div><div id="btns"><button id="b-pause">暂停</button><button id="b-cruise" aria-pressed="false">定速</button><button id="b-horn">喇叭</button></div><div id="toast" role="status" hidden><p id="t-n"></p><div><span id="t-r"></span><span id="t-g"></span><button id="t-re">回放</button></div></div><div id="gap" hidden><span id="g-m"></span><span id="g-s"></span><span id="g-r"></span></div><p id="hint"></p><div id="spd"><div class="lamps" aria-hidden="true"><span id="l-abs">ABS</span><span id="l-skid">打滑</span></div><div class="ped" aria-hidden="true"><span><i id="p-b"></i></span><span><i id="p-g"></i></span></div><span id="v">0</span><span>km/h</span><span id="limit" title="限速">120</span></div>
 <div id="pads"><button id="t-ll">看左</button><button id="t-lr">看右</button><div id="t-steer" role="slider" aria-label="方向" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><span>◀</span><i></i><span>▶</span></div><button id="t-brk">刹车</button><button id="t-gas">油门</button></div></div>
 
 <style>

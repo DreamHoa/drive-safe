@@ -1,6 +1,6 @@
 // Game flow: input, timing, on-screen panels, explanations, scores.
 import { EVENTS, ENVS, LOOKS, byId, createDrive, step, leader, chaser, laneFree, laneOf, me } from './sim.js';
-import { EGO } from './ego.js';
+import { destination, distanceToLine, optionsOpen, selectRoute } from './routes.js';
 import { isCity, phase, stopLine, upcoming } from './signals.js';
 import { curve, nextBend } from './road.js';
 import { World } from './world.js';
@@ -73,7 +73,20 @@ function input(dt = 0.016) {
 }
 function letGo() { for (const k in keys) delete keys[k]; tap.hard = false; Object.assign(touch, { to: 0, steer: 0, look: 0, horn: false, thr: null, brk: null }); for (const b of document.querySelectorAll('#pads .on,#b-horn.on')) b.classList.remove('on'); $('t-steer').style.setProperty('--k', 0); }
 
+function chooseDirection(dir) {
+  if (mode !== 'run' || leaving > 0) return;
+  selectRoute(S, dir * sd());
+  intersectionHUD();
+  $('c').focus({ preventScroll: true });
+}
+const directions = [...document.querySelectorAll('#routes button')];
+directions.forEach((button, i) => { button.onclick = () => chooseDirection(i - 1); });
+
 addEventListener('keydown', (e) => {
+  if (mode === 'run' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    const dir = { KeyJ: -1, KeyK: 0, KeyL: 1 }[e.code];
+    if (dir !== undefined && optionsOpen(S)) { e.preventDefault(); chooseDirection(dir); return; }
+  }
   const m = MAP[e.code];
   if (mode === 'run' && m && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!keys[e.code] && !e.repeat && m === 'brk') { const t = e.timeStamp / 1000; tap.hard = t - tap.at < 0.3; tap.at = t; } keys[e.code] = 1; return; }
   if (mode === 'replay') { const f = { Space: playOn, KeyV: () => view(rp.view === 'seat' ? 'above' : 'seat'), ArrowLeft: () => seek(rp.t - 1), ArrowRight: () => seek(rp.t + 1), Escape: closeReplay }[e.code]; if (f) { e.preventDefault(); document.activeElement?.blur?.(); f(); } return; }
@@ -105,7 +118,7 @@ function cruise() { S.set = S.set === null ? S.ego.v : null; $('b-cruise').setAt
 function setOpt(k, v) { opt[k] = v; store.opt = opt; save(); if (k === 'sound') snd.set(v); if (k === 'mirror' && world) world.mirrorOn = v; if (k === 'lite' && world) setLite(); paintOpts(); }
 function setLite() { world.lite = opt.lite; world.quality = opt.lite ? 0.62 : 1; world.resize(innerWidth, innerHeight); }
 const paceNote = {
-  natural: '日常车流，突发间隔有长有短。',
+  natural: '路口会变灯，可选路线。转弯时自己控制油门和刹车。',
   max: '间隔较短，适合集中练习。',
   hell: '间隔最短，情况可能接连出现。',
 };
@@ -143,8 +156,10 @@ let roadT = 1e9, lookT = 1e9, leaving = 0, nextRoad = 'hwy', nextLook = null;
 const suits = (d, env) => d.env.includes(env) && (!d.fits || d.fits(ENVS[env])), homeOf = (d) => ROADS.find((k) => d.env[0] === k && suits(d, k)) ?? ROADS.find((k) => suits(d, k)); // some dangers need a second lane, others a narrow street
 function place() { const pool = EVENTS.filter((d) => suits(d, S.env)); $('place').textContent = `${land === 'cn' ? '' : LANDS[land] + ' · '}${road(S.env)} · ${LOOKS[S.look].name}`; $('seen').textContent = only ? '单项练习' : `已遇到 ${pool.filter((d) => trip.used[d.id]).length}/${pool.length} 种`; }
 function journey(dt) { // runs only while driving
+  if (S.hit) { if (leaving > 0) { leaving = 0; if (!soft(S.hit.kind)) fade(0); } return; }
+  if (S.exitTo && !leaving) { nextRoad = S.exitTo; S.next = 1e9; leaving = 0.6; fade(1); return; }
   if (leaving > 0) { leaving -= dt; if (leaving <= 0) { tally(); const v = S.ego.v, set = S.set, e = nextRoad, top = Math.min(e === 'hwy' ? 34 : e === 'city' ? 14 : 19, (limitIn(e) * 1.02) / 3.6); go(e, opt.look === 'any' ? pick(looksFor(e)) : opt.look, 'on'); S.ego.v = Math.min(v, top); if (set !== null) S.set = Math.min(set, top); hint(`进入${road(e)}`, 3); } return; }
-  const quiet = !S.ev && !S.hit; lookT -= dt; roadT -= dt;
+  const quiet = !S.ev && !S.hit && !S.route && !S.turn && !optionsOpen(S); lookT -= dt; roadT -= dt;
   if (opt.look === 'any' && !only && lookT <= 0 && !world.to && !nextLook && quiet && roadT > 25) { nextLook = other(looksFor(S.env), S.look); world.drift(nextLook, 16); lookT = 1e9; }
   if (nextLook && quiet && (!world.to || world.k >= 0.5)) { S.look = nextLook; nextLook = null; lookT = 70 + Math.random() * 60; place(); } // the road follows once the sky has visibly changed
   if (opt.env === 'any' && !only && roadT <= 0 && quiet && !nextLook) { nextRoad = other(ROADS, S.env); S.next = 1e9; leaving = 0.6; fade(1); }
@@ -375,6 +390,8 @@ function advance(dt, i = input(dt)) {
 // Other drivers sound the horn when they have reason to: cut up from the side, held up by a stopped car, or met head-on in their lane.
 const ire = { lane: null, still: 0, next: 0 };
 function manners(dt) {
+  if (S.turn || (isCity(S) && distanceToLine(S) < 35 &&
+      (S.route || phase(S, upcoming(S.ego.s)).main !== 'green'))) { ire.still = 0; return; }
   const n = trace.at(-1), c = chaser(S), e = S.ego; if (!n) return; if (trace.length === 1) Object.assign(ire, { lane: n.lane, still: 0, next: 0 });
   if (n.lane !== ire.lane) { ire.lane = n.lane; if (c && e.v > 5 && c.gap < 3 + e.v * 0.3 + Math.max(0, c.rel) * 2.2) snd.honk(c.a.id, 0.5 + Math.min(0.9, Math.max(0, c.rel) * 0.12), S); }
   const f = leader(S); ire.still = e.v < 1.5 && !(f && f.gap < 14) && c && c.gap < 14 ? ire.still + dt : 0; if (ire.still > 3.5 && S.t > ire.next) { ire.next = S.t + 4 + Math.random() * 4; snd.honk(c.a.id, 0.35 + Math.random() * 0.4, S); }
@@ -382,22 +399,39 @@ function manners(dt) {
 }
 let hudT = 0;
 function intersectionHUD() {
-  const panel = $('junction'), lamp = $('phase'), c = upcoming(S.ego.s);
-  const d = c - S.ego.s - stopLine(S) - EGO.l / 2;
-  const warning = S.t < S.redUntil;
-  panel.hidden = !isCity(S) || !!S.hit || (!warning && (d > 105 || d < -3));
+  const panel = $('junction'), lamp = $('phase'), note = $('route-note');
+  const city = isCity(S), open = optionsOpen(S), warning = S.t < S.redUntil;
+  const d = city ? distanceToLine(S) : S.linkAt - S.dist;
+  panel.hidden = !!S.hit || leaving > 0 || !(open || S.turn || warning || city && d <= 105 && d > -3);
   if (panel.hidden) return;
-  const state = warning ? 'red' : phase(S, c).main;
-  lamp.dataset.state = state;
-  lamp.textContent = warning ? '红灯越线 · 留意横向来车' :
-    ({ red: '红灯', amber: '黄灯', green: '绿灯' })[state] + ' · ' + (d < 1 ? '停止线' : Math.ceil(d) + ' m');
+  $('routes').hidden = !open;
+  lamp.hidden = !!S.turn;
+  if (city) {
+    const state = warning ? 'red' : phase(S, upcoming(S.ego.s)).main;
+    lamp.dataset.state = state;
+    lamp.textContent = warning ? '红灯越线 · 留意横向来车' :
+      ({ red: '红灯', amber: '黄灯', green: '绿灯' })[state] + ' · ' + (d < 1 ? '停止线' : Math.ceil(d) + ' m');
+  } else {
+    lamp.dataset.state = 'link';
+    lamp.textContent = '进城连接线 · ' + Math.ceil(d) + ' m';
+  }
+  if (open) directions.forEach((button, i) => {
+    const dir = (i - 1) * sd();
+    button.hidden = !city && dir < 0;
+    const place = destination(S, dir) === 'rural' ? '乡道' : city ? '街区' : '进城';
+    button.textContent = ['←', '↑', '→'][i] + (dir ? place : '直行') + (coarse ? '' : ' ' + 'JKL'[i]);
+    button.setAttribute('aria-pressed', String((S.route || 0) === dir));
+  });
+  note.textContent = S.turn ? '辅助转向中 · 油门和刹车由你控制' :
+    !S.route ? '' : city ? S.routeNote : S.env === 'hwy' ? '请提前进入最外侧车道' : '沿连接线进城';
+  note.hidden = !note.textContent;
 }
 
 function hud(dt) {
   const e = S.ego, v = kmh(e.v); if (v !== prevV) { $('v').textContent = v; prevV = v; } if (hintT > 0 && (hintT -= dt) <= 0) { $('hint').textContent = ''; if (guide.length) hint(guide.shift(), 4.6); } if (toastT > 0 && (toastT -= dt) <= 0) $('toast').hidden = true;
   $('p-b').style.transform = `scaleY(${e.p.toFixed(3)})`; $('p-g').style.transform = `scaleY(${e.th.toFixed(3)})`;
   if ((hudT -= dt) > 0) return; hudT = 0.12; if (!demo) { bendHint(); intersectionHUD(); } $('l-abs').dataset.on = e.abs ? 1 : 0; $('l-skid').dataset.on = !e.abs && e.skid > 0.25 ? 1 : 0; if ((S.set !== null) !== ($('b-cruise').getAttribute('aria-pressed') === 'true')) $('b-cruise').setAttribute('aria-pressed', String(S.set !== null));
-  $('clean').textContent = `无事故 ${((trip.clean + S.dist - (S.counted || 0)) / 1000).toFixed(1)} 公里`; const f = opt.gap ? leader(S) : null, ok = f && f.gap < 180 && f.gap > 0; $('gap').hidden = !ok; if (ok) { const r = kmh(f.rel); $('g-m').textContent = f.gap.toFixed(0) + ' 米'; $('g-s').textContent = e.v > 3 ? f.head.toFixed(1) + ' 秒' : ''; $('g-r').textContent = Math.abs(r) < 2 ? '同速' : r > 0 ? `你快 ${r} km/h` : `你慢 ${-r} km/h`; $('gap').dataset.near = e.v > 8 && f.head < 1 ? 1 : 0; }
+  $('clean').textContent = `无事故 ${((trip.clean + S.dist - (S.counted || 0)) / 1000).toFixed(1)} 公里`; const f = opt.gap && !S.turn ? leader(S) : null, ok = f && f.gap < 180 && f.gap > 0; $('gap').hidden = !ok; if (ok) { const r = kmh(f.rel); $('g-m').textContent = f.gap.toFixed(0) + ' 米'; $('g-s').textContent = e.v > 3 ? f.head.toFixed(1) + ' 秒' : ''; $('g-r').textContent = Math.abs(r) < 2 ? '同速' : r > 0 ? `你快 ${r} km/h` : `你慢 ${-r} km/h`; $('gap').dataset.near = e.v > 8 && f.head < 1 ? 1 : 0; }
 }
 function frame(stamp) {
   requestAnimationFrame(frame); let dt = Math.min(0.1, (stamp - last) / 1000 || 0.016); last = stamp; if (dt < 0) dt = 0.016; // up to 0.1 s so slow computers still run in real time
