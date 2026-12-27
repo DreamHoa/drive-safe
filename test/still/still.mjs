@@ -2,7 +2,7 @@
 //   RIG=folder node test/still/still.mjs out-folder [names, comma separated | all]     SCENES='{"name":{...}}' for scenes by hand     WxH=1600x900
 // country cn|ph, env hwy|city|rural, look day|overcast|rain|dusk|night|fog, s metres along the road, cars [[kind, x, metres ahead, extra]], side L|R, free [x, y, metres ahead, yaw, pitch, fov]
 import { screen, save } from './dom.mjs'; import fs from 'fs'; import path from 'path'; import * as THREE from '../../site/lib/three.module.js';
-const { World } = await import('../../site/js/world.js'), { reseed } = await import('../../site/js/tex.js'), [W, H] = (process.env.WxH || '1600x900').split('x').map(Number), out = process.argv[2] || '/tmp/still', only = process.argv[3] && process.argv[3] !== 'all' ? process.argv[3].split(',') : null; fs.mkdirSync(out, { recursive: true });
+const { World } = await import('../../site/js/world.js'), { reseed } = await import('../../site/js/models/kit/tex.js'), [W, H] = (process.env.WxH || '1600x900').split('x').map(Number), out = process.argv[2] || '/tmp/still', only = process.argv[3] && process.argv[3] !== 'all' ? process.argv[3].split(',') : null; fs.mkdirSync(out, { recursive: true });
 globalThis.innerWidth = W; globalThis.innerHeight = H;
 const t0 = Date.now(), lap = () => ((Date.now() - t0) / 1000).toFixed(0) + 's', w = new World(screen(W, H)); await w.load(() => {}); console.log('loaded', lap());
 const L = { sedan: 4.7, sedanL: 4.95, suv: 4.6, evsuv: 5.05, ev: 4.95, hatch: 4.2, mpv: 4.5, wagon: 4.6, taxi: 4.55, truck: 9.6, flatbed: 9.6, bus: 11.5, jeepney: 6.4 }, COL = [0xe9eaeb, 0x23262b, 0x8d9297, 0x1f3a63, 0xe4e6e7, 0x5a5e63, 0x7a1518]; let id = 0;

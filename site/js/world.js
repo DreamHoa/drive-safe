@@ -1,12 +1,17 @@
 // Scene: sky, light, weather, road surroundings, first-person camera, final image.
 import { asset, data } from './core/assets.js';
 import * as THREE from '../lib/three.module.js';
-import * as T from './tex.js';
-import * as CARS from './models.js';
-import { buildCabin, mergeG, bar } from './cabin.js';
+import * as T from './models/kit/tex.js';
+import { guideSign, limitSign } from './models/kit/sign-face.js';
+import { build, loadModels, FILES } from './models/index.js';
+import { BASE } from './models/kit/files.js';
+import { M } from './models/kit/materials.js';
+import { mergeG, bar, rb, mesh as part } from './models/kit/shape.js';
+import { setPlates } from './models/cars/vehicle.js';
+import { egoHood } from './models/cabin/hood.js';
+import { buildCabin } from './models/cabin/index.js';
 import { Surround } from './reflect.js';
 import * as ROAD from './sim/road.js';
-const { M, build, egoHood, loadModels, FILES, BASE, rb, mesh: part } = CARS;
 
 // ---- Road alignment -------------------------------------------------------
 // Everything is modelled along a straight axis (x across, z = -s) and turned onto the real centre line of road.js by the vertex
@@ -411,11 +416,11 @@ export class World {
   gantries(root) {
     const out = [], m = this.m, S = (t, w, h) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, roughness: 0.5, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.05 })); q.frustumCulled = false; q.userData.text = 1; return q; }, add = (every, off, fn) => { const g = new THREE.Group(); fn(g); root.add(g); out.push({ g, every, off }); };
     add(1400, 260, (g) => { const l = [box(0.35, 7.6, 0.35, 9.9, 3.8, 0), box(0.35, 7.6, 0.35, -7.9, 3.8, 0)]; for (const y of [6.1, 7.5]) for (const z of [-0.35, 0.35]) l.push(box(18, 0.11, 0.11, 1, y, z)); l.push(box(5.6, 2.8, 0.04, 5.4, 6.9, 0.46), box(5.6, 2.8, 0.04, -2.4, 6.9, 0.46)); // sign backs, seen in the mirrors
-      for (let x = -7.9; x < 9.9; x += 1.1) l.push(box(0.06, 1.4, 0.06, x, 6.8, 0.35), new THREE.BoxGeometry(0.05, 1.75, 0.05).rotateZ(0.67).translate(x + 0.55, 6.8, 0.35)); this.mesh(g, mergeG(l), m.post, true); const a = S(T.guideSign([['滨江  临港', 0.08, 0.3, 120], ['24 km', 0.94, 0.3, 90, 'right'], ['出口 218B', 0.08, 0.7, 92], ['2 km', 0.94, 0.7, 90, 'right']]), 5.6, 2.8); a.position.set(5.4, 6.9, 0.5); g.add(a); const b = S(T.guideSign([['云岭  直行', 0.5, 0.36, 120, 'center'], ['↑', 0.5, 0.74, 130, 'center']]), 5.6, 2.8); b.position.set(-2.4, 6.9, 0.5); g.add(b); });
+      for (let x = -7.9; x < 9.9; x += 1.1) l.push(box(0.06, 1.4, 0.06, x, 6.8, 0.35), new THREE.BoxGeometry(0.05, 1.75, 0.05).rotateZ(0.67).translate(x + 0.55, 6.8, 0.35)); this.mesh(g, mergeG(l), m.post, true); const a = S(guideSign([['滨江  临港', 0.08, 0.3, 120], ['24 km', 0.94, 0.3, 90, 'right'], ['出口 218B', 0.08, 0.7, 92], ['2 km', 0.94, 0.7, 90, 'right']]), 5.6, 2.8); a.position.set(5.4, 6.9, 0.5); g.add(a); const b = S(guideSign([['云岭  直行', 0.5, 0.36, 120, 'center'], ['↑', 0.5, 0.74, 130, 'center']]), 5.6, 2.8); b.position.set(-2.4, 6.9, 0.5); g.add(b); });
     add(1400, 960, (g) => { this.mesh(g, mergeG([box(70, 1.6, 9, -6, 7.0, 0), box(70, 0.35, 9.8, -6, 7.9, 0), box(70, 0.8, 0.2, -6, 8.5, 4.8), box(70, 0.8, 0.2, -6, 8.5, -4.8), ...[-8.7, 13.5, -31].flatMap((x) => [-2.6, 2.6].map((z) => new THREE.CylinderGeometry(0.65, 0.65, 6.3, 24).translate(x, 3.1, z))), ...[-8.7, 13.5, -31].map((x) => box(1.6, 0.7, 8, x, 6.0, 0))]), m.concrete, true); });
-    add(700, 90, (g) => { this.mesh(g, new THREE.CylinderGeometry(0.06, 0.06, 3.2, 12).translate(10.1, 1.6, 0), m.post, true); const s = S(T.limitSign(120), 1.2, 1.2); s.geometry = new THREE.CircleGeometry(0.62, 40); s.position.set(10.1, 3.2, 0.08); g.add(s); }); add(700, 500, (g) => { this.mesh(g, new THREE.CylinderGeometry(0.06, 0.06, 3, 12).translate(10.3, 1.5, 0), m.post, true); const s = S(T.guideSign([['保持车距', 0.5, 0.52, 150, 'center']], 768, 320), 2.4, 1); s.position.set(10.3, 3, 0.08); g.add(s); }); return out;
+    add(700, 90, (g) => { this.mesh(g, new THREE.CylinderGeometry(0.06, 0.06, 3.2, 12).translate(10.1, 1.6, 0), m.post, true); const s = S(limitSign(120), 1.2, 1.2); s.geometry = new THREE.CircleGeometry(0.62, 40); s.position.set(10.1, 3.2, 0.08); g.add(s); }); add(700, 500, (g) => { this.mesh(g, new THREE.CylinderGeometry(0.06, 0.06, 3, 12).translate(10.3, 1.5, 0), m.post, true); const s = S(guideSign([['保持车距', 0.5, 0.52, 150, 'center']], 768, 320), 2.4, 1); s.position.set(10.3, 3, 0.08); g.add(s); }); return out;
   }
-  ruralSigns(root) { const t70 = T.limitSign(70), g = new THREE.Group(); this.mesh(g, new THREE.CylinderGeometry(0.05, 0.05, 2.8, 12).translate(4.6, 1.4, 0), this.m.post, true); const s = new THREE.Mesh(new THREE.CircleGeometry(0.4, 40), new THREE.MeshStandardMaterial({ map: t70, roughness: 0.5, emissiveMap: t70, emissive: 0xffffff, emissiveIntensity: 0.05 })); s.position.set(4.6, 2.6, 0.07); s.userData.text = 1; this.mesh(g, new THREE.CylinderGeometry(0.4, 0.4, 0.02, 32).rotateX(Math.PI / 2).translate(4.6, 2.6, 0.04), this.m.post); g.add(s); root.add(g); return [{ g, every: 600, off: 200 }]; }
+  ruralSigns(root) { const t70 = limitSign(70), g = new THREE.Group(); this.mesh(g, new THREE.CylinderGeometry(0.05, 0.05, 2.8, 12).translate(4.6, 1.4, 0), this.m.post, true); const s = new THREE.Mesh(new THREE.CircleGeometry(0.4, 40), new THREE.MeshStandardMaterial({ map: t70, roughness: 0.5, emissiveMap: t70, emissive: 0xffffff, emissiveIntensity: 0.05 })); s.position.set(4.6, 2.6, 0.07); s.userData.text = 1; this.mesh(g, new THREE.CylinderGeometry(0.4, 0.4, 0.02, 32).rotateX(Math.PI / 2).translate(4.6, 2.6, 0.04), this.m.post); g.add(s); root.add(g); return [{ g, every: 600, off: 200 }]; }
   buildCity(tile, P) {
     const m = this.m, rr = T.rr, H = P / 2, env = 'city'; this.mesh(tile, strip(-14, 4.1, P, 0, 4, 6), m.city); const cs = new THREE.PlaneGeometry(260, 16, 26, 2).rotateX(-Math.PI / 2).translate(-5, -0.004, 0); { const u = cs.attributes.uv, p = cs.attributes.position; for (let i = 0; i < u.count; i++) u.setXY(i, p.getX(i) / 4, p.getZ(i) / 4); } this.mesh(tile, cs, this.surface({ color: 0x9d9ea0 }, 'asphalt', 1.35)); tile.children.at(-1).layers.set(GROUND);
     const seg = (x0, x1, y, uv) => [1, -1].map((s) => strip(x0, x1, H - 14, y, uv).translate(0, 0, s * (14 + (H - 14) / 2))), w = [], y = []; for (const x of [-1.65, -8.25]) for (const s of [1, -1]) for (let z = 15; z < H; z += 6) w.push(strip(x - 0.06, x + 0.06, z > 15 && z < 36 ? 6 : 2.4, 0.012, 1, 3).translate(0, 0, s * (z + 1.5))); w.push(...seg(1.6, 1.72, 0.012, 1), ...seg(-11.62, -11.5, 0.012, 1)); y.push(...seg(-5.12, -5.0, 0.012, 1), ...seg(-4.9, -4.78, 0.012, 1));
@@ -515,7 +520,7 @@ export class World {
     if (c === this.country) return; this.around.queue.length = 0; const mine = this.country;
     for (const k in this.envs) { const g = this.envs[k], keep = new Set([...Object.values(this.m), ...this.fac, ...this.shop, this.hillM]); this.scene.remove(g); g.traverse((q) => { q.geometry?.dispose(); if (q.isInstancedMesh) q.dispose(); if (q.userData.text && q.isMesh && !keep.has(q.material)) { q.material.map?.dispose(); q.material.dispose(); } }); delete this.envs[k]; for (const t in this.trees) { this.trees[t].cross.dispose(); delete this.trees[t].lists[k]; } }
     for (const [, g] of this.models) this.scene.remove(g); this.models.clear(); if (mine === 'cn') for (const k in this.tx) this.tx[k].dispose(); // pictures go back to the graphics card by themselves when needed again
-    const old = this.abroad[mine]; if (old?.ok) { old.mod.free(this); delete this.abroad[mine]; } this.root = null; this.country = c; this.mod = this.abroad[c]?.mod; CARS.setPlates?.(c);
+    const old = this.abroad[mine]; if (old?.ok) { old.mod.free(this); delete this.abroad[mine]; } this.root = null; this.country = c; this.mod = this.abroad[c]?.mod; setPlates(c);
   }
   look1(look) { return params({ ...LOOK[look], ...this.mod?.LOOK?.[look] }); } // a country may bring its own sky and light
   // side: 'R' or 'L', which side of the road people drive on. The simulation always thinks in right-hand traffic.

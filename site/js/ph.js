@@ -22,13 +22,13 @@
 import { LAID } from './sim/countries/ph-plots.js';
 import { bends, WRAP } from './sim/road.js';
 import { ENVS, setCountry } from './sim/index.js';
-import { loadCars, freeCars, FILES as CARFILES } from './phcars.js';
+import { loadCars, freeCars, FILES as CARFILES } from './models/cars/jeepney.js';
 import { asset, data } from './core/assets.js';
 import * as THREE from '../lib/three.module.js';
 import { GLTFLoader } from '../lib/GLTFLoader.js';
 import { MeshoptDecoder } from '../lib/meshopt_decoder.module.js';
-import * as T from './tex.js';
-import { BASE } from './models.js';
+import * as T from './models/kit/tex.js';
+import { BASE } from './models/kit/files.js';
 
 const HOUSES = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'r1', 'r2', 'r3', 'r4', 'r5'], SHEETS = ['city', 'rural', 'props', 'veh', 'sky'], GLOW = ['city', 'rural', 'sky']; // pictures, and those with lit windows at night
 const PARKED = ['jeepney', 'trike', 'moto', 'stall', 'guard']; // share the picture 'veh'
