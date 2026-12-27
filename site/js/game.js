@@ -1,7 +1,7 @@
 // Game flow: input, timing, on-screen panels, explanations, scores.
 import { EVENTS, ENVS, LOOKS, byId, createDrive, step, leader, chaser, laneFree, laneOf, me } from './sim.js';
 import { destination, distanceToLine, optionsOpen, selectRoute } from './routes.js';
-import { isCity, phase, stopLine, upcoming } from './signals.js';
+import { isCity, nearest, phase, upcoming } from './signals.js';
 import { curve, nextBend } from './road.js';
 import { World } from './world.js';
 import { Sound } from './sound.js';
@@ -55,6 +55,9 @@ function fromTouch(dt) { // brake: a touch is light, holding presses on, sliding
 const dz = (v, d = 0.12) => (Math.abs(v) < d ? 0 : (Math.sign(v) * (Math.abs(v) - d)) / (1 - d)), was = {};
 const press = (gp, i, id = gp.index + ':' + i) => { const p = !!gp.buttons[i]?.pressed, e = p && !was[id]; was[id] = p; return e; };
 function fromPad(gp) {
+  for (const [button, dir] of [[14, -1], [12, 0], [15, 1]]) {
+    if (press(gp, button) && mode === 'run' && optionsOpen(S)) chooseDirection(dir);
+  }
   const x = dz(gp.axes[0] ?? 0), b = (i) => gp.buttons[i]?.value ?? 0, thr = dz(b(7), 0.04), brk = dz(b(6), 0.04), rx = dz(gp.axes[2] ?? 0, 0.3);
   if (press(gp, 9)) mode === 'run' ? pause() : mode === 'pause' && resume(); if (press(gp, 2) && mode === 'run') cruise(); if (press(gp, 0) && mode !== 'run') ({ menu: $('go'), replay: $('rp-x'), debrief: $('next'), 'retry-ready': $('takeover'), pause: $('resume'), summary: $('again') })[mode]?.click();
   return { thr: brk ? 0 : thr, brk, steer: Math.sign(x) * Math.abs(x) ** 1.5, look: b(5) - b(4) || rx, hard: brk > 0.97, horn: mode === 'run' && b(0) > 0.5, analog: true, busy: thr > 0 || brk > 0 || x !== 0 };
@@ -159,7 +162,8 @@ function journey(dt) { // runs only while driving
   if (S.hit) { if (leaving > 0) { leaving = 0; if (!soft(S.hit.kind)) fade(0); } return; }
   if (S.exitTo && !leaving) { nextRoad = S.exitTo; S.next = 1e9; leaving = 0.6; fade(1); return; }
   if (leaving > 0) { leaving -= dt; if (leaving <= 0) { tally(); const v = S.ego.v, set = S.set, e = nextRoad, top = Math.min(e === 'hwy' ? 34 : e === 'city' ? 14 : 19, (limitIn(e) * 1.02) / 3.6); go(e, opt.look === 'any' ? pick(looksFor(e)) : opt.look, 'on'); S.ego.v = Math.min(v, top); if (set !== null) S.set = Math.min(set, top); hint(`进入${road(e)}`, 3); } return; }
-  const quiet = !S.ev && !S.hit && !S.route && !S.turn && !optionsOpen(S); lookT -= dt; roadT -= dt;
+  const quiet = !S.ev && !S.hit && !S.route && !S.turn && !optionsOpen(S) &&
+    !(isCity(S) && Math.abs(S.ego.s - nearest(S.ego.s)) < 22); lookT -= dt; roadT -= dt;
   if (opt.look === 'any' && !only && lookT <= 0 && !world.to && !nextLook && quiet && roadT > 25) { nextLook = other(looksFor(S.env), S.look); world.drift(nextLook, 16); lookT = 1e9; }
   if (nextLook && quiet && (!world.to || world.k >= 0.5)) { S.look = nextLook; nextLook = null; lookT = 70 + Math.random() * 60; place(); } // the road follows once the sky has visibly changed
   if (opt.env === 'any' && !only && roadT <= 0 && quiet && !nextLook) { nextRoad = other(ROADS, S.env); S.next = 1e9; leaving = 0.6; fade(1); }
@@ -372,7 +376,12 @@ function practice(filter) {
 function list() { practice('all'); mode = 'list'; show('list'); }
 $('filters').addEventListener('click', (e) => { const f = e.target.dataset.filter; if (f) practice(f); }); $('l-home').onclick = () => menu();
 $('l-body').addEventListener('click', (e) => { const b = e.target.closest('[data-run]'); if (b) begin(b.dataset.run); });
-const begin = async (id) => { if (fetching) { mode = 'load'; $('l-msg').textContent = `正在下载${LANDS[opt.country]}的道路…`; show('load'); await fetching; } startTrip(id); }; $('go').onclick = () => begin(null); $('cr').onclick = () => { mode = 'credits'; show('credits'); }; $('cr-back').onclick = menu; $('pickone').onclick = list; $('l-back').onclick = menu; $('next').onclick = () => go(S.env, S.look); $('d-re-play').onclick = () => replay(trip.done.at(-1), 'debrief'); $('p-re').onclick = () => replay(lastClip(), 'pause'); $('t-re').onclick = () => { if (mode === 'run' && !S.hit) { pause(); replay(lastClip(), 'pause'); } };
+const begin = async (id) => { if (fetching) { mode = 'load'; $('l-msg').textContent = `正在下载${LANDS[opt.country]}的道路…`; show('load'); await fetching; } startTrip(id); }; $('go').onclick = () => begin(null);
+$('city-drive').onclick = () => {
+  setOpt('env', 'city'); setOpt('level', 'natural');
+  begin(null);
+};
+ $('cr').onclick = () => { mode = 'credits'; show('credits'); }; $('cr-back').onclick = menu; $('pickone').onclick = list; $('l-back').onclick = menu; $('next').onclick = () => go(S.env, S.look); $('d-re-play').onclick = () => replay(trip.done.at(-1), 'debrief'); $('p-re').onclick = () => replay(lastClip(), 'pause'); $('t-re').onclick = () => { if (mode === 'run' && !S.hit) { pause(); replay(lastClip(), 'pause'); } };
 $('rp-seat').onclick = () => view('seat'); $('rp-above').onclick = () => view('above'); $('rp-on').onclick = playOn; $('rp-slow').onclick = () => { rp.slow = !rp.slow; rp.first = false; paintReplay(); }; $('rp-x').onclick = closeReplay; $('rp-marks').addEventListener('click', (e) => { const b = e.target.closest('[data-at]'); if (b) seek(rp.c.marks[b.dataset.at].t, true); });
 { const el = $('rp-line'), to = (e) => { const r = el.getBoundingClientRect(); seek(rp.c.from + clamp((e.clientX - r.left) / r.width, 0, 1) * (rp.c.end - rp.c.from), true); }; el.addEventListener('pointerdown', (e) => { el.setPointerCapture(e.pointerId); to(e); }); el.addEventListener('pointermove', (e) => el.hasPointerCapture(e.pointerId) && to(e)); }
 $('s-rows').addEventListener('click', (e) => { const b = e.target.closest('[data-play]'); if (b) replay(trip.done[b.dataset.play], 'summary'); });

@@ -31,16 +31,16 @@ button.main{background:var(--sign);border-color:#fff;font-weight:600;font-size:1
 </style>
 <main id="menu" class="panel" hidden>
 <h1>突发路况<br>反应训练</h1>
-<p>留意前车、后视镜和路边的动静。想自在开一段，选「自然」。想多练几次，选「频繁」或「密集」。</p>
-<div class="row"><button id="go" class="main">开始开车</button><button id="pickone">专项练习</button></div>
+<p>留意前车、后视镜和路边的动静。选「城市漫游」体验变灯和转弯。想多练几次，选「频繁」或「密集」。</p>
+<div class="row"><button id="go" class="main">开始开车</button><button id="city-drive" title="按当前地区和天气开始城市自然驾驶">城市漫游</button><button id="pickone">专项练习</button></div>
 <p id="past"></p>
 <div class="set land" id="o-land" hidden><span>地区</span><div class="row"><button data-set="country:cn">中国</button><button data-set="country:ph">菲律宾</button><small id="o-load" role="status"></small></div></div>
 <div class="set"><span>道路</span><div class="row"><button data-set="env:any">随机</button><button data-set="env:hwy">高速</button><button data-set="env:city">城市</button><button data-set="env:rural">乡村</button></div>
 <span>天气</span><div class="row"><button data-set="look:any">随机</button><button data-set="look:day">晴</button><button data-set="look:overcast">阴</button><button data-set="look:rain">雨</button><button data-set="look:dusk">黄昏</button><button data-set="look:night">夜</button><button data-set="look:fog">雾</button></div>
 <span>突发</span><div class="row"><button data-set="level:natural">自然</button><button data-set="level:max">频繁</button><button data-set="level:hell">密集</button><small id="pace-note" aria-live="polite"></small></div></div>
 <div class="set side" id="o-side" hidden><span>行驶</span><div class="row"><button data-set="side:R">靠右</button><button data-set="side:L">靠左</button></div></div>
-<dl class="keys"><dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd>油门、刹车：轻按轻踩，按住加重</dd><dt><kbd>空格</kbd></dt><dd>急刹（快速连按两下 ↓ 也行）</dd><dt><kbd>←</kbd><kbd>→</kbd></dt><dd>打方向：轻点小幅，按住加大，松手回正</dd><dt><kbd>Q</kbd><kbd>E</kbd></dt><dd>按住转头看左边、右边</dd><dt><kbd>C</kbd><kbd>H</kbd><kbd>M</kbd><kbd>Esc</kbd></dt><dd>定速、喇叭、后视镜、暂停</dd><dt><kbd>R</kbd></dt><dd>回放刚才的危险</dd></dl>
-<dl class="keys touch"><dt>左手</dt><dd>在方向条上左右滑动打方向，松手回正</dd><dt>右手</dt><dd>油门和刹车。刹车轻点是轻刹，手指滑得越远越重，连点两下急刹</dd><dt>转头</dt><dd>按住“看左”“看右”</dd></dl>
+<dl class="keys"><dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd>油门、刹车：轻按轻踩，按住加重</dd><dt><kbd>空格</kbd></dt><dd>急刹（快速连按两下 ↓ 也行）</dd><dt><kbd>←</kbd><kbd>→</kbd></dt><dd>打方向：轻点小幅，按住加大，松手回正</dd><dt><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd></dt><dd>自然驾驶选路，左转、直行、右转</dd><dt><kbd>Q</kbd><kbd>E</kbd></dt><dd>按住转头看左边、右边</dd><dt><kbd>C</kbd><kbd>H</kbd><kbd>M</kbd><kbd>Esc</kbd></dt><dd>定速、喇叭、后视镜、暂停</dd><dt><kbd>R</kbd></dt><dd>回放刚才的危险</dd></dl>
+<dl class="keys touch"><dt>左手</dt><dd>在方向条上左右滑动打方向，松手回正</dd><dt>右手</dt><dd>油门和刹车。刹车轻点是轻刹，手指滑得越远越重，连点两下急刹</dd><dt>选路</dt><dd>点路线按钮，转弯时自己控制油门和刹车</dd><dt>转头</dt><dd>按住“看左”“看右”</dd></dl>
 <div class="set tight"><span>设置</span><div class="row"><button data-opt="gap">车距显示</button><button data-opt="mirror">后视镜</button><button data-opt="sound">声音</button><button data-opt="lite">流畅优先</button><button class="full">全屏</button></div></div>
 <p class="fine">手柄插上就能用。键盘和屏幕有延迟，也不同于脚踩刹车，成绩适合和自己比，不能代表真实驾驶能力。<button id="cr" class="link">素材来源</button></p>
 </main>

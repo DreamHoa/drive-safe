@@ -31,7 +31,7 @@ function priority(S, dir, c) {
     if (!a.solid || a.hidden || a.role === 'parked') continue;
     const ds = a.s - c;
     if (a.role === 'cross') {
-      if (Math.abs(ds) < 6 && (a.x - road.mid) * Math.sign(a.h) < 12) return '等横向来车通过';
+      if (!a.waitSide && Math.abs(ds) < 6 && (a.x - road.mid) * Math.sign(a.h) < 12) return '等横向来车通过';
     } else if (dir < 0 && Math.cos(a.h) < 0 && ds > -4 - a.l / 2 &&
         ds < a.l / 2 + Math.max(ph ? 14 : 21, a.u * (ph ? 4.5 : 5.6))) return '让对向车先行';
     else if (dir > 0 && a.role === 'rider' && a.u > 0.5 && a.x > S.ego.x &&
