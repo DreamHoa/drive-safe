@@ -57,10 +57,12 @@ function resolve(S, how) {
 }
 
 // ---- drive --------------------------------------------------------------
-export function createDrive({ env, look = 'day', level = 'max', only = null, seed = 1, used = {}, side = 'R', country = 'cn' }) {
+export function createDrive({ env, look = 'day', level = 'max', only = null, seed = 1, used = {}, side = 'R', country = 'cn', at = null }) { // at: start at this s instead of somewhere along the road
   setCountry(country);
   const V = ENVS[env].start * KMH, S = { env, look, level, only, side, country, seed: seed | 0, t: 0, dist: 0, actors: [], hist: [], nextId: 1, want: {}, used, tries: {}, done: [], ev: null, hold: null, next: 0, tick: 0, waitT: null, hit: null, scrape: 0, state: 'drive', inp: { thr: 0, brk: 0, steer: 0 }, mu: LOOKS[look].mu, set: null, ego: newEgo(V) };
-  rnd(S); S.ego.s = env === 'city' ? -WRAP + 260 : 600 + Math.floor(rnd(S) * 20) * 420 * (env === 'hwy' ? 1 : 0); S.next = only ? 3 : range(S, 4, 8); populate(S, true); return S;
+  rnd(S); const r = rnd(S); S.ego.s = env === 'city' ? -WRAP + CROSS * Math.floor(r * 65) + 20 : 600 + Math.floor(r * (env === 'hwy' ? 20 : 38)) * 420; // in town just past a junction
+  if (at !== null) S.ego.s = at; else for (let i = 0; i < 20 && env !== 'city' && easySpeed(S, S.ego.s) < V; i++) S.ego.s += 20; S.ego.v = Math.min(V, easySpeed(S, S.ego.s)); // not in the middle of a sharp bend
+  S.next = only ? 3 : range(S, 4, 8); populate(S, true); return S;
 }
 function corners(s, x, l, w, h) { const c = Math.cos(h), n = Math.sin(h), o = []; for (const [i, j] of [[1, 1], [1, -1], [-1, -1], [-1, 1]]) { const f = (i * l) / 2, r = (j * w) / 2; o.push([s + f * c - r * n, x + f * n + r * c]); } return o; }
 export function overlap(A, B) {
