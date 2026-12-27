@@ -1,0 +1,5 @@
+// node vis.mjs id env country n : from live() to the moment the nearest part of it is really in view, seconds
+import { drive } from '/home/claude/scratch/more/A/test/driver.mjs'; import { ENVS, halfW } from '/home/claude/drive-safe/site/js/sim.js'; import { setCountry } from '/home/claude/drive-safe/site/js/traffic.js'; import { sight } from '/home/claude/drive-safe/site/js/road.js';
+const [id, env, c, n] = process.argv.slice(2); setCountry(c); const o = [];
+for (let i = 1; i <= n; i++) { let was = null, t0, seen = 1; drive({ env, country: c, only: id, look: 'day', seed: i * 31 + 5, speed: ENVS[env].limit, head: 2, r: 1.2, looks: true, wander: 14, time: 60, each(S) { const E = S.ev; if (E && E !== was && E.onset !== null) { was = E; seen = 0; t0 = S.t; } if (seen) return; const a = S.actors.find((q) => q.id === was.haz[0]); if (!a) { seen = 1; o.push('gone'); return; } const h = halfW(a), x = a.x > S.ego.x ? Math.max(a.x - h, S.ego.x) : Math.min(a.x + h, S.ego.x); if (sight(S, a.s - a.w / 2, x)) { seen = 1; o.push((S.t - t0).toFixed(1)); } else if (S.t - t0 > 6) { seen = 1; o.push('>6'); } } }); }
+console.log(id, env, c, o.join(' '));
