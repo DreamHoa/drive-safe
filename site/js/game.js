@@ -103,14 +103,14 @@ function cruise() { S.set = S.set === null ? S.ego.v : null; $('b-cruise').setAt
 function setOpt(k, v) { opt[k] = v; store.opt = opt; save(); if (k === 'sound') snd.set(v); if (k === 'mirror' && world) world.mirrorOn = v; if (k === 'lite' && world) setLite(); paintOpts(); }
 function setLite() { world.lite = opt.lite; world.quality = opt.lite ? 0.62 : 1; world.resize(innerWidth, innerHeight); }
 const paceNote = {
-  natural: '有时一路平静，有时接连遇到状况。',
+  natural: '日常车流，突发间隔有长有短。',
   max: '间隔较短，适合集中练习。',
   hell: '间隔最短，情况可能接连出现。',
 };
 function paintOpts() {
   $('pace-note').textContent = paceNote[opt.level];
   for (const b of document.querySelectorAll('[data-opt]')) b.setAttribute('aria-pressed', String(!!opt[b.dataset.opt])); for (const b of document.querySelectorAll('[data-set]')) { const [k, v] = b.dataset.set.split(':'); b.setAttribute('aria-pressed', String(opt[k] === v)); } $('o-side').hidden = !sides(); $('o-land').hidden = !lands(); }
-document.addEventListener('click', (e) => { const b = e.target.closest('[data-opt]'), v = e.target.closest('[data-set]'); if (b) { setOpt(b.dataset.opt, !opt[b.dataset.opt]); b.blur(); } if (v) { const [k, x] = v.dataset.set.split(':'); setOpt(k, x); if (k === 'country') goLand(); else if (k !== 'level') startDemo(); } });
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-opt]'), v = e.target.closest('[data-set]'); if (b) { setOpt(b.dataset.opt, !opt[b.dataset.opt]); b.blur(); } if (v) { const [k, x] = v.dataset.set.split(':'); setOpt(k, x); if (k === 'country') goLand(); else if (k !== 'level' || demo && (S.level === 'natural') !== (x === 'natural')) startDemo(); } });
 function goLand() { // chosen in the menu: fetch, then show it behind the menu; the last choice wins
   const c = opt.country, note = (t) => ($('o-load').textContent = t); note(''); if (c === 'cn' || c === land) { fetching = null; land = c; paintOpts(); if (demo) startDemo(); return Promise.resolve(); }
   note('正在下载…'); const p = (fetching = fetchLand(c, (k) => { if (fetching === p) { note(`正在下载 ${Math.round(k * 100)}%`); bar(k * 100); } }).then(() => { if (fetching !== p) { if (opt.country === 'cn') land = 'cn'; return; } note(''); fetching = null; paintOpts(); if (demo) startDemo(); }, (e) => { console.warn('country', e); if (fetching !== p) return; fetching = null; setOpt('country', land); note('下载失败，请检查网络后再试'); })); return p;
@@ -155,7 +155,7 @@ function resume() { mode = 'run'; show(null); last = performance.now(); $('c').f
 const hush = () => snd.update(S, { on: false, sd: sd() });
 function tally() { if (!trip || demo) return; const d = S.dist - (S.counted || 0); trip.clean += d; trip.best = Math.max(trip.best, trip.clean); trip.dist += d; trip.time += S.t - (S.countedT || 0); S.counted = S.dist; S.countedT = S.t; }
 function menu() { mode = 'menu'; show('menu'); fade(0); only = null; trip = null; startDemo(); const p = (store.trips || []).at(-1); $('past').textContent = p ? `上次：${p.km.toFixed(1)} 公里，反应中位数 ${p.med ? p.med.toFixed(2) + ' 秒' : '无'}，碰撞 ${p.crash} 次` : ''; }
-function startDemo() { demo = true; S = createDrive({ env: opt.env === 'any' ? 'hwy' : opt.env, look: opt.look === 'any' ? 'day' : opt.look, level: 'max', seed: 11, side: sd() < 0 ? 'L' : 'R', country: land }); S.next = 1e9; S.set = S.ego.v; scene(S.env, S.look); world.mirrorOn = false; }
+function startDemo() { demo = true; S = createDrive({ env: opt.env === 'any' ? 'hwy' : opt.env, look: opt.look === 'any' ? 'day' : opt.look, level: opt.level === 'natural' ? 'natural' : 'max', seed: 11, side: sd() < 0 ? 'L' : 'R', country: land }); S.next = 1e9; S.set = S.ego.v; scene(S.env, S.look); world.mirrorOn = false; }
 function fade(v, fast) { $('black').style.transition = fast ? 'opacity .08s' : 'opacity .5s'; $('black').style.opacity = v; }
 
 // ======== the last seconds, kept to explain what happened ========

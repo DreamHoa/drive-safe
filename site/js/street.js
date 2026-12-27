@@ -2,7 +2,7 @@
 // the simulation snapshot, so a retry doesn't invent a different passer-by.
 import { STALLS, stopAt, tileOf } from './street-sites.js';
 import { LAID } from './phplots.js';
-import { ENVS, CROSS, add, byID, clamp, laneFree, pick, range, rnd, shift } from './traffic.js';
+import { ENVS, CROSS, add, byID, carKind, clamp, laneFree, pick, range, rnd, shift } from './traffic.js';
 
 function glance(S, a, age, duration) {
   // Slow to a stop, look towards the traffic, then carry on along the pavement.
@@ -31,8 +31,27 @@ function finish(S, a, q) {
   else { a.ind = 0; a.brake = false; }
 }
 
+// The light on the main road is green. A car coming from the side usually
+// stops before the crossing. The outer lane leaves the inner one to red_runner.
+function sideStreet(S, left) {
+  const e = S.ego, junction = Math.ceil(e.s / CROSS) * CROSS;
+  const d = junction - e.s;
+  if (d > 108) { S.cornerSeen = false; return; }
+  if (S.cornerSeen || S.ev || left < 14 || d < 32 || e.v < 4 || d > e.v * 6) return;
+  S.cornerSeen = true;
+  if (rnd(S) > 0.63) return;
+  const speed = range(S, 5.3, 7.6);
+  const car = add(S, { kind: carKind(S), role: 'sideStreet', lane: 99,
+    s: junction + 5.6, x: 36, h: -Math.PI / 2, u: speed, solid: false });
+  // The crossing is four metres wide and centred 12.2 m from the junction centre.
+  const stop = ENVS.city.mid + 12.2 + 2 + car.l / 2 + range(S, 0.65, 1.5);
+  car.a = -speed * speed / (2 * (car.x - stop));
+  car.brake = true;
+}
+
 export function streetLife(S) {
   const time = S.t, left = S.next - time;
+  if (S.country === 'cn') sideStreet(S, left);
   const q = S.street;
   if (q) {
     const a = byID(S, q.id);
