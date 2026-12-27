@@ -1,0 +1,6 @@
+// every danger called off: why. node ob.mjs env country A B
+const [,,env,country,A,B]=process.argv;const {drive}=await import('/home/user/drive-safe/test/driver.mjs');const {inSight}=await import('/home/user/drive-safe/site/js/dangers/kit/sight.js');
+const speed=(country==='ph'?{hwy:95,city:45,rural:58}:{hwy:116,city:54,rural:68})[env];const o={};let arm=0,liv=0;
+for(let i=+A;i<=+B;i++){let E=null,t0,h=null;drive({env,country,seed:i*19+4,speed,head:2,r:1.1,looks:true,wander:5,time:170,each:(S)=>{if(S.ev!==E){if(E){const w=S.t-t0;if(E.onset!==null)liv+=w;else arm+=w;if(E.onset===null&&!E.fake&&h){(o[E.id]??=[]).push(`${i}@${S.t.toFixed(0)} ${w.toFixed(0)}s ${h}`);}}E=S.ev;t0=S.t;h=null;}
+ if(E&&E.onset===null&&Math.round(S.t*60)%6===0){const a=S.actors.find(q=>q.id===(E.a??E.c??E.b));if(a){const l=S.actors.filter(q=>q!==a&&q.role==='traffic'&&Math.cos(q.h)>0&&q.s>S.ego.s&&Math.abs(q.x-S.ego.x)<1.9).sort((p,q)=>p.s-q.s);h=`g${(a.s-S.ego.s).toFixed(0)} v${S.ego.v.toFixed(0)} ${inSight(S,a)?'vis':'hid'} lead `+l.slice(0,2).map(q=>`${(a.s-q.s).toFixed(0)}/${q.u.toFixed(0)}`).join(',');}}}});}
+for(const k in o)console.log(k,o[k].join(' ; '));console.log('sec armed for nothing or waiting',arm.toFixed(0),'live',liv.toFixed(0));
