@@ -173,3 +173,17 @@ def both(p): return [p, xform(p, S4(-1, 1, 1))]
 def inset(p, d, mat):  # copy pushed inwards along its normals
     q = dict(p); q['P'] = p['P'] - p['N'] * d; q['mat'] = mat; return q
 def outer(p, c, ax=(1, .35, 1)): return sub(p, ((cen(p) - np.asarray(c)) * np.asarray(ax) * fnorm(p)).sum(1) > 0)  # only the skin facing away from c
+def pn(p, k=3):  # curved PN triangles: rounds a coarse mesh off along its own shading normals, k x k small triangles for each
+    P, N = p['P'][p['T']].astype(float), p['N'][p['T']].astype(float); w = lambda i, j: ((P[:, j] - P[:, i]) * N[:, i]).sum(1)[:, None]; b = lambda i, j: (2 * P[:, i] + P[:, j] - w(i, j) * N[:, i]) / 3
+    b210, b120, b021, b012, b102, b201 = b(0, 1), b(1, 0), b(1, 2), b(2, 1), b(2, 0), b(0, 2); E = (b210 + b120 + b021 + b012 + b102 + b201) / 6; V = P.mean(1); c = E + (E - V) / 2
+    n110, n011, n101 = [(lambda v: v / (np.linalg.norm(v, axis=1, keepdims=True) + 1e-9))(N[:, i] + N[:, j] - (2 * ((P[:, j] - P[:, i]) * (N[:, i] + N[:, j])).sum(1) / (((P[:, j] - P[:, i]) ** 2).sum(1) + 1e-12))[:, None] * (P[:, j] - P[:, i])) for i, j in ((0, 1), (1, 2), (2, 0))]
+    ij = [(i, j) for i in range(k + 1) for j in range(k + 1 - i)]; ix = {q: n for n, q in enumerate(ij)}; Pp, Nn = [], []
+    for i, j in ij:
+        u, v = i / k, j / k; w_ = 1 - u - v  # u -> corner 1, v -> corner 2
+        Pp.append(P[:, 0] * w_ ** 3 + P[:, 1] * u ** 3 + P[:, 2] * v ** 3 + 3 * (b210 * w_ * w_ * u + b120 * w_ * u * u + b201 * w_ * w_ * v + b021 * u * u * v + b102 * w_ * v * v + b012 * u * v * v) + 6 * c * u * v * w_); Nn.append(N[:, 0] * w_ * w_ + N[:, 1] * u * u + N[:, 2] * v * v + n110 * w_ * u + n011 * u * v + n101 * w_ * v)
+    Pp, Nn = np.stack(Pp, 1), np.stack(Nn, 1); Nn /= np.linalg.norm(Nn, axis=2, keepdims=True) + 1e-9; m = len(ij); t = []
+    for i in range(k):
+        for j in range(k - i):
+            t.append((ix[i, j], ix[i + 1, j], ix[i, j + 1]))
+            if i + j < k - 1: t.append((ix[i + 1, j], ix[i + 1, j + 1], ix[i, j + 1]))
+    T = (np.arange(len(P))[:, None, None] * m + np.array(t)[None]).reshape(-1, 3); return weld(part(Pp.reshape(-1, 3), Nn.reshape(-1, 3), T, p['mat'], p['name']), 2e-6, 100)
