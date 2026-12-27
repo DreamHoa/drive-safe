@@ -1,7 +1,7 @@
 // World-space meshes. Horizontal coordinates are shared with tyre contact;
 // the island, tunnel cut and hill physically obscure whatever is behind them.
 import * as T from '../lib/three.module.js';
-import { along, roads, sections, junctions, lights, locate } from './network.js';
+import { along, roads, sections, junctions, lights, locate, surface } from './network.js';
 import { bays } from './network-local.js';
 import { CROSS, phase } from './signals.js';
 
@@ -237,7 +237,8 @@ export function buildNetwork(w) {
   }
   // Road signs carry their own text plane, counter-mirrored by setSide().
   function sign(id, d, text, english, side = 1) {
-    const q = along(id, d, side * (surface(id, along(id, d).x, along(id, d).s).half + 0.85));
+    const { x, s } = along(id, d);
+    const q = along(id, d, side * (surface(id, x, s).half + 0.85));
     const canvas = document.createElement('canvas'); canvas.width = 768; canvas.height = 224;
     const ctx = canvas.getContext('2d');
     ctx.fillStyle = id === 'main' ? '#075541' : '#125186'; ctx.fillRect(0, 0, 768, 224);
