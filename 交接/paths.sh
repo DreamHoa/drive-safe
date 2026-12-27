@@ -6,7 +6,7 @@ declare -A P=(
  [dangers]="site/js/events-more.js site/js/props.js test/more.mjs test/props.html test/props.cjs"
  [ph]="site/js/ph.js site/js/phcars.js site/models/ph site/img/ph build/ph test/ph.html test/ph.cjs"
  [fleet]="build/fleet.md"
- [cars]="site/js/models.js site/models build site/licenses.txt test/cars.html test/cars.cjs :(exclude)site/models/ph :(exclude)build/ph :(exclude)build/fleet.md"
+ [cars]="site/js/models.js site/js/carmat.js site/js/fleet.js test/fleet.test.mjs 交接/换素材.md site/models build site/licenses.txt test/cars.html test/cars.cjs :(exclude)site/models/ph :(exclude)build/ph :(exclude)build/fleet.md"
 )
 notes() { echo "交接/任务书/$1.md 交接/计划/$1.md 交接/记录/$1.md 交接/草稿/$1"; }
 TRAILER="Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
