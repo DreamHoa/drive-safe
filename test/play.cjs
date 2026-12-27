@@ -1,5 +1,5 @@
 // Opens the real page and plays it: keys, touch, gamepad, pause, forced crashes and their explanations, results, layout.
-//   node test/play.cjs [folder for screenshots] [parts, comma separated: keys,crash,event,trip,replay,end,phone,left,land,practice]
+//   node test/play.cjs [folder for screenshots] [parts, comma separated: keys,crash,bend,event,trip,replay,end,phone,left,land,practice]
 // CHROMIUM_PATH: another Chromium. UI_ONLY=1 skips the 3D drawing, for controls and flow only.
 // Needs only node with playwright; starts its own server on port 8133 (or the next free one). The simulation is stepped by hand, so a slow computer is fine.
 const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
@@ -12,12 +12,17 @@ const wants = (n) => !only || only.includes(n);
 
 // Runs inside the page.
 const HELP = `(async () => {
-  const d = (await import('./js/game.js')).debug, T = await import('./js/traffic.js'), M = await import('./js/sim.js'); window.d = d; window.T = T; window.M = M; const draw = d.world.render.bind(d.world);
+  const d = (await import('./js/game.js')).debug, T = await import('./js/traffic.js'), M = await import('./js/sim.js'), R = await import('./js/road.js'); window.d = d; window.R = R; window.T = T; window.M = M; const draw = d.world.render.bind(d.world);
   window.drawn = 0; window.draw = (on) => { window.drawn = 0; d.world.render = on ? () => { draw(); window.drawn++; } : () => {}; };
   window.run = (secs, i = {}, until) => { const n = Math.round(secs * 60); for (let k = 0; k < n && d.S.state !== 'done'; k++) { d.advance(1 / 60, { thr: 0, brk: 0, steer: 0, ...(typeof i === 'function' ? i(d.S) : i) }); if (until && until(d.S)) break; } return d.S; };
   window.empty = (env = 'hwy', look = 'day', v = 28) => { if (!d.trip) d.startTrip(); d.go(env, look); const S = d.S; S.actors = []; S.frozen = 1; S.next = 1e9; S.ego.v = v; S.set = v; return S; };
   window.car = (kind, x, ds, u, o = {}) => T.add(d.S, { kind, x, lane: x, s: d.S.ego.s + ds, u, v0: u, T: 1.2, role: 'traffic', think: 1e9, ...o });
+  window.hold = (S) => Math.max(-1, Math.min(1, (M.laneOf(S, S.ego.x) - S.ego.x) * 0.2 - S.ego.psi * S.ego.v * 0.3)); // hands of somebody who keeps to the lane, bends included
+  // somewhere on the road before a bend of about this radius (dir 1: to the right), at f times the speed that suits it
+  window.atBend = (r, f, look = 'day', dir = 0, back = 70) => { const b = R.bends('rural', d.land).filter((q) => !dir || q.dir === dir).sort((p, q) => Math.abs(p.r - r) - Math.abs(q.r - r))[0], S = empty('rural', look, Math.sqrt(2.2 * b.r) * f); S.set = null; S.ego.s = b.s - back; S.ego.x = 0; return b; };
   window.stage = {
+    bend() { const b = atBend(95, 2, 'rain', 1), v = d.S.ego.v; run(9, (S) => ({ thr: S.ego.v < v ? 0.7 : 0, analog: true })); },
+    bendoncoming() { const b = atBend(95, 1.8, 'day', 1); for (let i = 0; i < 9; i++) car('sedan', -3.5, 100 + i * 22, 8, { h: Math.PI, script: 1, force: 0 }); run(9, { thr: 0.3, analog: true }); },
     rear() { empty(); car('sedan', 0, -11, 28, { T: 0.35, close: true, rt: 1.1 }); d.S.actors[0].v0 = 29; run(1); run(8, { brk: 1, hard: true }); },
     rearcalm() { empty(); car('suv', 0, -40, 36, { script: 1, force: 0 }); run(9); },
     cutin() { empty(); car('sedan', -3.75, -22, 37, { script: 1, force: 0 }); run(9, (S) => ({ steer: S.ego.x > -2.6 ? -0.7 : 0, analog: true })); },
@@ -29,8 +34,8 @@ const HELP = `(async () => {
     oncoming() { empty('rural', 'day', 18); car('sedan', -3.5, 180, 18, { h: Math.PI, script: 1, force: 0 }); run(9, (S) => ({ steer: Math.max(-1, Math.min(1, (-3.5 - S.ego.x) * 0.3 - S.ego.psi * S.ego.v * 0.3)), analog: true })); },
   };
   // drive normally until a danger of this kind shows, then do as told; tries again until it ends in a crash
-  window.danger = (id, act, opts = {}) => { for (let k = 0; k < (opts.tries || 12); k++) { d.startTrip(id); if (opts.look) d.S.look = opts.look; const v = opts.v || M.ENVS[d.S.env].limit / 3.6, follow = (S) => { const f = M.leader(S), e = S.ego; if (f && f.gap < e.v * (opts.head || 1.1) + 2 + Math.max(0, f.rel) * 2.5) return { brk: f.gap < e.v * 0.8 + Math.max(0, f.rel) * 2 ? 0.3 : 0.08, analog: true }; return { thr: e.v < v ? 0.7 : 0, analog: true }; };
-      run(150, follow, (S) => S.ev && S.ev.onset !== null); if (!d.S.ev || d.S.state === 'done') continue; const t0 = d.S.t; run(14, (S) => act(S, S.t - t0), (S) => !S.ev && !S.hit); run(1.4); if (d.S.hit && d.S.done.at(-1).id === id && (!opts.kind || opts.kind === d.S.hit.kind)) return k + 1; } return 0; };
+  window.danger = (id, act, opts = {}) => { for (let k = 0; k < (opts.tries || 12); k++) { d.startTrip(id); if (opts.look) d.S.look = opts.look; const v = opts.v || M.ENVS[d.S.env].limit / 3.6, follow = (S) => { const f = M.leader(S), e = S.ego; if (f && f.gap < e.v * (opts.head || 1.1) + 2 + Math.max(0, f.rel) * 2.5) return { brk: f.gap < e.v * 0.8 + Math.max(0, f.rel) * 2 ? 0.3 : 0.08, steer: hold(S), analog: true }; const V = Math.min(v, M.easySpeed(S, e.s) * (opts.bend || 1)); return { thr: e.v < V ? 0.7 : 0, brk: e.v > V + 1 ? 0.25 : 0, steer: hold(S), analog: true }; };
+      run(150, follow, (S) => S.ev && S.ev.onset !== null); if (!d.S.ev || d.S.state === 'done') continue; const t0 = d.S.t; run(14, (S) => ({ steer: hold(S), ...act(S, S.t - t0) }), (S) => !S.ev && !S.hit); run(1.4); if (d.S.hit && d.S.done.at(-1).id === id && (!opts.kind || opts.kind === d.S.hit.kind)) return k + 1; } return 0; };
 })()`;
 const DEB = `(() => { const q = (i) => document.getElementById(i), v = (i) => q(i).closest('[hidden]') ? '' : q(i).textContent; return { h: v('d-h'), sub: v('d-sub'), name: v('d-name'), react: v('d-re').trim(), list: q('d-list').hidden ? [] : [...q('d-list').children].map((l) => [...l.children].map((c) => c.textContent).join(' ')), why: v('d-why'), tip: v('d-tip'), state: q('debrief').dataset.state }; })()`;
 // Text that sticks out of its box or off the screen, buttons that cannot be reached.
@@ -52,7 +57,7 @@ const CROSSING = `(() => { const ids = ['t-ll', 't-lr', 't-steer', 't-brk', 't-g
       await ev("run(14, { thr: 0.6 }, (S) => S.state === 'done'); run(1.5)"); await told(p); ok('crashing again: explained, replay and retry still there', (await ev("d.mode === 'debrief' && d.trip.crashes === 2")) && (await p.isVisible('#retry'))); await p.click('#d-re-play'); ok('and the replay works', (await ev('d.mode')) === 'replay'); await p.keyboard.press('Escape');
       await p.click('#d-end'); await p.click('#home'); await p.reload(); await p.waitForSelector('#menu:not([hidden])'); await p.click('#pickone'); await spill(p, 'practice list'); await p.screenshot({ path: path.join(out, 'practice.png') }); await p.click('[data-filter="retry"]'); ok('practice survives a reload', await p.isVisible('[data-run="lead_brake"][data-missed]')); await p.click('[data-filter="new"]'); ok('not practised yet', !(await p.isVisible('[data-run="lead_brake"]')) && (await p.isVisible('[data-run="jam"]'))); await p.click('#l-home'); ok('back to the menu', await p.isVisible('#menu')); await p.context().close();
     }
-    if (['keys', 'crash', 'event', 'trip', 'replay', 'end', 'left', 'land'].some(wants)) {
+    if (['keys', 'crash', 'bend', 'event', 'trip', 'replay', 'end', 'left', 'land'].some(wants)) {
       const p = await open({ viewport: { width: 1280, height: 720 }, old: { opt: { level: 'nightmare', look: 'rain', gap: false }, trips: [] } }), ev = (s) => p.evaluate(s);
       if (wants('keys')) {
         ok('old options: unknown value replaced, the rest kept', await ev(`d.opt.level === 'max' && d.opt.look === 'rain' && d.opt.gap === false`)); await ev(`d.setOpt('look','any'); d.setOpt('gap', true)`); await spill(p, 'menu'); await shot(p, 'menu');
@@ -73,7 +78,13 @@ const CROSSING = `(() => { const ids = ['t-ll', 't-lr', 't-steer', 't-brk', 't-g
       const crash = async (n, title, why, tip, sh) => { await ev(`draw(false); stage['${n}']()`); await told(p); const r = await p.evaluate(DEB); ok('crash: ' + n, title.test(r.h) && why.test(r.why) && tip.test(r.tip), [r.h, r.sub, r.why, r.tip, r.state].join(' | ')); await spill(p, n); if (sh) await shot(p, 'crash-' + n); };
       if (wants('crash')) {
         if (!(await ev('!!d.trip'))) await p.click('#go');
-        await crash('rear', /被后车追尾/, /刹得太急.*太近/, /后视镜.*早刹/, 1); await crash('rearcalm', /被后车追尾/, /不怪你/, /让它先走/); await crash('cutin', /被后车追尾/, /并到它前面/, /转头/); await crash('lane', /变道撞上/, /左.*盲区.*没有转头/, /变道三步/, 1); await crash('lanelook', /变道撞上/, /右.*转头看过/, /变道三步/); await crash('edge', /护栏/, /方向/, /要轻/, 1); await crash('follow', /撞上前车/, /刹车/, /3 秒/); await crash('pushed', /货车相撞/, /靠了过来/, /并排/); await crash('oncoming', /对向/, /左边的对向/, /超车/); { const k = await ev(`danger('pothole_hwy', () => ({ thr: 0.2, analog: true }), { v: 30, kind: 'pothole' })`); await told(p); const r = await p.evaluate(DEB); ok('crash: pothole', k > 0 && /大坑/.test(r.h) && r.list.length > 1, [`try ${k}`, r.h, r.sub, r.why, r.tip].join(' | ')); }
+        await crash('rear', /被后车追尾/, /刹得太急.*太近/, /后视镜.*早刹/, 1); await crash('rearcalm', /被后车追尾/, /不怪你/, /让它先走/); await crash('cutin', /被后车追尾/, /并到它前面/, /转头/); await crash('bend', /弯道冲出去/, /进弯时 \d+ km.*适合 \d+ km.*快了/, /弯道先松油门/, 1); await crash('bendoncoming', /对向/, /进弯时.*快了.*对向车道/, /弯前先减速/); await crash('lane', /变道撞上/, /左.*盲区.*没有转头/, /变道三步/, 1); await crash('lanelook', /变道撞上/, /右.*转头看过/, /变道三步/); await crash('edge', /护栏/, /方向/, /要轻/, 1); await crash('follow', /撞上前车/, /刹车/, /3 秒/); await crash('pushed', /货车相撞/, /靠了过来/, /并排/); await crash('oncoming', /对向/, /左边的对向/, /超车/); { const k = await ev(`danger('pothole_hwy', () => ({ thr: 0.2, analog: true }), { v: 30, kind: 'pothole' })`); await told(p); const r = await p.evaluate(DEB); ok('crash: pothole', k > 0 && /大坑/.test(r.h) && r.list.length > 1, [`try ${k}`, r.h, r.sub, r.why, r.tip].join(' | ')); }
+      }
+      if (wants('bend')) { // the hint before the first bend, and the replay on a sharp one: from the seat and from above, a stopped car round the corner
+        if (!(await ev('!!d.trip'))) await p.click('#go');
+        await ev(`draw(false); d.startTrip(); atBend(90, 1.2, 'day', 1, 130); run(7, (S) => ({ steer: hold(S), analog: true }), () => { d.hud(1 / 60); return document.getElementById('hint').textContent.includes('弯前先减速'); }); 1`); ok('hint before the first bend', (await p.textContent('#hint')) === '弯前先减速'); await shot(p, 'bend-hint');
+        await ev(`draw(false); (() => { const b = atBend(70, 1.3, 'day', 1, 50); car('sedan', 0, 50 + (b.end - b.s) * 0.7, 0, { role: 'static' }); run(9, (S) => ({ steer: hold(S), thr: 0.2, analog: true })); })()`); await told(p); await p.click('#d-re-play'); const tag = async (back, v) => { await p.click('#rp-' + v); await ev(`d.rp.on = false, d.rp.t = d.rp.c.marks.find((m) => m.kind === 'hit').t - ${back}, d.rp.dirty = true, d.play(0)`); await shot(p, `bend-${v}-${back}`); return p.isVisible('#rp-tag'); };
+        ok('no label on a car that the bend still hides', !(await tag(3.5, 'seat'))); ok('the label shows once it can be seen', await tag(1, 'seat')); ok('and from above', await tag(1.5, 'above')); await p.keyboard.press('Escape');
       }
       if (wants('event')) {
         if (!(await ev('!!d.trip'))) await p.click('#go');

@@ -1,6 +1,6 @@
 // Game flow: input, timing, on-screen panels, explanations, scores.
 import { EVENTS, ENVS, LOOKS, byId, createDrive, step, leader, chaser, laneFree, laneOf, me } from './sim.js';
-import { curve, nextBend } from './road.js';
+import { nextBend, sight } from './road.js';
 import { World } from './world.js';
 import { Sound } from './sound.js';
 
@@ -141,8 +141,11 @@ function journey(dt) { // runs only while driving
   if (opt.env === 'any' && !only && roadT <= 0 && quiet && !nextLook) { nextRoad = other(ROADS, S.env); S.next = 1e9; leaving = 0.6; fade(1); }
 }
 let hintT = 0; function hint(t, s) { $('hint').textContent = t; hintT = s; }
-// The first bends that are coming up too fast: say it once, early enough to do something about it.
-function bendHint() { if (hintT > 0 || S.ev || S.hit || trip.bend || (store.bends || 0) >= 3) return; const b = nextBend(S.env, S.country, S.ego.s); if (b.to > 20 && b.to < 40 + S.ego.v * 6 && S.ego.v > Math.sqrt(2.2 * b.r) * 1.12) { trip.bend = 1; store.bends = (store.bends || 0) + 1; save(); hint('前面有弯，先减速再转弯', 3.5); } }
+// The first time a bend comes up for which one has to slow down, and later (once a trip, three times in all) when it is coming up too fast.
+function bendHint() {
+  if (hintT > 0 || S.ev || S.hit || trip.bend || (store.bends || 0) >= 3) return; const b = nextBend(S.env, S.country, S.ego.s), v = S.ego.v, fit = Math.sqrt(2.2 * b.r) * (S.mu < 0.7 ? 0.9 : 1); if (b.to < 20 || b.to > 40 + v * 5) return;
+  if (v > fit * 1.12 || (!store.bends && fit < (limitIn(S.env) / 3.6) * 0.95 && v > fit * 0.8)) { trip.bend = 1; store.bends = (store.bends || 0) + 1; save(); hint('弯前先减速', 3.5); }
+}
 function pause() { mode = 'pause'; letGo(); $('p-re').hidden = !lastClip(); show('pause'); hush(); }
 function resume() { mode = 'run'; show(null); last = performance.now(); $('c').focus({ preventScroll: true }); }
 const hush = () => snd.update(S, { on: false, sd: sd() });
@@ -161,10 +164,19 @@ const since = (t) => trace.filter((n) => n.t >= t - 1e-6), at = (t) => trace.fin
 const changed = () => { const l = trace.at(-1)?.lane; for (let i = trace.length - 1; i > 0; i--) if (trace[i - 1].lane !== l) return { t: trace[i].t, from: trace[i - 1].lane, to: l }; return null; };
 const LOOKKEY = () => (coarse ? '按住“看左”“看右”' : '按住 Q 或 E ');
 
-// Did a bend taken too fast throw the car out? How fast it was at the way in, and what would have been right.
+// The bend the car was in at time t or up to 2.5 s before, as the film shows it: speed on the way in, highest speed in it, whether
+// it was braked in time, and the speed at which people take it comfortably (0.22 g, as the other traffic does; a tenth less in the wet).
+function bendAt(t) {
+  const l = film.filter((f) => f.t <= t + 1e-6), of = (f) => { const b = nextBend(S.env, S.country, f.ego.s); return b.to === 0 ? b : null; }; let i = l.length - 1; while (i >= 0 && l[i].t > t - 2.5 && !of(l[i])) i--;
+  const b = i >= 0 && l[i].t > t - 2.5 ? of(l[i]) : null; if (!b) return null; const end = i; while (i > 0 && of(l[i - 1])?.s === b.s) i--;
+  const run = l.slice(i, end + 1), way = l[Math.max(0, i - 1)], v = way.ego.v, top = most(run, (f) => f.ego.v), fit = Math.sqrt(2.2 * b.r) * (S.mu < 0.7 ? 0.9 : 1); return { dir: b.dir, r: b.r, v, top, fit, early: way.ego.p > 0.1, late: way.ego.p <= 0.1 && run.some((f) => f.ego.p > 0.3) };
+}
+const about = (v) => Math.max(15, Math.floor((v * 3.6) / 5) * 5); // the speed to name for a bend: rounded down to five
+// Did a bend taken too fast carry the car out of its lane, to the outer side? In words, or null when the film does not show it.
 function tooFast() {
-  const h = S.hit, l = since(h.t - 4), k = Math.max(0, ...film.filter((f) => f.t > h.t - 2.5 && f.t <= h.t).map((f) => Math.abs(curve(S.env, S.country, f.ego.s)))); if (k < 1 / 600 || !l.length) return null;
-  const fit = Math.sqrt((S.mu < 0.7 ? 1.9 : 2.4) / k), v = most(l, (q) => q.v); return v > fit * 1.25 ? { v: kmh(v), fit: Math.max(20, Math.round((fit * 3.6) / 5) * 5) } : null;
+  const B = bendAt(S.hit.t); if (!B || B.top < B.fit * 1.25 || (S.ego.x - laneOf(S, 0)) * -B.dir < 0.5) return null;
+  const fit = about(B.fit), slow = B.v < B.fit * 1.15, v = kmh(slow ? B.top : B.v); // came in slowly enough, but sped up in it
+  return `${slow ? '弯里加速到' : '进弯时'} ${v} km/h，这个弯${S.mu < 0.7 ? '雨天' : ''}适合 ${fit} km/h 左右，快了 ${v - fit} km/h，车被甩向弯的外侧。${slow ? '' : B.late ? '进了弯才刹车，已经晚了。' : B.early ? '' : '进弯前没有刹车。'}`;
 }
 
 // Why it happened, in plain words. Returns { title, sub, name, rows, why, tip, mild }; mild: nothing the player did wrong.
@@ -176,7 +188,7 @@ function explain(r) {
 
   if (h.kind === 'edge') { // ---- barrier or kerb
     out.title = `撞上${what}`; const slid = most(since(h.t - 1.5), (q) => q.skid) > 0.3, B = tooFast();
-    if (B) { out.title = `弯道冲出去，撞上${what}`; say(`进弯时 ${B.v} km/h，这个弯适合 ${B.fit} km/h 以下${S.look === 'rain' ? '，雨天还要再慢' : ''}。`); out.tip = '看到弯道先松油门，在直线上就把车刹慢，再打方向。弯里不要急刹，也不要猛打方向。'; if (d) { out.name = ''; out.rows = []; } return out; }
+    if (B) { out.title = `弯道冲出去，撞上${what}`; say(B); out.tip = '看到弯道先松油门，在直线上就把车刹慢，再打方向。弯里不要急刹，也不要猛打方向。'; if (d) { out.name = ''; out.rows = []; } return out; }
     say(d ? '躲避时方向打得太大，车冲出了车道。' : slid ? '方向打得太猛，轮胎打滑，车不听使唤了。' : '方向打多了，车一直往路边偏。'); if (d && slid) say('轮胎已经打滑。');
     out.tip = d ? '先直线刹车把速度降下来，再小幅打方向。速度越快，方向越要轻。' : '车速越高，方向越要轻：轻点一下就够，松手后车会自己回正。'; return out;
   }
@@ -206,7 +218,7 @@ function explain(r) {
   out.title = against ? `和对向来的${what ?? '车'}相撞` : h.side ? `和${other}相撞` : h.kind === 'pothole' ? '轮胎撞进大坑' : `撞上${car}`; if (h.kind === 'pothole') out.sub = `当时车速 ${kmh(h.v)} km/h`;
   if (d && mine) { frontEvent(r, d, out, say, n); out.tip = d.tip; if (h.side && a?.lat) out.title = `和${other}相撞`; return out; }
   // ---- ordinary driving
-  if (against) { const w = Math.sign(a.x - laneOf(S, 0)) || -1; const B = tooFast(); if (B) { say(`进弯时 ${B.v} km/h，这个弯适合 ${B.fit} km/h 以下，车被甩到了对向车道。`); out.tip = '弯前先减速，过弯时靠自己车道的右侧开。'; return out; } say(`你开到了${sideName(w)}边的对向车道上。`); out.tip = '超车前要确认对向很远都没有车，没把握就跟在后面等。'; return out; }
+  if (against) { const w = Math.sign(a.x - laneOf(S, 0)) || -1; const B = tooFast(); if (B) { say(`${B}你到了对向车道上。`); out.tip = '弯前先减速，过弯时靠自己车道的右侧开。'; return out; } say(`你开到了${sideName(w)}边的对向车道上。`); out.tip = '超车前要确认对向很远都没有车，没把握就跟在后面等。'; return out; }
   if (h.side) { say(`旁边的${what ?? '车'}靠了过来，你和它离得太近。`); out.mild = !n || Math.abs(n.x - n.lane) < 0.6; out.tip = '不要和旁边的车长时间并排走，要么超过去，要么退到它后面。'; return out; }
   if (h.kind === 'pothole') { say('坑很深，这个车速压上去会毁掉轮胎和悬挂。'); out.tip = '前车突然绕一下，或者路面颜色不一样，先减速，看清旁边没车再绕。'; return out; }
   const b = at(h.t - 4), f = b?.near.find((q) => q.id === h.id), hold = since(h.t - 6).find((q) => q.p > 0.05), c = changed(), gap = f ? f.gap : null;
@@ -218,8 +230,9 @@ function frontEvent(r, d, out, say, n) { // a danger ahead: was there a way out,
   if (S.env === 'rural' && n && n.x < -1.3) say(`你越过了中线，开到了${sideName(-1)}边。`);
   if (r.early) say('危险出现前你已经在刹车，这点做得对。');
   if (m === undefined) { if (r.rear) { const l = since(lastEv.onset); say('它从后面上来，先在后视镜里出现。'); if (l.length && Math.abs(l.at(-1).x - l[0].x) > 0.6) say('它经过时，你往它那边偏了。'); } return; }
+  const f0 = film.findLast((q) => q.t <= lastEv.onset + 0.05), B = f0 && nextBend(S.env, S.country, f0.ego.s), fit = B && B.to < (r.gap0 ?? 0) ? Math.sqrt(2.2 * B.r) * (S.mu < 0.7 ? 0.9 : 1) : 99; // a bend between the car and what lay in the way
   if (m === null) {
-    if (kmh(r.v0) > limit * 1.06) say(`当时车速 ${kmh(r.v0)} km/h，比限速快 ${kmh(r.v0) - limit} km/h。这个速度下，看见后马上踩死也停不住。`); else if (d.follow && head < 1.6) say(`当时离前车只有 ${secs(head)}车程，看见后马上踩死也来不及，只能靠平时留出车距。`); else if (turnable) say('只刹车不够，还要让开。'); else { say('看见后马上踩死也来不及，这次不怪你。能做的是看到苗头就先松油门。'); out.mild = true; } return;
+    if (r.v0 > fit * 1.12) say(`这里是弯道，适合 ${about(fit)} km/h 左右，看见它时你开着 ${kmh(r.v0)} km/h，马上踩死也停不住。`); else if (kmh(r.v0) > limit * 1.06) say(`当时车速 ${kmh(r.v0)} km/h，比限速快 ${kmh(r.v0) - limit} km/h。这个速度下，看见后马上踩死也停不住。`); else if (d.follow && head < 1.6) say(`当时离前车只有 ${secs(head)}车程，看见后马上踩死也来不及，只能靠平时留出车距。`); else if (turnable) say('只刹车不够，还要让开。'); else { say('看见后马上踩死也来不及，这次不怪你。能做的是看到苗头就先松油门。'); out.mild = true; } return;
   }
   if (r.brake === null && !r.early) say('一直没有刹车。'); else if (r.brake !== null && r.brake > m + 0.05) say(`刹车比最晚时机晚了 ${secs(r.brake - m)}。`); else if (top < 0.85) say(coarse ? '刹车不算晚，但踩得不够重。紧急时连点两下，或手指滑远一些。' : '刹车不算晚，但踩得不够重。紧急时按空格，或快速连按两下 ↓。'); else say('刹车不算晚，但中途松开过，或者方向帮了倒忙。');
 }
@@ -267,7 +280,7 @@ const mix = (a, b, k) => a + (b - a) * k, TWO = Math.PI * 2, bend = (a, b, k) =>
 function between(A, B, k) { // the drive at a moment between two snapshots
   const d = B.ego.s - A.ego.s, j = Math.abs(d) > 100 ? Math.round(d - A.ego.v * (B.t - A.t)) : 0, ego = { ...A.ego }; for (const q of ['x', 'v', 'psi', 'vy', 'beta', 'st', 'p', 'th', 'a', 'ay', 'rpm']) ego[q] = mix(A.ego[q], B.ego[q], k); ego.s = mix(A.ego.s, B.ego.s - j, k);
   const actors = []; for (const [id, a] of A.m) { const b = B.m.get(id); if (!b || a === b) { actors.push(a); continue; } const o = { ...a }; for (const q of ['x', 'y', 'u', 'sway', 'open', 'spin']) if (typeof a[q] === 'number' && typeof b[q] === 'number') o[q] = mix(a[q], b[q], k); o.s = mix(a.s, b.s - j, k); o.h = bend(a.h, b.h, k); actors.push(o); }
-  return { t: mix(A.t, B.t, k), env: rp.c.env, look: rp.c.look, side: S.side, ego, actors, set: A.set, scrape: A.scrape, spray: A.spray, ev: null, hit: null };
+  return { t: mix(A.t, B.t, k), env: rp.c.env, look: rp.c.look, side: S.side, country: S.country, ego, actors, set: A.set, scrape: A.scrape, spray: A.spray, ev: null, hit: null };
 }
 function replay(r, back) {
   const c = r && kept.get(r)?.clip; if (!c) return; rp = { r, c, back, t: c.from, on: true, slow: false, view: 'seat', first: true, dirty: true, moved: false };
@@ -293,8 +306,8 @@ function play(dt) {
   world.headTarget = above ? 0 : A.look * LOOK; world.mirrorOn = opt.mirror && !above; world.carG.visible = !above; world.postU.rain.value = above ? 0 : world.P.rain; world.sync(R, h, time);
   if (above) { const C = world.cam, back = c.rear ? 20 : 13.5, up = c.rear ? 10 : 6.4, a = world.at(e.s - back, e.x * 0.7, up), b = world.at(e.s + (c.rear ? -1 : 4), e.x * 0.7, 0.6); C.position.set(a.x, a.y, a.z); C.lookAt(b.x, b.y, b.z); world.postU.turn.value = 0; world.sky.position.copy(C.position); }
   world.render(); snd.update(R, { on: rp.on && !rp.slow, sd: side, head: above ? 0 : (world.head?.x || 0) * side, wet: world.P?.rain }); if (c.hit && rp.on && t0 < c.hit.t && rp.t >= c.hit.t && !soft(c.hit.kind)) snd.crash(Math.min(1, c.hit.speed / 20) * 0.6, {});
-  // a label over whatever is dangerous, once it can be seen
-  const q = t >= (c.t0 ?? c.hit?.t - 3) ? R.actors.filter((a) => c.haz.includes(a.id)).sort((a, b) => Math.abs(a.s - e.s) - Math.abs(b.s - e.s))[0] : null, p = q && world.at(q.s, q.x, (q.y || 0) + (q.l > 6 ? 3.3 : q.l > 1.5 ? 1.75 : q.kind === 'person' || q.kind === 'waver' ? 1.95 : 1.1)), v = q && world.cam.position.clone().set(p.x, p.y, p.z).project(world.cam), seen = v && v.z < 1 && Math.abs(v.x) < 0.97 && v.y < 0.95 && v.y > -0.6; $('rp-tag').hidden = !seen; if (seen) $('rp-tag').style.transform = `translate(${((v.x + 1) / 2) * innerWidth}px,${((1 - v.y) / 2) * innerHeight}px)`;
+  // a label over whatever is dangerous, once it can be seen: from the seat a bend may still hide it
+  const q = t >= (c.t0 ?? c.hit?.t - 3) ? R.actors.filter((a) => c.haz.includes(a.id)).sort((a, b) => Math.abs(a.s - e.s) - Math.abs(b.s - e.s))[0] : null, p = q && world.at(q.s, q.x, (q.y || 0) + (q.l > 6 ? 3.3 : q.l > 1.5 ? 1.75 : q.kind === 'person' || q.kind === 'waver' ? 1.95 : 1.1)), v = q && world.cam.position.clone().set(p.x, p.y, p.z).project(world.cam), seen = v && v.z < 1 && (above || q.s < e.s || sight(R, q.s, q.x)) && Math.abs(v.x) < 0.97 && v.y < 0.95 && v.y > -0.6; $('rp-tag').hidden = !seen; if (seen) $('rp-tag').style.transform = `translate(${((v.x + 1) / 2) * innerWidth}px,${((1 - v.y) / 2) * innerHeight}px)`;
   const m = c.marks.findLast((k) => k.t <= t + 0.02 && t - k.t < 1.6), cap = $('rp-cap'); cap.hidden = !m; if (m) { const w = m.name + (m.kind === 'see' && c.rear ? '（看后视镜）' : ''); if (cap.textContent !== w) cap.textContent = w; cap.className = m.kind; }
   $('rp-v').textContent = `${kmh(e.v)} km/h${e.p > 0.05 ? '　刹车' : e.th > 0.1 ? '　油门' : ''}`; $('rp-head').style.left = ((clamp(t, c.from, c.end) - c.from) / (c.end - c.from)) * 100 + '%';
 }
