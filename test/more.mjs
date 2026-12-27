@@ -9,11 +9,11 @@
 //       a third faster, at 1.7 times that speed (and 1.4 times the limit), and the same with 1.9 s reaction: the first must have time, the last must not
 //       刹得住的最高: from that distance, with that reaction and full brakes, the highest speed (km/h) that still stops short of something standing there
 //   node test/more.mjs wx [runs] [id,id…]   things lying on the road, every kind of weather, driving at the speed limit
-import { setCountry, dirOf } from '../site/js/traffic.js';
-import { ENVS, LOOKS, byId, laneOf, laneFree, me, gapTo } from '../site/js/sim.js';
-import { MORE } from '../site/js/events-more.js';
-import { EVENTS } from '../site/js/sim.js';
-import { sight } from '../site/js/road.js';
+import { setCountry, dirOf } from '../site/js/sim/index.js';
+import { ENVS, LOOKS, byId, laneOf, laneFree, me, gapTo } from '../site/js/drive/index.js';
+import { MORE } from '../site/js/dangers/index.js';
+import { EVENTS } from '../site/js/drive/index.js';
+import { sight } from '../site/js/sim/road.js';
 import { drive } from './driver.mjs';
 const ph = process.argv.indexOf('ph'), country = ph > 1 ? 'ph' : 'cn'; if (ph > 1) process.argv.splice(ph, 1); setCountry(country);
 const what = process.argv[2] || 'all', N = +(process.argv[3] || 8), SP = { cn: { hwy: 108, city: 50, rural: 62 }, ph: { hwy: 92, city: 32, rural: 54 } }[country], fits = (d, env) => !d.fits || d.fits(ENVS[env]); let bad = 0;

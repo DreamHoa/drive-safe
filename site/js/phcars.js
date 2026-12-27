@@ -1,7 +1,7 @@
 // Vehicles that only drive in the Philippines. ph.js loads this file with its roads; free() takes everything back.
 // Models are made by build/ph/cars.py + carspack.mjs in the same format as the project's cars, so vehicle() of models.js gives
 // them lamps, turning wheels, plates and three levels of detail. Two more materials: "art" (painted panels), "folk" (people).
-import { asset, data } from './assets.js';
+import { asset, data } from './core/assets.js';
 import * as THREE from '../lib/three.module.js';
 import { GLTFLoader } from '../lib/GLTFLoader.js';
 import { MeshoptDecoder } from '../lib/meshopt_decoder.module.js';

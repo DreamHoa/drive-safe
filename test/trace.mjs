@@ -1,0 +1,14 @@
+// A fingerprint of the simulation: the same drives with the same seeds, every car and every danger followed step by step.
+// Two branches that print the same lines drive exactly the same.   node test/trace.mjs [cn|ph|all] [runs] > before.txt      then compare with diff
+import crypto from 'node:crypto'; import { fork } from 'node:child_process'; import { fileURLToPath } from 'node:url';
+const want = process.argv[2] || 'all', N = +(process.argv[3] || 2), part = process.env.PART;
+if (!part) { const jobs = (want === 'all' ? ['cn', 'ph'] : [want]).flatMap((c) => ['hwy', 'city', 'rural'].map((e) => c + '/' + e)), out = {}; let next = 0;
+  const run = async () => { while (next < jobs.length) { const j = jobs[next++]; out[j] = await new Promise((ok) => { let s = ''; const p = fork(fileURLToPath(import.meta.url), process.argv.slice(2), { env: { ...process.env, PART: j }, silent: true }); p.stdout.on('data', (d) => (s += d)); p.stderr.on('data', (d) => (s += d)); p.on('close', () => ok(s)); }); } };
+  await Promise.all([run(), run(), run(), run()]); for (const j of jobs) process.stdout.write(out[j]);
+} else {
+  const { drive } = await import('./driver.mjs'), M = await import('../site/js/drive/index.js'), [country, env] = part.split('/');
+  const f = (v) => (typeof v === 'number' ? v.toPrecision(12) : typeof v === 'object' && v ? JSON.stringify(v, (k, q) => (typeof q === 'number' ? +q.toPrecision(12) : q)) : String(v));
+  const go = (name, o) => { const h = crypto.createHash('md5'); let n = 0, most = 0; const note = (S) => { if (n++ % 6 && !S.hit) return; const e = S.ego; h.update([S.t, S.mu, S.seed, e.s, e.x, e.v, e.psi, e.a, e.ay, e.rpm, e.st].map(f).join() + '|' + S.actors.map((a) => Object.keys(a).sort().map((k) => k + f(a[k])).join()).join('|')); most = Math.max(most, S.actors.length); }; const { S } = drive({ env, country, wander: 6, ...o, each: note }); h.update(f(S.done)); console.log(`${country} ${env} ${name}`.padEnd(48), h.digest('hex').slice(0, 12), S.t.toFixed(2), S.dist.toFixed(1), most, S.done.map((d) => d.id + ':' + d.how).join(' ')); };
+  const V = { hwy: 108, city: 48, rural: 60 }[env]; for (const [i, look] of ['day', 'rain', 'night', 'dusk', 'fog', 'overcast'].entries()) if (!(env === 'city' && look === 'fog')) go('drive ' + look, { look, seed: 71 * i + 3, speed: V * (look === 'fog' ? 0.6 : 0.95), looks: i % 2 === 0, head: 1.5, r: 1.2, time: 150, level: i % 3 ? 'max' : 'hell' });
+  M.createDrive({ env, country }); for (const d of M.EVENTS.filter((q) => q.env.includes(env) && (!q.fits || q.fits(M.ENVS[env])))) for (let i = 0; i < N; i++) { const look = d.looks ? d.looks[i % d.looks.length] : ['day', 'rain', 'night'][i % 3]; go(`${d.id} ${look} ${i}`, { only: d.id, look, seed: i * 37 + 11, speed: V * 0.95, looks: i % 2 === 0, head: i % 2 ? 1 : 2, r: i % 2 ? 2.2 : 1.2, time: 45 }); }
+}

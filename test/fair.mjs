@@ -1,8 +1,8 @@
 // Is every danger survivable? A driver at a normal speed and distance who reacts in 1.2 s must
 // get through nearly always (day, rain, night); one who reacts far too late should not. node test/fair.mjs [env|all] [runs] [id,id…|core|more|-] [cn|ph] [why: list every crash]
-import { EVENTS, ENVS } from '../site/js/sim.js';
-import { setCountry } from '../site/js/traffic.js';
-import { MORE } from '../site/js/events-more.js';
+import { EVENTS, ENVS } from '../site/js/drive/index.js';
+import { setCountry } from '../site/js/sim/index.js';
+import { MORE } from '../site/js/dangers/index.js';
 import { drive } from './driver.mjs';
 const country = process.argv[5] || 'cn', why = process.argv[6] === 'why', W = process.argv[4] === '-' ? '' : process.argv[4], want = (d) => !W || (W === 'core' ? !MORE.includes(d) : W === 'more' ? MORE.includes(d) : W.split(',').includes(d.id));
 const envs = process.argv[2] && process.argv[2] !== 'all' ? [process.argv[2]] : ['hwy', 'city', 'rural'], N = +(process.argv[3] || 10), SP = { cn: { hwy: 108, city: 50, rural: 62 }, ph: { hwy: 92, city: 33, rural: 55 } }[country]; setCountry(country); let bad = 0; const sum = { a: [0, 0], l: [0, 0], other: 0 };

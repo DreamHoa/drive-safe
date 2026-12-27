@@ -19,12 +19,11 @@
 //   view repeats after 840 or 480 m; both divide the distances after which the simulation wraps around.
 // Models are drawn as instances. Their pictures carry baked corner shading and dirt; the alpha channel marks paint that
 // may be recoloured, so the same building can be cream here and mint there.
-import { LAID, wallsPH } from './phplots.js';
-import { bends, setWalls, WRAP } from './road.js';
-for (const e of ['rural', 'city']) setWalls(e, 'ph', (s) => wallsPH(e, s));
-import { ENVS, setCountry } from './traffic.js';
+import { LAID } from './sim/countries/ph-plots.js';
+import { bends, WRAP } from './sim/road.js';
+import { ENVS, setCountry } from './sim/index.js';
 import { loadCars, freeCars, FILES as CARFILES } from './phcars.js';
-import { asset, data } from './assets.js';
+import { asset, data } from './core/assets.js';
 import * as THREE from '../lib/three.module.js';
 import { GLTFLoader } from '../lib/GLTFLoader.js';
 import { MeshoptDecoder } from '../lib/meshopt_decoder.module.js';

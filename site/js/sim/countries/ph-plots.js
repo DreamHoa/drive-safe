@@ -1,4 +1,4 @@
-// What stands beside the two narrow Philippine roads, as plain data without graphics: ph.js builds it, road.js asks it how
+// What stands beside the two narrow Philippine roads, as plain data without graphics: places/ph/rural.js builds it, road.js asks it how
 // far to each side the view is open. Tiles of 240 m, A and B in turn; tile A is centred on s = 0, 480, ...
 // The provincial road, forwards from the near end of a tile to its far end; the number is the length of the plot in metres.
 export const PLOTS = {

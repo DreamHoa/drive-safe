@@ -1,13 +1,13 @@
 // Vehicles, people, animals and debris. Detailed models are loaded from models/;
 // see credits in index.html. Local axes: forward -z, right +x, up +y, origin on the ground.
-import { asset, data } from './assets.js';
+import { asset, data } from './core/assets.js';
 import * as THREE from '../lib/three.module.js';
 import { GLTFLoader } from '../lib/GLTFLoader.js';
 import { MeshoptDecoder } from '../lib/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from '../lib/SkeletonUtils.js';
 import * as T from './tex.js';
 import { PROPS, buildProp } from './props.js';
-import { KINDS, FILES as META, filesFor, modelOf, bigFile, plateType, colorsOf } from './fleet.js';
+import { KINDS, FILES as META, filesFor, modelOf, bigFile, plateType, colorsOf } from './core/fleet.js';
 import { carPaint, carGlass, withDirt, mixMat, plateMat, plateSize } from './carmat.js';
 
 export const BASE = new URL('../', import.meta.url).href;

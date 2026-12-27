@@ -1,7 +1,7 @@
 // Checks site/models/fleet.json against the files that are really there: node test/fleet.test.mjs
 import fs from 'node:fs';
-import { FLEET, KINDS, FILES, mix, hasty, plainList, modelOf, filesFor, sizeOf } from '../site/js/fleet.js';
-const dir = new URL('../site/models/', import.meta.url), CLASSES = ['car', 'lorry', 'bus', 'trike', 'bike'], KNOWN = ['name', 'class', 'size', 'models', 'share', 'fast', 'pick', 'colors', 'livery', 'extra', 'slow'], PARTS = ['hi', 'mid', 'lo', 'wheel', 'tail', 'brake', 'ind', 'head', 'drl', 'shadow'];
+import { FLEET, KINDS, FILES, mix, hasty, plainList, modelOf, filesFor, sizeOf } from '../site/js/core/fleet.js';
+const dir = new URL('../site/models/', import.meta.url), CLASSES = ['car', 'lorry', 'bus', 'trike', 'bike'], KNOWN = ['name', 'class', 'size', 'models', 'share', 'fast', 'pick', 'colors', 'livery', 'extra', 'slow', 'call', 'make', 'soft'], PARTS = ['hi', 'mid', 'lo', 'wheel', 'tail', 'brake', 'ind', 'head', 'drl', 'shadow'];
 let bad = 0, n = 0; const ok = (t, what) => { n++; if (!t) { bad++; console.log('✗ ' + what); } };
 const nodes = (f) => { const b = fs.readFileSync(f); if (b.toString('latin1', 0, 4) !== 'glTF') return null; return JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12))).nodes.map((q) => q.name); };
 for (const [k, v] of Object.entries(KINDS)) {

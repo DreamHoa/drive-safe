@@ -1,9 +1,6 @@
-// Which vehicles exist, how big and how common they are: all of it comes from models/fleet.json (how to change it: 交接/换素材.md).
-// No graphics here: the simulation uses this too, in the page and in node.
-import { data } from './assets.js';
-const url = new URL('../models/fleet.json', import.meta.url);
-const text = url.protocol === 'file:' ? (await import('node:fs')).readFileSync(url, 'utf8') : await data(url.href, 'text');
-export const FLEET = JSON.parse(text), KINDS = FLEET.kinds, FILES = FLEET.files;
+import { readTable } from './table.js';
+
+export const FLEET = await readTable('fleet.json'), KINDS = FLEET.kinds, FILES = FLEET.files;
 
 const hex = (c) => (typeof c === 'string' ? parseInt(c.slice(1), 16) : c), spread = (list) => list.flatMap(([c, n]) => Array(Math.max(1, Math.round(n))).fill(hex(c)));
 const plain = spread(FLEET.colors), own = {};

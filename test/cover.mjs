@@ -1,6 +1,6 @@
 // How a long trip goes for different kinds of driver: node test/cover.mjs [hwy|city|rural] [minutes] [level] [core]
-import { EVENTS } from '../site/js/sim.js';
-import { MORE } from '../site/js/events-more.js';
+import { EVENTS } from '../site/js/drive/index.js';
+import { MORE } from '../site/js/dangers/index.js';
 import { drive } from './driver.mjs';
 const level = process.argv[4] || 'max', core = process.argv[5] === 'core'; // core: leave out events-more.js
 const env = process.argv[2] || 'hwy', min = +(process.argv[3] || 25), LIM = { hwy: 120, city: 55, rural: 70 }[env], LOOK = ['day', 'rain', 'night', 'dusk', env === 'city' ? 'day' : 'fog'];

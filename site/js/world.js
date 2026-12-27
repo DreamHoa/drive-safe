@@ -1,11 +1,11 @@
 // Scene: sky, light, weather, road surroundings, first-person camera, final image.
-import { asset, data } from './assets.js';
+import { asset, data } from './core/assets.js';
 import * as THREE from '../lib/three.module.js';
 import * as T from './tex.js';
 import * as CARS from './models.js';
 import { buildCabin, mergeG, bar } from './cabin.js';
 import { Surround } from './reflect.js';
-import * as ROAD from './road.js';
+import * as ROAD from './sim/road.js';
 const { M, build, egoHood, loadModels, FILES, BASE, rb, mesh: part } = CARS;
 
 // ---- Road alignment -------------------------------------------------------

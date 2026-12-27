@@ -1,0 +1,22 @@
+import { add, byID, gapTo, dirOf } from '../../sim/around.js';
+import { rnd, range } from '../../sim/random.js';
+import { seen } from '../../sim/rules.js';
+import { cancel, live } from '../kit/live.js';
+import { street, parkedAt, midblock, way, room } from '../kit/scene.js';
+import { inSight } from '../kit/sight.js';
+
+export const trike_turn = {
+  id: 'trike_turn', fits: street, env: ['city'], name: '路边三轮车突然横着掉头',
+  tip: '三轮车、摩托车很少打灯，车头往外一偏就是要出来。经过停着的三轮车先松油门、稍微离远一点，手放在喇叭上。',
+  stage(S) { if (!parkedAt(S, 30, 300, (a) => a.kind === 'tricycle')) { const s = S.ego.s + seen(S) + 25; if (midblock(s) > 30 && !S.actors.some((a) => a.role === 'parked' && Math.abs(a.s - s) < 5.5)) add(S, { kind: 'tricycle', x: way(S).park.x, s, role: 'parked' }); } },
+  arm(S, E) {
+    if (S.ego.v < 5.5) return false; const R = room(S, E), c = parkedAt(S, R + S.ego.v, R + S.ego.v + 60, (a) => a.kind === 'tricycle' && midblock(a.s) > 22 && !S.actors.some((b) => b !== a && b.role === 'parked' && b.s > a.s && b.s < a.s + 5.2)); if (!c) return false; E.a = c.id; E.fake = rnd(S) < 0.2 && !S.tries.trike_turn; E.r = range(S, 2.5, 2.9); c.fx = undefined;
+  },
+  tick(S, E, tt) {
+    const c = byID(S, E.a); if (!c) return cancel(S); const g = gapTo(S, c);
+    if (E.onset === null) {
+      if (g > room(S, E)) return; if (E.fake || !inSight(S, c) || S.actors.some((a) => a !== c && a.role === 'traffic' && Math.abs(a.s - c.s) < 9 + (dirOf(a) < 0 && a.s > c.s ? 12 : 0))) { if (E.fake || g < room(S, E) - 8 || !inSight(S, c)) cancel(S); return; }
+      Object.assign(c, { role: 'crosser', u: 0.8, a: 1.3, r: E.r, fx: 'uturn' }); live(S, E, c); return;
+    }
+  },
+};

@@ -1,7 +1,5 @@
-// The player's car: pedals, engine and gearbox, tyres, stability control.
-// Metres, seconds, radians. x and headings are positive to the right. s runs along the road and psi is measured from its
-// direction, so on a bend the road turns away under a car that goes straight on.
 import { curve } from './road.js';
+
 export const G = 9.81;
 export const KMH = 1 / 3.6;
 export const VMAX = 180 * KMH;

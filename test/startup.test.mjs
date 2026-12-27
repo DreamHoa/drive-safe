@@ -4,7 +4,7 @@ import fs from 'node:fs';
 const els = {}, el = (id) => (els[id] ??= { hidden: id === 'l-retry', textContent: '' }); globalThis.document = { getElementById: el }; globalThis.location = { reload() { reloaded++; } }; let reloaded = 0, bad = 0;
 const check = (ok, name, val = '') => { if (!ok) bad++; console.log(`${ok ? '✓' : '✗'} ${name}${val === '' ? '' : ': ' + val}`); };
 globalThis.ProgressEvent ??= class extends Event { constructor(t, o) { super(t); Object.assign(this, o); } };
-const { asset, data } = await import('../site/js/assets.js'), THREE = await import('../site/lib/three.module.js');
+const { asset, data } = await import('../site/js/core/assets.js'), THREE = await import('../site/lib/three.module.js');
 // a server that breaks off the first `lose` requests for a path
 let lose = 0, asked = 0; const clips = fs.readFileSync(new URL('../site/models/clips.json', import.meta.url));
 const server = http.createServer((q, r) => { asked++; if (q.url === '/gone.json') { r.writeHead(404); return r.end('{}'); } if (asked <= lose) return q.socket.destroy(); r.end(clips); }); await new Promise((r) => server.listen(0, r)); const at = `http://127.0.0.1:${server.address().port}/`;
