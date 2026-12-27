@@ -1,6 +1,6 @@
 // Changes three.js itself: bends, headlights, street lamps, haze.
 import * as THREE from '../../lib/three.module.js';
-import { NODES, LAND, LIFT, LINE, LINE0, STREET } from './course.js';
+import { NODES, LAND, LIFT, LINE, LINE0, STREET, OPEN } from './course.js';
 
 const BEND = `
 uniform vec4 uRoad[${NODES}]; uniform vec4 uRoad0; attribute vec3 pin;
@@ -130,6 +130,8 @@ THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begi
     }`) + `
   #ifdef STANDARD
   #ifdef LEAF
+    if (uOpen.x > 0.) { // the replay looks from above: crowns over the road open up along the line of sight, with a soft rim
+      float rim = min(max((abs(vViewPosition.x) - 4.2) / 1.6, (vViewPosition.z - 30.) / 8.), (length(vViewPosition) - 5.) / 3.); if (rim < fract(52.983 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584))))) discard; }
     reflectedLight.directDiffuse += diffuseColor.rgb * vec3(.85, .8, .6) * uStreet.w; // what street and house fronts throw back lights the whole crown
   #endif
   if (uStreet.x > 0.) { // street lamps every 30 m on both kerbs, and the light that falls out of the shops: x lamps, y side of the road, z shops
@@ -143,8 +145,8 @@ THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begi
     float x = at.x * uStreet.y, gap = x > -4.95 ? 11.4 - x : x + 21.3; if (gap > .15 && at.y < 3.) reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1., .9, .76) * uStreet.z * exp(-gap / 3.2) * (.55 + .45 * sin(at.z * .83) * sin(at.z * .31)) * max(.2, dot(geometryNormal, viewMatrix[1].xyz));
   }
   #endif`;
-for (const k of ['standard', 'physical']) THREE.ShaderLib[k].uniforms.uStreet = { value: STREET }; // one object for all materials
-THREE.ShaderChunk.lights_pars_begin = '#ifdef STANDARD\nuniform vec4 uStreet; varying vec4 vRoad;\n#endif\n' + THREE.ShaderChunk.lights_pars_begin;
+for (const k of ['standard', 'physical']) Object.assign(THREE.ShaderLib[k].uniforms, { uStreet: { value: STREET }, uOpen: { value: OPEN } }); // one object for all materials
+THREE.ShaderChunk.lights_pars_begin = '#ifdef STANDARD\nuniform vec4 uStreet; uniform vec2 uOpen; varying vec4 vRoad;\n#endif\n' + THREE.ShaderChunk.lights_pars_begin;
 THREE.ShaderChunk.opaque_fragment = '#ifdef STANDARD\noutgoingLight = min(outgoingLight, vec3(9.));\n#endif\n' + THREE.ShaderChunk.opaque_fragment; // no single glint may flood the picture
 // Haze glows towards a low sun.
 THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace('#ifdef USE_FOG', `#ifdef USE_FOG

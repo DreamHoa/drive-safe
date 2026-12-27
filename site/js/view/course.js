@@ -11,6 +11,7 @@ import * as ROAD from '../sim/road.js';
 export const NODES = 96, LIFT = 200, LAND = 170; // LAND: how far out the scenery goes
 export const LINE = new Float32Array(NODES * 4), LINE0 = { x: 0, y: 0, z: 0, w: 0 }; // LINE0: s of the player, s of node 0, 1 / spacing (0 = leave everything straight), height of the crests
 export const STREET = { x: 0, y: 1, z: 0, w: 0 };
+export const OPEN = { x: 0, y: 0 }; // x = 1: seen from above, leaves between the camera and the road are left out
 // ---- the road's course
 export function layCourse(view, s) { // take s as the picture's origin
   const { env, country, sd } = view, D = env === 'hwy' ? 24 : 14, n0 = Math.floor(s / D) - 26, R = ROAD.reach(env, country), n = ROAD.WRAP / ROAD.REACH, o = (view.from0 = ROAD.point(env, country, s)), c = Math.cos(o.h), k = Math.sin(o.h);

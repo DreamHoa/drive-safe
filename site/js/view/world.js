@@ -12,7 +12,7 @@ import * as ROAD from '../sim/road.js';
 import { showActors } from './actors.js';
 import { fan } from './beams.js';
 import { buildCar } from './car.js';
-import { STREET, layCourse, loose, placeAt } from './course.js';
+import { STREET, OPEN, layCourse, loose, placeAt } from './course.js';
 import { drawPicture } from './draw.js';
 import { MIRRORS, placeMirrors, drawMirrors } from './mirrors.js';
 import { setOpposite } from './opposite.js';
@@ -94,6 +94,6 @@ export class World {
     const mirrorTurn = !wet || this.frame % 3 || this.fresh; // in the wet every third frame draws the reflection instead of a mirror, so no frame has to do both
     if (wet && (this.frame % 3 === 0 || this.fresh)) { const q = this.rcam; q.projectionMatrix.copy(C.projectionMatrix); q.projectionMatrixInverse.copy(C.projectionMatrixInverse); q.position.set(C.position.x, -C.position.y, C.position.z); q.rotation.set(-C.rotation.x, C.rotation.y, -C.rotation.z); q.updateMatrixWorld(); this.fx.uRMat.value.multiplyMatrices(q.projectionMatrix, q.matrixWorldInverse); drawPicture(this, q, this.rrt, 1); }
     drawMirrors(this, mirrorTurn);
-    drawPicture(this, C, this.rt, 0); this.fresh = false; this.carG.visible = this.cab; r.setRenderTarget(null); r.render(this.pscene, this.pcam);
+    OPEN.x = this.cab ? 0 : 1; drawPicture(this, C, this.rt, 0); OPEN.x = 0; this.fresh = false; this.carG.visible = this.cab; r.setRenderTarget(null); r.render(this.pscene, this.pcam);
   }
 }
