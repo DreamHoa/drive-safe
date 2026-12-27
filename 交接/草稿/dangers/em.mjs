@@ -66,8 +66,8 @@ const right = (S, s) => Math.min(bendSpeed(S.env, S.country, s), ENVS[S.env].lim
 // A place in or just after a sharp bend that comes into view late: in time for the proper speed, too late for a much higher one.
 function blind(S, x, from, to, most) {
   const best = []; for (const b of bends(S.env, S.country)) { if (b.r > 380) continue; const d0 = ((b.s - S.ego.s) % 16800 + 16800) % 16800, d1 = d0 + b.end - b.s + 45; if (d0 > to || d1 < from) continue;
-    for (let d = Math.max(from, d0 + 15); d < Math.min(to, d1); d += 8) { const D = Math.min(reveal(S, S.ego.s + d, x), most), need = halt(S, right(S, S.ego.s + d - D)); if (D >= need + 2 && D < need + 34) best.push([D - need, d]); } }
-  return best.length ? pick(S, best.sort((a, b) => a[0] - b[0]).slice(0, 3))[1] : undefined;
+    for (let d = Math.max(from, d0 + 15); d < Math.min(to, d1); d += 8) { const D = Math.min(reveal(S, S.ego.s + d, x), most), need = halt(S, right(S, S.ego.s + d - D)); if (D >= need + 2 && D < need + 26) best.push([D - need, d]); } }
+  return best.length ? pick(S, best.sort((a, b) => a[0] - b[0]).slice(0, 2))[1] : undefined; // the tightest ones: where the bend really hides something
 }
 const shows = (S, lit) => ({ night: lit ? 110 : 50, fog: lit ? 75 : 58, rain: 115 }[S.look] ?? 170); // how far off a vehicle, or a person, can be made out at all
 

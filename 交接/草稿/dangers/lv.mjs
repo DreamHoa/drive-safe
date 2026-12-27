@@ -1,0 +1,4 @@
+import { drive } from '/home/claude/drive-safe/test/driver.mjs'; import { gapTo, ENVS } from '/home/claude/drive-safe/site/js/sim.js'; import { reveal } from '/home/claude/drive-safe/site/js/events-more.js'; import { setCountry } from '/home/claude/drive-safe/site/js/traffic.js';
+const [id, env, look, n, c] = process.argv.slice(2); setCountry(c); const o = [];
+for (let i = 1; i <= n; i++) { let was = null; drive({ env, country: c, only: id, look, seed: i * 31 + 5, speed: ENVS[env].limit, head: 2, r: 1.2, looks: true, time: 60, wander: 14, each(S) { const E = S.ev; if (E && E !== was) { was = E; const a = S.actors.find((q) => q.id === E.a); E._r = reveal(S, a.s - (a.u ? 0 : a.l / 2), a.x); } if (E && E.onset !== null && !E._d) { E._d = 1; const a = S.actors.find((q) => q.id === E.a); o.push(`${E._r}->${gapTo(S, a).toFixed(0)}${a.u ? '~' : ''}@${(S.ego.v * 3.6).toFixed(0)}`); } } }); }
+console.log(id, c, o.join(' '));

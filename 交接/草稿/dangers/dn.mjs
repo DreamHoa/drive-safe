@@ -1,0 +1,5 @@
+import '/home/claude/drive-safe/site/js/sim.js';
+import { setCountry, ENVS } from '/home/claude/drive-safe/site/js/traffic.js'; import { reveal } from '/home/claude/drive-safe/site/js/events-more.js'; import { bends, bendSpeed, walls } from '/home/claude/drive-safe/site/js/road.js';
+const G = 9.81; for (const [env, c] of [['rural', 'cn'], ['rural', 'ph'], ['city', 'ph'], ['city', 'cn']]) { setCountry(c); const S = { env, country: c, mu: 0.95, ego: { s: 0 } }, L = ENVS[env].limit / 3.6; const h = {}; let n = 0, nb = 0;
+ const right = (s) => Math.min(bendSpeed(env, c, s), L), halt = (v) => v * 1.45 + v * v / 12 + 5; for (const b of bends(env, c)) { if (b.r > 380) continue; nb++; let best = 1e9; for (let s = b.s + 15; s < b.end + 45; s += 8) { const D = reveal(S, s, 0.4), need = halt(right(s - D)); if (D >= need + 2) best = Math.min(best, D - need); } const k = best > 100 ? '>100' : Math.floor(best / 10) * 10; h[k] = (h[k] || 0) + 1; }
+ console.log(env, c, 'bends', nb, 'halt at limit', halt(L).toFixed(0), JSON.stringify(h)); }
