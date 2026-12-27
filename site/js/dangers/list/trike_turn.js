@@ -1,5 +1,5 @@
 // 路边三轮车突然横着掉头
-import { add, byID, gapTo } from '../../sim/around.js';
+import { add, byID, gapTo, dirOf } from '../../sim/around.js';
 import { rnd, range } from '../../sim/random.js';
 import { seen } from '../../sim/rules.js';
 import { clash, when } from '../kit/cross.js';
@@ -18,7 +18,7 @@ export const trike_turn = {
     const c = byID(S, E.a); if (!c) return cancel(S); const g = gapTo(S, c);
     if (E.onset === null) {
       if (E.go) { if (inSight(S, c) || c.x < 1.2) live(S, E, c); return; } /* behind other parked cars at first: it counts from when it can be seen */
-      const R = room(S, E), go = when(S, E, g - (inSight(S, c) ? 0 : S.ego.v * 0.9), R, R / E.vary, () => !busy(S, c.s + 1, [0.4, 5], null) && !clash(S, c.s, c.x, 1.6, -4)); if (!go) return; if (E.fake || go < 0) return cancel(S);
+      const R = room(S, E), go = when(S, E, g - (inSight(S, c) ? 0 : S.ego.v * 0.9), R, R / E.vary, () => !busy(S, c.s + 1, [0.4, 5], null) && !clash(S, c.s, c.x, 1.6, -4) && !S.actors.some((a) => a.role === 'traffic' && dirOf(a) < 0 && a.s > c.s - 9 && a.s < c.s + 20) /* nor into an oncoming car that is there already */); if (!go) return; if (E.fake || go < 0) return cancel(S);
       Object.assign(c, { role: 'crosser', u: 0.8, a: 1.3, r: E.r, fx: 'uturn' }); E.go = 1; return;
     }
   },
