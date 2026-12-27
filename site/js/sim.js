@@ -99,5 +99,5 @@ export function step(S, inp, dt) {
 // Replay from the moment the danger showed: how late could a full brake have started?
 export function latestBrake(snap, max = 3) {
   const ok = (r) => { const S = structuredClone(snap); S.frozen = 1; const t0 = S.t; while (S.t - t0 < 7 && !S.hit && S.ego.v > 0.1) { const b = S.t - t0 >= r; S.set = b ? null : S.ego.v; step(S, { thr: 0, brk: b ? 1 : 0, steer: 0, hard: true }, 1 / 60); } return !S.hit || S.hit.rear; };
-  let best = null; for (let r = 0; r <= max + 1e-6; r += 0.1) { if (ok(r)) best = r; else break; } return best;
+  let best = null; for (let i = 0; i / 10 <= max; i++) { const r = i / 10; if (ok(r)) best = r; else break; } return best;
 }

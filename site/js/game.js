@@ -53,7 +53,7 @@ const dz = (v, d = 0.12) => (Math.abs(v) < d ? 0 : (Math.sign(v) * (Math.abs(v) 
 const press = (gp, i, id = gp.index + ':' + i) => { const p = !!gp.buttons[i]?.pressed, e = p && !was[id]; was[id] = p; return e; };
 function fromPad(gp) {
   const x = dz(gp.axes[0] ?? 0), b = (i) => gp.buttons[i]?.value ?? 0, thr = dz(b(7), 0.04), brk = dz(b(6), 0.04), rx = dz(gp.axes[2] ?? 0, 0.3);
-  if (press(gp, 9)) mode === 'run' ? pause() : mode === 'pause' && resume(); if (press(gp, 2) && mode === 'run') cruise(); if (press(gp, 0) && mode !== 'run') ({ menu: $('go'), replay: $('rp-x'), debrief: $('next'), pause: $('resume'), summary: $('again') })[mode]?.click();
+  if (press(gp, 9)) mode === 'run' ? pause() : mode === 'pause' && resume(); if (press(gp, 2) && mode === 'run') cruise(); if (press(gp, 0) && mode !== 'run') ({ menu: $('go'), replay: $('rp-x'), debrief: $('next'), 'retry-ready': $('takeover'), pause: $('resume'), summary: $('again') })[mode]?.click();
   return { thr: brk ? 0 : thr, brk, steer: Math.sign(x) * Math.abs(x) ** 1.5, look: b(5) - b(4) || rx, hard: brk > 0.97, horn: mode === 'run' && b(0) > 0.5, analog: true, busy: thr > 0 || brk > 0 || x !== 0 };
 }
 // Steering wheels report through the same browser interface but every model numbers its axes differently, so they need a map
@@ -108,7 +108,7 @@ function goLand() { // chosen in the menu: fetch, then show it behind the menu; 
   note('正在下载…'); const p = (fetching = fetchLand(c, (k) => { if (fetching === p) { note(`正在下载 ${Math.round(k * 100)}%`); bar(k * 100); } }).then(() => { if (fetching !== p) { if (opt.country === 'cn') land = 'cn'; return; } note(''); fetching = null; paintOpts(); if (demo) startDemo(); }, (e) => { console.warn('country', e); if (fetching !== p) return; fetching = null; setOpt('country', land); note('下载失败，请检查网络后再试'); })); return p;
 }
 
-const PANELS = ['load', 'replay', 'menu', 'list', 'debrief', 'summary', 'pause', 'credits'];
+const PANELS = ['load', 'retry-ready', 'replay', 'menu', 'list', 'debrief', 'summary', 'pause', 'credits'];
 let shownAt = 0;
 function show(p) { for (const q of PANELS) $(q).hidden = q !== p; document.body.dataset.mode = p || 'run'; shownAt = performance.now(); if (p) for (const el of [$(p), ...$(p).querySelectorAll('.scroll')]) el.scrollTop = 0; }
 
@@ -208,7 +208,7 @@ function frontEvent(r, d, out, say, n) { // a danger ahead: was there a way out,
   if (r.early) say('危险出现前你已经在刹车，这点做得对。');
   if (m === undefined) { if (r.rear) { const l = since(lastEv.onset); say('它从后面上来，先在后视镜里出现。'); if (l.length && Math.abs(l.at(-1).x - l[0].x) > 0.6) say('它经过时，你往它那边偏了。'); } return; }
   if (m === null) {
-    if (kmh(r.v0) > limit * 1.06) say(`当时车速 ${kmh(r.v0)} km/h，超过限速 ${kmh(r.v0) - limit}。这个速度下，看见后马上踩死也停不住。`); else if (d.follow && head < 1.6) say(`当时离前车只有 ${secs(head)}车程，看见后马上踩死也来不及，只能靠平时留出车距。`); else if (turnable) say('只刹车不够，还要让开。'); else { say('看见后马上踩死也来不及，这次不怪你。能做的是看到苗头就先松油门。'); out.mild = true; } return;
+    if (kmh(r.v0) > limit * 1.06) say(`当时车速 ${kmh(r.v0)} km/h，比限速快 ${kmh(r.v0) - limit} km/h。这个速度下，看见后马上踩死也停不住。`); else if (d.follow && head < 1.6) say(`当时离前车只有 ${secs(head)}车程，看见后马上踩死也来不及，只能靠平时留出车距。`); else if (turnable) say('只刹车不够，还要让开。'); else { say('看见后马上踩死也来不及，这次不怪你。能做的是看到苗头就先松油门。'); out.mild = true; } return;
   }
   if (r.brake === null && !r.early) say('一直没有刹车。'); else if (r.brake !== null && r.brake > m + 0.05) say(`刹车比最晚时机晚了 ${secs(r.brake - m)}。`); else if (top < 0.85) say(coarse ? '刹车不算晚，但踩得不够重。紧急时连点两下，或手指滑远一些。' : '刹车不算晚，但踩得不够重。紧急时按空格，或快速连按两下 ↓。'); else say('刹车不算晚，但中途松开过，或者方向帮了倒忙。');
 }
@@ -290,13 +290,14 @@ function play(dt) {
 
 // ======== panels ========
 function toast(r) { // shown while driving on, nothing stops
+  if (r.id) { const h = ((store.practice ??= {})[r.id] ??= { attempts: 0, safe: 0 }); h.attempts++; h.missed = r.how === 'crash'; if (!h.missed) h.safe++; save(); }
   trip.done.push(r); place(); if (r.how === 'crash') return; keep(r); let a, b, bad = false;
   if (r.rear) { const l = since(S.t - 8), c = changed(), moved = c && lastEv && c.t > lastEv.onset; r.moved = !!moved; bad = most(l.filter((q) => lastEv && q.t >= lastEv.onset), (q) => q.p) > 0.45; a = bad ? '后面有快车时不要急刹' : moved ? '你让开了' : '稳住了'; b = r.minGap !== null && r.minGap < 60 ? `后车最近 ${r.minGap.toFixed(0)} 米` : ''; } else { a = r.early ? '你提前减速了' : r.react === null ? '没有操作' : `反应 ${r.react.toFixed(2)} 秒`; b = r.minGap !== null && r.minGap < 200 ? `最近 ${r.minGap.toFixed(1)} 米` : '避开了'; }
   $('t-n').textContent = lr(r.name); $('t-r').textContent = a; $('t-g').textContent = b; $('toast').dataset.bad = bad ? 1 : 0; $('toast').hidden = false; $('t-re').hidden = !kept.get(r)?.clip; toastT = 5;
 }
 function crashed() {
   tally(); trip.crashes++; trip.clean = 0; const r = S.done.at(-1); if (trip.done.at(-1) !== r) trip.done.push(r); mode = 'debrief'; hush();
-  const x = explain(r), react = r.id && !r.rear && !S.hit.rear && !S.hit.lane && !r.early && x.rows.length; r.title = x.title; r.mild = x.mild; keep(r); $('d-re-play').hidden = !kept.get(r)?.clip; x.tip = lr(x.tip);
+  const x = explain(r), react = r.id && !r.rear && !S.hit.rear && !S.hit.lane && !r.early && x.rows.length; r.title = x.title; r.mild = x.mild; keep(r); $('d-re-play').hidden = !kept.get(r)?.clip; $('retry').hidden = !(r.id && snap?.ev?.id === r.id && snap.ev.onset === lastEv?.onset); x.tip = lr(x.tip);
   $('debrief').dataset.state = x.mild ? 'warn' : 'bad'; $('debrief').dataset.plain = x.rows.length ? 0 : 1; $('d-h').textContent = x.title; $('d-sub').textContent = x.sub; $('d-name').textContent = lr(x.name); $('d-name').hidden = !x.name;
   $('d-re').hidden = !react; $('d-react').textContent = r.react !== null ? r.react.toFixed(2) : '没有操作'; $('d-unit').textContent = r.react !== null ? '秒反应' : '';
   $('d-list').innerHTML = x.rows.map(([t, a, b, c]) => `<li class="${c || ''}"><time>${t.toFixed(1)} 秒</time><b>${a}</b><span>${b.replace(/ km/g, '&nbsp;km')}</span></li>`).join(''); $('d-list').hidden = !x.rows.length;
@@ -318,7 +319,23 @@ function rows() { // painted again as the latest braking points come in
   const bar = (r) => { if (!r.id || r.rear) return ''; const l = kept.get(r)?.last, s = noticed(r); return (r.react !== null ? `<i style="width:${x(r.react)}%"></i>` : '') + (s !== null && s < r.react - 0.04 ? `<b style="left:${x(s)}%"></b>` : '') + (l !== undefined && l !== null && l < 2.95 ? `<u style="left:${x(l)}%"></u>` : ''); };
   $('s-key').hidden = !ahead.length; $('s-rows').innerHTML = trip.done.map((r, i) => { const own = r.title && r.title.startsWith('被') && !r.rear, name = r.id && !own ? lr(r.name) : r.title || r.name; return `<li class="${r.how === 'crash' ? 'bad' : 'good'}"><span class="n">${name}<small>${kmh(r.v0)} km/h</small></span><span class="t">${bar(r)}</span><b>${did(r)}<small>${room(r)}</small></b><em>${r.how === 'crash' ? '碰撞' : '避开'}</em>${kept.get(r)?.clip ? `<button data-play="${i}">回放</button>` : '<span></span>'}</li>`; }).join('');
 }
-function list() { $('l-body').innerHTML = Object.keys(ENVS).map((k) => `<section><h3>${road(k)}</h3><div>${EVENTS.filter((s) => s.env[0] === k).map((s) => `<button data-run="${s.id}">${lr(s.name)}</button>`).join('')}</div></section>`).join(''); mode = 'list'; show('list'); }
+// Try the same danger once more: the exact traffic of the moment it showed. The first attempt stays in the results,
+// and its time and distance are not counted twice.
+$('retry').onclick = () => {
+  S = structuredClone(snap); S.used = trip.used; S.counted = S.dist; S.countedT = S.t; lastEv = S.ev;
+  seenDone = noteT = filmT = toastT = hintT = hudT = leaving = 0; nextLook = null; lookT = Math.min(lookT, 60); guide = []; trace.length = film.length = 0; letGo();
+  $('toast').hidden = true; $('hint').textContent = ''; fade(0); mode = 'retry-ready'; show(mode); scene(S.env, S.look); world.headTarget = 0; world.sync(S, 1 / 60, time); world.render(); $('takeover').focus();
+};
+$('takeover').onclick = () => { resume(); hud(0); };
+// ======== one danger at a time, with what was practised on this computer ========
+function practice(filter) {
+  const log = store.practice || {}, some = (f) => EVENTS.filter(f).length; $('progress').textContent = `本机已练 ${some((s) => log[s.id])} / ${EVENTS.length} 种，上次发生碰撞的有 ${some((s) => log[s.id]?.missed)} 种。`;
+  for (const b of $('filters').querySelectorAll('[data-filter]')) b.setAttribute('aria-pressed', String(b.dataset.filter === filter));
+  const fits = EVENTS.filter((s) => filter === 'all' || (filter === 'new' ? !log[s.id] : log[s.id]?.missed));
+  $('l-body').innerHTML = Object.keys(ENVS).map((k) => { const l = fits.filter((s) => s.env[0] === k); return l.length ? `<section><h3>${road(k)}</h3><div>${l.map((s) => { const h = log[s.id]; return `<button data-run="${s.id}"${h?.missed ? ' data-missed' : ''}>${lr(s.name)}<small>${h ? `避开 ${+h.safe}/${+h.attempts}` : '未练习'}</small></button>`; }).join('')}</div></section>` : ''; }).join('') || (filter === 'new' ? '所有情况都练过了。' : '目前没有需要重练的碰撞。');
+}
+function list() { practice('all'); mode = 'list'; show('list'); }
+$('filters').addEventListener('click', (e) => { const f = e.target.dataset.filter; if (f) practice(f); }); $('l-home').onclick = () => menu();
 $('l-body').addEventListener('click', (e) => { const b = e.target.closest('[data-run]'); if (b) begin(b.dataset.run); });
 const begin = async (id) => { if (fetching) { mode = 'load'; $('l-msg').textContent = `正在下载${LANDS[opt.country].name}的道路…`; show('load'); await fetching; } startTrip(id); }; $('go').onclick = () => begin(null); $('cr').onclick = () => { mode = 'credits'; show('credits'); }; $('cr-back').onclick = menu; $('pickone').onclick = list; $('l-back').onclick = menu; $('next').onclick = () => go(S.env, S.look); $('d-re-play').onclick = () => replay(trip.done.at(-1), 'debrief'); $('p-re').onclick = () => replay(lastClip(), 'pause'); $('t-re').onclick = () => { if (mode === 'run' && !S.hit) { pause(); replay(lastClip(), 'pause'); } };
 $('rp-seat').onclick = () => view('seat'); $('rp-above').onclick = () => view('above'); $('rp-on').onclick = playOn; $('rp-slow').onclick = () => { rp.slow = !rp.slow; rp.first = false; paintReplay(); }; $('rp-x').onclick = closeReplay; $('rp-marks').addEventListener('click', (e) => { const b = e.target.closest('[data-at]'); if (b) seek(rp.c.marks[b.dataset.at].t, true); });
@@ -331,7 +348,7 @@ const full = () => { const d = document; try { (d.fullscreenElement ? d.exitFull
 let noteT = 0, bumped = null;
 function advance(dt, i = input(dt)) {
   inp = i; const n = Math.max(1, Math.ceil(dt / (1 / 120))), had = !!S.hit;
-  for (let k = 0; k < n; k++) { const on = S.ev?.onset ?? null; step(S, inp, dt / n); if (S.ev) lastEv = S.ev; if (!demo && on === null && S.ev && S.ev.onset !== null) snap = structuredClone(S); if (!demo && (filmT -= dt / n) <= 0) { filmT += RATE; roll(); } if (!demo && !S.hit && (noteT -= dt / n) <= 0) { noteT = 0.1; note(); manners(0.1); } }
+  for (let k = 0; k < n; k++) { const on = S.ev?.onset ?? null; step(S, inp, dt / n); if (S.ev) lastEv = S.ev; if (!demo && on === null && S.ev && S.ev.onset !== null) snap = structuredClone({ ...S, done: [] }); if (!demo && (filmT -= dt / n) <= 0) { filmT += RATE; roll(); } if (!demo && !S.hit && (noteT -= dt / n) <= 0) { noteT = 0.1; note(); manners(0.1); } }
   if (demo) return; trip.top = Math.max(trip.top, S.ego.v); if (S.bump && S.bump !== bumped) { bumped = S.bump; snd.bump(S.bump.k); } while (seenDone < S.done.length) toast(S.done[seenDone++]);
   if (S.hit && !had) { const r = S.done.at(-1); if (r.id && !r.rear && !S.hit.rear && snap) study(r, true); const a = S.actors.find((q) => q.id === S.hit.id), pan = S.hit.kind === 'edge' ? Math.sign(S.ego.x) * sd() * 0.6 : S.hit.side && a ? Math.sign(a.x - S.ego.x) * sd() * 0.6 : 0; snd.crash(Math.min(1, S.hit.speed / 20), { soft: soft(S.hit.kind), pan }); if (soft(S.hit.kind)) fade(1, true); }
 }
@@ -352,7 +369,7 @@ function hud(dt) {
 }
 function frame(stamp) {
   requestAnimationFrame(frame); let dt = Math.min(0.1, (stamp - last) / 1000 || 0.016); last = stamp; if (dt < 0) dt = 0.016; // up to 0.1 s so slow computers still run in real time
-  if (!S || mode === 'load') return; const i = input(dt); if (mode === 'replay') { play(dt); think(4); return; } if (mode === 'pause' || mode === 'summary' || mode === 'debrief') think(10); if (mode === 'pause') return;
+  if (!S || mode === 'load') return; if (mode === 'retry-ready') { pads(); return; } const i = input(dt); if (mode === 'replay') { play(dt); think(4); return; } if (mode === 'pause' || mode === 'summary' || mode === 'debrief') think(10); if (mode === 'pause') return;
   if (mode === 'run') { advance(dt, i); time += dt; snd.update(S, { on: true, sd: sd(), head: world.head?.x ? world.head.x * sd() : 0, horn: i.horn, wet: world.P?.rain }); hud(dt); journey(dt); if (S.hit) think(7); if (S.state === 'done') crashed(); } else if (demo) { S.set ??= S.ego.v; const f = leader(S); S.set = f && f.gap < 60 ? Math.min(S.set, S.ego.v - f.rel) : ENVS[S.env].start / 3.6; advance(dt, { thr: 0, brk: 0, steer: 0 }); if (S.state === 'done') startDemo(); time += dt; } else { if (idle++ % 6) return; dt = 0.0001; }
   world.sync(S, dt, time); world.render();
   if (mode === 'run') { slow += stamp - (frame.p || stamp); if (++frames === 45) { const ms = slow / 45; if (ms > 22 && world.quality > 0.4) { world.quality *= 0.8; world.resize(innerWidth, innerHeight); } else if (ms > 30 && !world.lite) world.lite = true; frames = slow = 0; } } frame.p = stamp;

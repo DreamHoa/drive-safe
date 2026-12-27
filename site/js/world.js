@@ -330,7 +330,7 @@ export class World {
   // Call and await this before setScene(…, country); it returns at once when everything is there already.
   loadCountry(c, progress = () => {}) {
     if (!ABROAD[c]) { progress(1); return Promise.resolve(); } const o = (this.abroad[c] ??= {}); o.tell = progress;
-    return (o.ready ??= (async () => { let n = 0; o.mod = await ABROAD[c](); await o.mod.load(() => o.tell(Math.min(1, ++n / o.mod.FILES))); o.ok = true; o.tell(1); })().catch((e) => { delete o.ready; throw e; }));
+    return (o.ready ??= (async () => { let n = 0; o.mod = await ABROAD[c](); await o.mod.load(() => o.tell(Math.min(1, ++n / o.mod.FILES))); o.ok = true; o.tell(1); })().catch((e) => { o.mod?.free(this); delete this.abroad[c]; throw e; }));
   }
   // Only the roads of one country are kept: the others give their memory back.
   setCountry(c) {
@@ -343,7 +343,7 @@ export class World {
   // side: 'R' or 'L', which side of the road people drive on. The simulation always thinks in right-hand traffic.
   setScene(env, look, side = 'R', country = 'cn') {
     if (ABROAD[country] && !this.abroad[country]?.ok) { console.warn(country + ' is not loaded: await loadCountry() first'); country = 'cn'; }
-    this.setCountry(country); const key = (this.grove = country === 'cn' ? env : env + '@' + country); if (this.root) this.root.visible = false; this.env = env; if (!this.envs[key]) { const g = (this.envs[key] = this.mod ? this.mod.build(env, this) : this.buildEnv(env)); if (this.mod) g.userData.twin ??= 2; this.scene.add(g); } this.root = this.envs[key]; this.root.visible = true; this.setSide(side); this.calmDown(); this.fresh = true; this.look = look; this.P = this.look1(look); this.from = this.to = null; this.applyLook(true); for (const [, g] of this.models) this.scene.remove(g); this.models.clear(); this.setOpposite();
+    if (country === 'ph') side = 'R'; this.setCountry(country); const key = (this.grove = country === 'cn' ? env : env + '@' + country); if (this.root) this.root.visible = false; this.env = env; if (!this.envs[key]) { const g = (this.envs[key] = this.mod ? this.mod.build(env, this) : this.buildEnv(env)); if (this.mod) g.userData.twin ??= 2; this.scene.add(g); } this.root = this.envs[key]; this.root.visible = true; this.setSide(side); this.calmDown(); this.fresh = true; this.look = look; this.P = this.look1(look); this.from = this.to = null; this.applyLook(true); for (const [, g] of this.models) this.scene.remove(g); this.models.clear(); this.setOpposite();
   }
   drift(look, secs) { if (look === this.look) return; this.from = this.look1(this.look); for (const k of NUM) this.from[k] = this.P[k]; for (const k of COL) this.from[k].copy(this.P[k]); this.from.sun.copy(this.P.sun); this.to = this.look1(look); this.next = look; this.k = 0; this.secs = secs; }
   applyLook(swap) {
@@ -372,7 +372,8 @@ export class World {
     const soft = this.calm ? 0.35 : 1, rough = this.env === 'rural' ? 1.5 : 1, hy = this.calm ? 0 : (b(7.3, 0) + b(11.9, 1) * 0.5) * Math.min(1, e.v / 30) * 0.0009 * rough, pitch = (this.pitch = this.spring(this.sway.pitch, e.a * (e.a < 0 ? 0.0046 : 0.0044) * soft, 1.5, 0.62, dt)), roll = (this.roll = this.spring(this.sway.roll, e.ay * 0.0062 * soft, 1.7, 0.7, dt));
     const buzz = this.calm ? 0 : Math.min(1, e.abs || 0) * Math.min(1, e.v / 3) * Math.sin(time * 94); // ABS: 15 pulses a second through floor and wheel, only while it works
     let sx = 0, sy = 0; if (S.hit && !this.calm) { const k = Math.exp(-(S.t - S.hit.t) * 5) * Math.min(1, S.hit.speed / 14); sx = (Math.random() - 0.5) * 0.06 * k; sy = (Math.random() - 0.5) * 0.06 * k; }
-    this.carG.position.set(ex, hy * 0.7 + buzz * 0.0012, z); this.carG.rotation.set(pitch + buzz * 0.0007, -yaw, roll * sd, 'YXZ'); this.carG.updateMatrixWorld(); this.headG.position.copy(this.carG.position); this.headG.rotation.copy(this.carG.rotation); this.wheel.rotation.z = this.cabin.U.spin.value = -e.st * (0.35 + 1.1 / (1 + e.v * 0.16)); this.dash(S, dt);
+    const age = S.bump ? S.t - S.bump.t : 9, bump = !this.calm && age < 0.6 ? S.bump.k * 0.038 * Math.sin(age * 35) * Math.exp(-age * 7) : 0; // a pothole or a hard edge
+    this.carG.position.set(ex, bump + hy * 0.7 + buzz * 0.0012, z); this.carG.rotation.set(pitch + buzz * 0.0007, -yaw, roll * sd, 'YXZ'); this.carG.updateMatrixWorld(); this.headG.position.copy(this.carG.position); this.headG.rotation.copy(this.carG.rotation); this.wheel.rotation.z = this.cabin.U.spin.value = -e.st * (0.35 + 1.1 / (1 + e.v * 0.16)); this.dash(S, dt);
     // Head: a critically damped glance, about 0.2 s each way. The eyes sit in front of the neck, so they travel a little too, and the view widens as peripheral vision takes over.
     { const H = this.head, to = Math.max(-1.9, Math.min(1.9, this.headTarget || 0)), w = Math.abs(to) < Math.abs(H.x) ? 31 : 27, d = H.x - to, q = (H.v + w * d) * dt, k = Math.exp(-w * dt); H.x = to + (d + q) * k; H.v = (H.v - w * q) * k; }
     const hd = this.head.x, turn = Math.min(1, Math.abs(hd) / 1.1), ts = turn * turn * (3 - 2 * turn), c = Math.cos(hd), n = Math.sin(hd), fov = this.fov + (C.aspect > 1 ? 8 * ts : 0); this.postU.turn.value = turn; if (Math.abs(C.fov - fov) > 0.01) { C.fov = fov; C.updateProjectionMatrix(); }
@@ -409,8 +410,10 @@ export class World {
   mirrorSeen(m) { const v = (this.tv ??= V3()); m.g.getWorldPosition(v).project(this.cam); return v.z < 1 && Math.abs(v.x) < 1.25 && Math.abs(v.y) < 1.3; }
   render() {
     const r = this.r, C = this.cam; this.frame++; r.info.reset(); C.updateMatrixWorld(); this.cab = this.carG.visible; // test pages hide the cabin
-    if (this.fresh) { this.around.fill(this.skyFor(this.look)); this.shoot(true); } else if (this.to || this.settle > 0) { this.settle = this.to ? 18 : this.settle - 1; this.shoot(false); }
-    if (this.fresh || this.frame % 2) this.around.slide(this.here, this.hall());
+    // On slow computers the cars reflect the sky only; coming back from that, the road is photographed afresh.
+    if (this.lite) { if (this.fresh || this.skyLook !== this.look) this.around.fill(this.skyFor(this.look)); this.skyLook = this.look; }
+    else if (this.fresh || this.skyLook) { this.skyLook = null; this.fresh = true; this.around.fill(this.skyFor(this.look)); this.shoot(true); } else if (this.to || this.settle > 0) { this.settle = this.to ? 18 : this.settle - 1; this.shoot(false); }
+    if (!this.lite && (this.fresh || this.frame % 2)) this.around.slide(this.here, this.hall());
     const wet = this.P.wet > 0.05 && !this.lite; this.fx.uReflOn.value = wet ? 1 : 0;
     const mirrorTurn = !wet || this.frame % 3 || this.fresh; // in the wet every third frame draws the reflection instead of a mirror, so no frame has to do both
     if (wet && (this.frame % 3 === 0 || this.fresh)) { const q = this.rcam; q.projectionMatrix.copy(C.projectionMatrix); q.projectionMatrixInverse.copy(C.projectionMatrixInverse); q.position.set(C.position.x, -C.position.y, C.position.z); q.rotation.set(-C.rotation.x, C.rotation.y, -C.rotation.z); q.updateMatrixWorld(); this.fx.uRMat.value.multiplyMatrices(q.projectionMatrix, q.matrixWorldInverse); this.draw(q, this.rrt, 1); }

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="utf-8"><title>Drive-Safe 突发路况反应训练</title>
+<html lang="zh-CN"><head><meta charset="utf-8"><link rel="icon" href="data:,"><title>Drive-Safe 突发路况反应训练</title>
 <meta name="claude:search" content="第一人称自由驾驶模拟游戏，用来练习开车时的反应力。在高速、城市和乡村道路上以 0 到 180 km/h 自由行驶，周围是真实速度的车流，后视镜里会有快车冲上来，会遇到前车急刹、突然变道、加塞、鬼探头、掉落物、逆行等突发情况，测出反应时间并讲解正确应对。First-person driving hazard and reaction time simulator with live traffic.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
@@ -32,11 +32,11 @@ button.main{background:var(--sign);border-color:#fff;font-weight:600;font-size:1
 <main id="menu" class="panel" hidden>
 <h1>突发路况<br>反应训练</h1>
 <p>真实开车五六年才碰到一次的情况，这里几分钟就会碰到。只是更常见，并不更难：常看前后左右，就能平稳开过去。</p>
-<div class="row"><button id="go" class="main">开始开车</button><button id="pickone">只练一种情况</button></div>
+<div class="row"><button id="go" class="main">开始开车</button><button id="pickone">专项练习</button></div>
 <p id="past"></p>
 <div class="set land" id="o-land" hidden><span>地区</span><div class="row"><button data-set="country:cn">中国</button><button data-set="country:ph">菲律宾</button><small id="o-load" role="status"></small></div></div>
 <div class="set"><span>道路</span><div class="row"><button data-set="env:any">随机</button><button data-set="env:hwy">高速</button><button data-set="env:city">城市</button><button data-set="env:rural">乡村</button></div>
-<span>天气</span><div class="row"><button data-set="look:any">随机</button><button data-set="look:day">晴</button><button data-set="look:rain">雨</button><button data-set="look:dusk">黄昏</button><button data-set="look:night">夜</button><button data-set="look:fog">雾</button></div>
+<span>天气</span><div class="row"><button data-set="look:any">随机</button><button data-set="look:day">晴</button><button data-set="look:overcast">阴</button><button data-set="look:rain">雨</button><button data-set="look:dusk">黄昏</button><button data-set="look:night">夜</button><button data-set="look:fog">雾</button></div>
 <span>突发</span><div class="row"><button data-set="level:max">频繁</button><button data-set="level:hell">密集</button><small>只改变多久来一次，危险本身都和现实一样</small></div></div>
 <div class="set side" id="o-side" hidden><span>行驶</span><div class="row"><button data-set="side:R">靠右</button><button data-set="side:L">靠左</button></div></div>
 <dl class="keys"><dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd>油门、刹车：轻按轻踩，按住加重</dd><dt><kbd>空格</kbd></dt><dd>急刹（快速连按两下 ↓ 也行）</dd><dt><kbd>←</kbd><kbd>→</kbd></dt><dd>打方向：轻点小幅，按住加大，松手回正</dd><dt><kbd>Q</kbd><kbd>E</kbd></dt><dd>按住转头看左边、右边</dd><dt><kbd>C</kbd><kbd>H</kbd><kbd>M</kbd><kbd>Esc</kbd></dt><dd>定速、喇叭、后视镜、暂停</dd><dt><kbd>R</kbd></dt><dd>回放刚才的危险</dd></dl>
@@ -67,7 +67,7 @@ button.main{background:var(--sign);border-color:#fff;font-weight:600;font-size:1
 
 <style>
 #debrief{right:clamp(0px,2.4vw,32px);top:50%;transform:translateY(-50%);width:min(460px,100%);max-height:96vh;background:var(--panel);border-radius:12px;display:flex;flex-direction:column;overflow:hidden}
-#debrief .scroll{overflow:auto;padding:22px 26px 6px;display:grid;gap:13px}#debrief .row{padding:14px 26px 20px}#d-list[hidden]+.r{margin-top:0}#debrief .l:not(ol):has([hidden]){display:none}#debrief h2{font-size:30px;line-height:1.15}#debrief[data-state=bad] h2{color:#ff8a86}#debrief[data-state=warn] h2{color:#ffd37a}#d-sub{color:var(--dim);font-size:15px}
+#debrief .scroll{overflow:auto;padding:22px 26px 6px;display:grid;gap:13px}#debrief .row{padding:14px 26px 20px}#debrief .row button{padding-inline:12px;flex:1 1 auto;white-space:nowrap}#d-list[hidden]+.r{margin-top:0}#debrief .l:not(ol):has([hidden]){display:none}#debrief h2{font-size:30px;line-height:1.15}#debrief[data-state=bad] h2{color:#ff8a86}#debrief[data-state=warn] h2{color:#ffd37a}#d-sub{color:var(--dim);font-size:15px}
 .big{display:flex;align-items:baseline;gap:8px}#d-react{font-size:46px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums}
 #d-list{list-style:none;font-size:15px;border-left:2px solid var(--line);margin-left:5px}#d-list li{position:relative;display:grid;grid-template-columns:4.1em minmax(0,auto) minmax(0,1fr);gap:0 10px;padding:3px 0 3px 14px;align-items:baseline}#d-list li::before{content:"";position:absolute;left:-6px;top:11px;width:10px;height:10px;border-radius:50%;background:#cfd6d8}#d-list time{font-variant-numeric:tabular-nums;color:var(--dim)}#d-list b{font-weight:600;white-space:nowrap}#d-list span{color:var(--dim);font-size:14px}#d-list .see::before,#d-list .last::before{background:var(--amber)}#d-list .last b{color:#ffd37a}#d-list .hit::before{background:var(--red)}#d-list .hit b{color:#ff8a86}
 #d-tip{background:var(--sign);border-radius:8px;padding:11px 14px}
@@ -76,19 +76,21 @@ button.main{background:var(--sign);border-color:#fff;font-weight:600;font-size:1
 </style>
 <section id="debrief" class="panel" data-state="bad" hidden aria-live="polite"><div class="scroll"><div class="head"><h2 id="d-h"></h2><p id="d-sub"></p><p id="d-name" style="font-weight:600"></p></div>
 <div class="l"><div id="d-re" class="big"><span id="d-react"></span><span id="d-unit"></span></div></div><ol id="d-list" class="l"></ol>
-<div class="r"><p id="d-why" style="margin-bottom:12px"></p><p id="d-tip"></p></div></div><div class="row"><button id="next" class="main">继续开</button><button id="d-re-play">看回放</button><button id="d-end">结束，看成绩</button></div></section>
+<div class="r"><p id="d-why" style="margin-bottom:12px"></p><p id="d-tip"></p></div></div><div class="row"><button id="next" class="main">继续开</button><button id="d-re-play">看回放</button><button id="retry">重练这次</button><button id="d-end">结束，看成绩</button></div></section>
 
 <style>
 .sheet{inset:0;background:rgba(18,23,26,.95);padding:clamp(18px,4vh,44px) max(16px,calc((100vw - 980px)/2))}.sheet h2{font-size:34px;line-height:1.1;margin-bottom:18px}
 #s-fig{display:grid;grid-template-columns:repeat(6,1fr);gap:16px;margin-bottom:16px}#s-fig dd{font-size:clamp(28px,4.4vw,46px);font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}#s-fig dt{font-size:14px;color:var(--dim)}#s-left[data-bad="1"]{color:#ff8a86}#s-key{font-size:13px;color:var(--dim);margin-top:14px}#s-key>*{display:inline-block;vertical-align:middle;margin-right:6px}#s-key i{width:24px;height:8px;background:#dfe5e6;border-radius:2px}#s-key b{width:8px;height:8px;border-radius:50%;background:#4aa3ff}#s-key u{width:3px;height:16px;background:var(--amber)}
 #s-rows{list-style:none;margin:10px 0 24px}#s-rows li{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1.5fr) 5em 2.4em 62px;gap:14px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}#s-rows small{color:var(--dim);margin-left:10px;white-space:nowrap}#s-rows .t{height:10px;position:relative;border-radius:2px}#s-rows .t:not(:empty){background:rgba(255,255,255,.1)}#s-rows i{display:block;height:100%;background:#dfe5e6;border-radius:2px}#s-rows .t b{position:absolute;top:1px;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:#2f8df0}#s-rows .t u{position:absolute;top:-4px;width:3px;height:18px;margin-left:-1px;background:var(--amber)}#s-rows button{min-height:36px;padding:3px 12px;font-size:14px}#s-rows>li>b small{display:block;margin:0;font-weight:400}#s-rows b{font-weight:500;text-align:right;font-variant-numeric:tabular-nums}#s-rows em{font-style:normal;font-weight:600}.good em{color:#7fe0ab}.bad em{color:#ff8a86}.warn em{color:#ffd37a}
-#l-body section{margin-bottom:24px}#l-body h3{font-size:19px;margin-bottom:10px}#l-body section div{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:8px}#l-body button{text-align:left;display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:52px}#l-body small{color:var(--dim);font-size:13px;white-space:nowrap}
+#filters{margin:14px 0 22px}#l-body button[data-missed] small{color:#ffac9d}
+#l-body section{margin-bottom:24px}#l-body h3{font-size:19px;margin-bottom:10px}#l-body section div{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:8px}#l-body button{text-align:left;display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:52px}#l-body small{flex-shrink:0;color:var(--dim);font-size:13px;white-space:nowrap}
 .cr{max-width:44em;margin-bottom:20px}.cr p{margin-bottom:12px}.cr a{color:#a9d8ff}
+#retry-ready{bottom:8%;left:50%;transform:translateX(-50%);background:var(--panel);padding:16px 22px;text-align:center;border-radius:12px;width:min(380px,94vw)}#retry-ready p{margin-bottom:10px}
 #pause{inset:0;display:grid;place-content:center;gap:12px;background:rgba(12,16,18,.62);text-align:center}
 @media(max-width:900px){#s-fig{grid-template-columns:repeat(3,1fr)}}@media(max-width:700px){#s-rows li{grid-template-columns:minmax(0,1fr) auto auto auto;gap:10px}#s-rows .t{display:none}#s-rows small{margin-left:0;display:block;white-space:normal}}
 </style>
 <section id="summary" class="panel sheet" hidden><h2>本次成绩</h2><dl id="s-fig"><div><dd id="s-saw"></dd><dt>发现危险（秒）</dt></div><div><dd id="s-med"></dd><dt>刹车或躲避（秒）</dt></div><div><dd id="s-left"></dd><dt>比最晚时机早（秒）</dt></div><div><dd id="s-safe"></dd><dt>避开危险</dt></div><div><dd id="s-crash"></dd><dt>碰撞次数</dt></div><div><dd id="s-top"></dd><dt>最长无事故（公里）</dt></div></dl><p id="s-line"></p><p id="s-key"><i></i>从危险出现到你刹车或躲避　<b></b>松开油门　<u></u>最晚该刹车　（整条是 3 秒）</p><ol id="s-rows"></ol><div class="row"><button id="again" class="main">再开一次</button><button id="home">回到首页</button></div></section>
-<section id="list" class="panel sheet" hidden><h2>只练一种情况</h2><div id="l-body"></div><button id="l-back">返回</button></section>
+<section id="list" class="panel sheet" hidden><h2>专项练习</h2><p id="progress"></p><div id="filters" class="row"><button data-filter="all">全部</button><button data-filter="retry">上次碰撞</button><button data-filter="new">还没练过</button><button id="l-home">返回</button></div><div id="l-body"></div><button id="l-back">返回</button></section>
 <section id="credits" class="panel sheet" hidden><h2>素材来源</h2><div class="cr">
 <p>轿车：“Generic Sedan Car”，作者 Márcio Meireles（MMC Works），<a href="https://sketchfab.com/3d-models/generic-sedan-car-58c33766470d46e7b2aed542650494e5">Sketchfab</a>。</p>
 <p>其他乘用车和货车：<a href="https://sketchfab.com/3d-models/kiri-10-low-poly-model-7fd6e15785fa4aa9bfd6e31eb7c97ba6">Kiri '10</a>、<a href="https://sketchfab.com/3d-models/766fd3dd48a949a4817a918bed05604d">Tozzo '98 Tuned</a>、<a href="https://sketchfab.com/3d-models/2866efdfa943484391ef8313768e074d">Urban '10</a>、<a href="https://sketchfab.com/3d-models/055ff8a21b8d4d279debca089e2fafcd">Ace '11</a>、<a href="https://sketchfab.com/3d-models/sigil-07-low-poly-model-22abe5284d4c4b55920b8462eb24a8c1">Sigil '07</a>、<a href="https://sketchfab.com/3d-models/lct-3000-07-low-poly-model-3be03b6a43aa41898c9ca806b8787052">LCT 3000 '07</a>，作者 Daniel Zhabotinsky，<a href="https://sketchfab.com/DanielZhabotinsky">Sketchfab</a>。</p>
@@ -107,6 +109,7 @@ button.main{background:var(--sign);border-color:#fff;font-weight:600;font-size:1
 @media(max-height:480px){#rp-bar{padding:2px 14px 8px;gap:4px;bottom:6px}#rp-bar .row{gap:6px}#rp-bar .row button{min-height:38px;padding:3px 13px;font-size:15px}#rp-line{height:26px}#rp-info{font-size:14px}#rp-cap{top:8px;padding:4px 16px}}
 </style>
 <section id="replay" class="panel" hidden aria-label="回放"><div id="rp-cap" hidden></div><div id="rp-tag" hidden><span>危险</span></div><div id="rp-bar"><div id="rp-info"><span id="rp-say"></span><span id="rp-v"></span></div><div id="rp-line"><div id="rp-ticks"></div><div id="rp-head"></div></div><div id="rp-marks"></div><div class="row"><button id="rp-seat">驾驶座</button><button id="rp-above">车后上方</button><button id="rp-on">暂停</button><button id="rp-slow">慢放</button><button id="rp-x">跳过</button></div></div></section>
+<section id="retry-ready" class="panel" hidden><p>已回到危险刚出现的时候。准备好了再接着开。</p><button id="takeover" class="main">开始接管</button></section>
 <section id="pause" class="panel" hidden><h2 style="font-size:34px">已暂停</h2><button id="resume" class="main">继续</button><button id="p-re">回放刚才的危险</button><div class="row" style="justify-content:center"><button data-opt="mirror">后视镜</button><button data-opt="sound">声音</button><button class="full">全屏</button><button id="quit">结束，看成绩</button></div></section>
 <script type="module" src="js/game.js"></script>
 </body></html>
