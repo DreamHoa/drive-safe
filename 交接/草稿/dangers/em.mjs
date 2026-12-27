@@ -69,6 +69,8 @@ function blind(S, x, from, to, most) {
     for (let d = Math.max(from, d0 + 15); d < Math.min(to, d1); d += 8) { const D = Math.min(reveal(S, S.ego.s + d, x), most), need = halt(S, right(S, S.ego.s + d - D)); if (D >= need + 2 && D < need + 26) best.push([D - need, d]); } }
   return best.length ? pick(S, best.sort((a, b) => a[0] - b[0]).slice(0, 2))[1] : undefined; // the tightest ones: where the bend really hides something
 }
+// Something slow that is meant to be met behind a bend stays put, out of sight, until the player is about to see it.
+const wake = (S, E, a) => { if (!E.nap || (gapTo(S, a) > E.nap + 12 && !inSight(S, a))) return; E.nap = 0; Object.assign(a, { role: 'traffic', u: a.v0 }); };
 const shows = (S, lit) => ({ night: lit ? 110 : 50, fog: lit ? 75 : 58, rain: 115 }[S.look] ?? 170); // how far off a vehicle, or a person, can be made out at all
 
 // ---- things that work at any time ---------------------------------------
@@ -465,10 +467,10 @@ export const MORE = [
     id: 'slow_farm', clear: 1, env: ['rural'], stage: moveOn, name: '前面有慢吞吞的农用车',
     tip: '路上有泥、有慢行标志，前面多半有拖拉机。它只有二十来公里的时速，看起来不远，其实接近得很快。先降到它的速度，等视线好、对向没车再超。',
     arm(S, E) {
-      const e = S.ego, f = leader(S); if (e.v < 9 || (f && f.gap < 55) || S.actors.some((a) => a.kind === 'tractor')) return false; drop(S, 0, 140); S.hold = { x: 0 }; const u = range(S, 4.2, 6);
-      E.a = add(S, { kind: 'tractor', x: 0.15, lane: 0, s: e.s + 245, u, v0: u, T: 1.6, big: true, role: 'traffic', script: 1, think: 9, fx: 'aside', ax: way(S).maxX - 0.25 }).id; put(S, 'mud', 0.2, e.s + 205, {}); put(S, 'sign', way(S).maxX - 0.3, e.s + 170, { sign: 'farm' });
+      const e = S.ego, f = leader(S); if (e.v < 9 || (f && f.gap < 55) || S.actors.some((a) => a.kind === 'tractor')) return false; drop(S, 0, 140); S.hold = { x: 0 }; const u = range(S, 4.2, 6), m = blind(S, 0.15, 235, 370, shows(S, 1)), D = m || 245; if (m) E.nap = reveal(S, e.s + m, 0); // behind the next bend if there is one
+      E.a = add(S, { kind: 'tractor', x: 0.15, lane: 0, s: e.s + D, u: m ? 0 : u, v0: u, T: 1.6, big: true, role: m ? 'static' : 'traffic', script: 1, think: 9, fx: 'aside', ax: way(S).maxX - 0.25 }).id; put(S, 'mud', 0.2, e.s + D - 40, {}); put(S, 'sign', way(S).maxX - 0.3, e.s + D - 75, { sign: 'farm' });
     },
-    tick(S, E, tt) { const t = byID(S, E.a); if (!t) return cancel(S); if (E.onset === null) { const f = leader(S), a = f && f.a.s < t.s ? f.a : t, cl = Math.max(0, S.ego.v - a.u); if (gapTo(S, a) < Math.max(cl * 3.4 + (cl * cl) / 14 + 8, 30) * (E.vary ??= range(S, 0.95, 1.3)) && inSight(S, a)) { if (cl > 2.5) live(S, E, ...(a === t ? [t] : [a, t])); else if (gapTo(S, t) < 25) cancel(S); } else if (tt > 45) cancel(S); } },
+    tick(S, E, tt) { const t = byID(S, E.a); if (!t) return cancel(S); wake(S, E, t); if (E.onset === null) { const f = leader(S), a = f && f.a.s < t.s ? f.a : t, cl = Math.max(0, S.ego.v - a.u); if (gapTo(S, a) < Math.max(cl * 3.4 + (cl * cl) / 14 + 8, 30) * (E.vary ??= range(S, 0.95, 1.3)) && inSight(S, a)) { if (cl > 2.5) live(S, E, ...(a === t ? [t] : [a, t])); else if (gapTo(S, t) < 25) cancel(S); } else if (tt > 45) cancel(S); } },
   },
   {
     id: 'bend_stop', fits: (R) => R.lanes.length === 1, clear: 1, env: ['rural', 'city'], stage: moveOn, name: '弯道后面停着车或慢车',
@@ -476,18 +478,18 @@ export const MORE = [
     arm(S, E) {
       const e = S.ego, f = leader(S), slow = rnd(S) < 0.4, lit = rnd(S) < 0.5; if (e.v < 6 || (f && f.gap < 75)) return false; const d = blind(S, 0.4, 95, 290, shows(S, 1)); if (!d || (!emptied(S, 75) && slow)) return false; S.hold = { x: 0 };
       const cn = S.country === 'cn', kind = slow ? (cn && S.env === 'rural' && rnd(S) < 0.5 ? 'tractor' : 'tricycle') : pick(S, ['truck', 'tricycle', ...CARS.slice(0, 4)]), u = slow ? range(S, 2.2, 4) : 0;
-      E.a = add(S, { kind, x: slow ? 0.15 : range(S, 0.2, 0.7), lane: slow ? 0 : 99, s: e.s + d - (slow ? (u * d) / Math.max(e.v, 8) : 0), u, v0: u, T: 1.6, big: true, hazard: !slow && lit, role: slow ? 'traffic' : 'static', script: slow ? 1 : 0, think: 9, fx: slow ? 'aside' : 'lorry', ax: way(S).shoulder ?? way(S).park.x }).id; E.slow = slow;
+      E.a = add(S, { kind, x: slow ? 0.15 : range(S, 0.2, 0.7), lane: slow ? 0 : 99, s: e.s + d, v0: u, T: 1.6, big: true, hazard: !slow && lit, role: 'static', script: slow ? 1 : 0, think: 9, fx: slow ? 'aside' : 'lorry', ax: way(S).shoulder ?? way(S).park.x }).id; E.slow = slow; E.D = reveal(S, e.s + d, 0); if (slow) E.nap = E.D;
     },
-    tick(S, E, tt) { const a = byID(S, E.a); if (!a) return cancel(S); until(S, E, a); if (!E.slow) roundIt(S, a); if (E.onset !== null) return; const g = gapTo(S, a); if (g < shows(S, 1) && inSight(S, a)) { if (mine(S, a, 2.4)) live(S, E, a); else cancel(S); } else if (tt > 45 || g < 0) cancel(S); },
+    tick(S, E, tt) { const a = byID(S, E.a); if (!a) return cancel(S); until(S, E, a); wake(S, E, a); if (!E.slow) roundIt(S, a); if (E.onset !== null) return; const g = gapTo(S, a); if (g < Math.min(shows(S, 1), E.D + 12) && inSight(S, a)) /* a glimpse from far across the bend does not count */ { if (mine(S, a, 2.4)) live(S, E, a); else cancel(S); } else if (tt > 45 || g < 0) cancel(S); },
   },
   {
     id: 'bend_walk', fits: (R) => R.lanes.length === 1 && !R.walk, clear: 1, env: ['rural'], stage: moveOn, name: '弯道后面有人在路上走',
     tip: '乡村路没有人行道，人就走在车道边上。弯前减速、靠自己车道中间走，看到人先减速再绕，对面有车就跟在后面等。',
     arm(S, E) {
-      const e = S.ego, f = leader(S), R = way(S), x = R.edges[1] - range(S, 0.55, 0.95); if (e.v < 6 || (f && f.gap < 75)) return false; const d = blind(S, x, 95, 290, shows(S, 0)); if (!d || !emptied(S, 75)) return false; S.hold = { x: 0 }; const back = rnd(S) < 0.5, n = rnd(S) < 0.4 ? 2 : 1;
+      const e = S.ego, f = leader(S), R = way(S), x = R.edges[1] - range(S, 0.55, 0.95); if (e.v < 6 || (f && f.gap < 75)) return false; const d = blind(S, x, 95, 290, shows(S, 0)); if (!d || !emptied(S, 75)) return false; S.hold = { x: 0 }; E.D = reveal(S, e.s + d, x); const back = rnd(S) < 0.5, n = rnd(S) < 0.4 ? 2 : 1;
       for (let i = 0; i < n; i++) { const p = put(S, 'person', x + i * 0.62, e.s + d + (back ? -1 : 1) * 10 + i * 0.3, { role: 'crosser', solid: true, u: 1.25, v0: 1.25, h: back ? 0 : Math.PI, dark: S.look === 'night' && rnd(S) < 0.5, fx: back ? 'aside' : 'stroll', ax: R.shoulder + 0.2 + i * 0.6, rt: 0.8 }); if (!i) E.a = p.id; else E.p = p.id; }
     },
-    tick(S, E, tt) { const a = byID(S, E.a), p = E.p && byID(S, E.p); if (!a) return cancel(S); until(S, E, a); if (E.onset !== null) return; const g = gapTo(S, a); if (g < shows(S, 0) && inSight(S, a)) { if (mine(S, a, 2.4)) live(S, E, a, ...(p ? [p] : [])); else cancel(S); } else if (tt > 45 || g < 0) cancel(S); },
+    tick(S, E, tt) { const a = byID(S, E.a), p = E.p && byID(S, E.p); if (!a) return cancel(S); until(S, E, a); if (E.onset !== null) return; const g = gapTo(S, a); if (g < Math.min(shows(S, 0), E.D + 25) && inSight(S, a)) { if (mine(S, a, 2.4)) live(S, E, a, ...(p ? [p] : [])); else cancel(S); } else if (tt > 45 || g < 0) cancel(S); },
   },
   {
     id: 'pothole_rural', clear: 1, env: ['rural'], stage: moveOn, name: '乡村路上的坑洼和塌陷',
