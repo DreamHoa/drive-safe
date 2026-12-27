@@ -1,5 +1,5 @@
 #!/bin/bash
-# Safety net between steps. Every 5 minutes: collect each agent's current files on the shared branch and push.
+# Safety net between steps. Every 3 minutes: collect each agent's current files on the shared branch and push.
 # Run in the background from the main session: bash 交接/autosave.sh [scratchpad folder] [rounds]
 cd "$(dirname "$0")/.." || exit 1; . 交接/paths.sh; S=${1:-/none}; R=${2:-120}
 save() { # name, paths...
@@ -20,5 +20,5 @@ for i in $(seq 1 "$R"); do
     save main 交接 截图 进度.md CLAUDE.md 交接文档.md site test
     git push -q origin "HEAD:$(git branch --show-current)" 2>&1 | tail -1; [ "$(git rev-parse HEAD)" = "$(git rev-parse '@{u}')" ] || echo "$(date +%H:%M) push did not go through"
   ) 9>.git/ds.lock
-  [ $i -lt $R ] && sleep 300
+  [ $i -lt $R ] && sleep 180
 done
