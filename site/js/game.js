@@ -21,7 +21,7 @@ const thing = (a) => THING[a?.kind ?? a] ?? (a?.l > 2.5 || a?.l === undefined ? 
 
 let world, S, snap, lastEv = null, mode = 'load', trip = null, only = null, last = 0, time = 0, slow = 0, frames = 0, idle = 0, demo = true, toastT = 0, seenDone = 0, prevV = 0, inp = { thr: 0, brk: 0, steer: 0 };
 // Which country's roads are on screen. Its files are fetched the first time somebody chooses it.
-const LANDS = { cn: { name: '中国', hwy: [120, '高速公路'], city: [60, '城市道路'], rural: [70, '乡村公路'] }, ph: { name: '菲律宾', hwy: [100, '高速公路'], city: [40, '市区街道'], rural: [60, '省道'] } }; // limits as on the signs there
+const LANDS = { cn: { name: '中国', hwy: [120, '高速公路'], city: [60, '城市道路'], rural: [70, '乡村公路'] }, ph: { name: '菲律宾', hwy: [100, '高速公路'], city: [60, '市区街道'], rural: [60, '省道'] } }; // limits as on the signs there
 let land = 'cn', fetching = null; const lands = () => typeof world?.loadCountry === 'function', limitIn = (env) => LANDS[land][env][0], road = (env) => LANDS[land][env][1]; // the simulation keeps its own limits: they set how far off a danger shows
 const scene = (env, look, side = S.side, c = land) => (lands() ? world.setScene(env, look, side, c) : world.setScene(env, look, side));
 async function fetchLand(c, tell) { await world.loadCountry(c, tell); land = c; } // world keeps one country at a time, so this may have to load again
