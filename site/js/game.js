@@ -1,5 +1,5 @@
 // Game flow: input, timing, on-screen panels, explanations, scores.
-import { EVENTS, ENVS, LOOKS, byId, createDrive, step, leader, chaser, laneFree, laneOf, me, latestBrake } from './sim.js';
+import { EVENTS, ENVS, LOOKS, byId, createDrive, step, leader, chaser, laneFree, laneOf, me } from './sim.js';
 import { World } from './world.js';
 import { Sound } from './sound.js';
 
@@ -9,8 +9,8 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } c
 const pick = (a) => a[Math.floor(Math.random() * a.length)], kmh = (v) => Math.round(v * 3.6), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // ---- options. Anything saved by an older version that no longer exists falls back to the default.
-const CHOICES = { env: ['any', 'hwy', 'city', 'rural'], look: ['any', 'day', 'overcast', 'rain', 'dusk', 'night', 'fog'], level: ['max', 'hell'], side: ['R', 'L'] };
-const opt = { env: 'any', look: 'any', level: 'max', side: 'R', gap: true, mirror: true, sound: true, lite: false };
+const CHOICES = { env: ['any', 'hwy', 'city', 'rural'], look: ['any', 'day', 'overcast', 'rain', 'dusk', 'night', 'fog'], level: ['max', 'hell'], side: ['R', 'L'], country: ['cn', 'ph'] };
+const opt = { env: 'any', look: 'any', level: 'max', side: 'R', country: 'cn', gap: true, mirror: true, sound: true, lite: false };
 for (const k in opt) { const v = store.opt?.[k]; if (k in CHOICES ? CHOICES[k].includes(v) : typeof v === 'boolean') opt[k] = v; }
 
 const THING = {
@@ -20,9 +20,14 @@ const THING = {
 const thing = (a) => THING[a?.kind ?? a] ?? (a?.l > 2.5 || a?.l === undefined ? null : '障碍物'), soft = (k) => ['person', 'child', 'dog', 'cow', 'goat', 'scooter', 'bike', 'bicycle', 'cyclist', 'moto', 'waver'].includes(k);
 
 let world, S, snap, lastEv = null, mode = 'load', trip = null, only = null, last = 0, time = 0, slow = 0, frames = 0, idle = 0, demo = true, toastT = 0, seenDone = 0, prevV = 0, inp = { thr: 0, brk: 0, steer: 0 };
+// Which country's roads are on screen. Its files are fetched the first time somebody chooses it.
+const LANDS = { cn: { name: '中国', hwy: [120, '高速公路'], city: [60, '城市道路'], rural: [70, '乡村公路'] }, ph: { name: '菲律宾', hwy: [100, '高速公路'], city: [40, '市区街道'], rural: [60, '省道'] } }; // limits as on the signs there
+let land = 'cn', fetching = null; const lands = () => typeof world?.loadCountry === 'function', limitIn = (env) => LANDS[land][env][0], road = (env) => LANDS[land][env][1]; // the simulation keeps its own limits: they set how far off a danger shows
+const scene = (env, look, side = S.side, c = land) => (lands() ? world.setScene(env, look, side, c) : world.setScene(env, look, side));
+async function fetchLand(c, tell) { await world.loadCountry(c, tell); land = c; } // world keeps one country at a time, so this may have to load again
 const snd = new Sound(), coarse = matchMedia('(pointer:coarse)').matches;
 // Driving on the left is the same drive seen in a mirror: the simulation stays as it is, the picture, steering, head and words are swapped.
-const sd = () => (opt.side === 'L' && sides() ? -1 : 1), sides = () => typeof world?.setSide === 'function';
+const sd = () => (opt.side === 'L' && sides() ? -1 : 1), sides = () => typeof world?.setSide === 'function' && land === 'cn'; // the Philippines drive on the right
 const lr = (t) => (sd() > 0 ? t : t.replace(/左右|左|右/g, (w) => ({ 左: '右', 右: '左' })[w] ?? w)); // texts are written for driving on the right
 const sideName = (x) => (x * sd() > 0 ? '右' : '左');
 
@@ -48,7 +53,7 @@ const dz = (v, d = 0.12) => (Math.abs(v) < d ? 0 : (Math.sign(v) * (Math.abs(v) 
 const press = (gp, i, id = gp.index + ':' + i) => { const p = !!gp.buttons[i]?.pressed, e = p && !was[id]; was[id] = p; return e; };
 function fromPad(gp) {
   const x = dz(gp.axes[0] ?? 0), b = (i) => gp.buttons[i]?.value ?? 0, thr = dz(b(7), 0.04), brk = dz(b(6), 0.04), rx = dz(gp.axes[2] ?? 0, 0.3);
-  if (press(gp, 9)) mode === 'run' ? pause() : mode === 'pause' && resume(); if (press(gp, 2) && mode === 'run') cruise(); if (press(gp, 0) && mode !== 'run') ({ menu: $('go'), debrief: $('next'), pause: $('resume'), summary: $('again') })[mode]?.click();
+  if (press(gp, 9)) mode === 'run' ? pause() : mode === 'pause' && resume(); if (press(gp, 2) && mode === 'run') cruise(); if (press(gp, 0) && mode !== 'run') ({ menu: $('go'), replay: $('rp-x'), debrief: $('next'), pause: $('resume'), summary: $('again') })[mode]?.click();
   return { thr: brk ? 0 : thr, brk, steer: Math.sign(x) * Math.abs(x) ** 1.5, look: b(5) - b(4) || rx, hard: brk > 0.97, horn: mode === 'run' && b(0) > 0.5, analog: true, busy: thr > 0 || brk > 0 || x !== 0 };
 }
 // Steering wheels report through the same browser interface but every model numbers its axes differently, so they need a map
@@ -68,7 +73,9 @@ function letGo() { for (const k in keys) delete keys[k]; tap.hard = false; Objec
 addEventListener('keydown', (e) => {
   const m = MAP[e.code];
   if (mode === 'run' && m && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!keys[e.code] && !e.repeat && m === 'brk') { const t = e.timeStamp / 1000; tap.hard = t - tap.at < 0.3; tap.at = t; } keys[e.code] = 1; return; }
+  if (mode === 'replay') { const f = { Space: playOn, KeyV: () => view(rp.view === 'seat' ? 'above' : 'seat'), ArrowLeft: () => seek(rp.t - 1), ArrowRight: () => seek(rp.t + 1), Escape: closeReplay }[e.code]; if (f) { e.preventDefault(); document.activeElement?.blur?.(); f(); } return; }
   if (e.repeat) return;
+  if (e.code === 'KeyR' && mode === 'run' && !S.hit && lastClip()) { pause(); replay(lastClip(), 'pause'); }
   if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'run') pause(); else if (mode === 'pause') resume(); }
   if (e.code === 'KeyC' && mode === 'run') cruise();
   if (e.code === 'KeyM' && (mode === 'run' || mode === 'pause')) setOpt('mirror', !opt.mirror);
@@ -94,10 +101,14 @@ function cruise() { S.set = S.set === null ? S.ego.v : null; $('b-cruise').setAt
 // ---- options panel
 function setOpt(k, v) { opt[k] = v; store.opt = opt; save(); if (k === 'sound') snd.set(v); if (k === 'mirror' && world) world.mirrorOn = v; if (k === 'lite' && world) setLite(); paintOpts(); }
 function setLite() { world.lite = opt.lite; world.quality = opt.lite ? 0.62 : 1; world.resize(innerWidth, innerHeight); }
-function paintOpts() { for (const b of document.querySelectorAll('[data-opt]')) b.setAttribute('aria-pressed', String(!!opt[b.dataset.opt])); for (const b of document.querySelectorAll('[data-set]')) { const [k, v] = b.dataset.set.split(':'); b.setAttribute('aria-pressed', String(opt[k] === v)); } $('o-side').hidden = !sides(); }
-document.addEventListener('click', (e) => { const b = e.target.closest('[data-opt]'), v = e.target.closest('[data-set]'); if (b) { setOpt(b.dataset.opt, !opt[b.dataset.opt]); b.blur(); } if (v) { const [k, x] = v.dataset.set.split(':'); setOpt(k, x); if (k !== 'level') startDemo(); } });
+function paintOpts() { for (const b of document.querySelectorAll('[data-opt]')) b.setAttribute('aria-pressed', String(!!opt[b.dataset.opt])); for (const b of document.querySelectorAll('[data-set]')) { const [k, v] = b.dataset.set.split(':'); b.setAttribute('aria-pressed', String(opt[k] === v)); } $('o-side').hidden = !sides(); $('o-land').hidden = !lands(); }
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-opt]'), v = e.target.closest('[data-set]'); if (b) { setOpt(b.dataset.opt, !opt[b.dataset.opt]); b.blur(); } if (v) { const [k, x] = v.dataset.set.split(':'); setOpt(k, x); if (k === 'country') goLand(); else if (k !== 'level') startDemo(); } });
+function goLand() { // chosen in the menu: fetch, then show it behind the menu; the last choice wins
+  const c = opt.country, note = (t) => ($('o-load').textContent = t); note(''); if (c === 'cn' || c === land) { fetching = null; land = c; paintOpts(); if (demo) startDemo(); return Promise.resolve(); }
+  note('正在下载…'); const p = (fetching = fetchLand(c, (k) => { if (fetching === p) { note(`正在下载 ${Math.round(k * 100)}%`); bar(k * 100); } }).then(() => { if (fetching !== p) { if (opt.country === 'cn') land = 'cn'; return; } note(''); fetching = null; paintOpts(); if (demo) startDemo(); }, (e) => { console.warn('country', e); if (fetching !== p) return; fetching = null; setOpt('country', land); note('下载失败，请检查网络后再试'); })); return p;
+}
 
-const PANELS = ['load', 'menu', 'list', 'debrief', 'summary', 'pause', 'credits'];
+const PANELS = ['load', 'replay', 'menu', 'list', 'debrief', 'summary', 'pause', 'credits'];
 let shownAt = 0;
 function show(p) { for (const q of PANELS) $(q).hidden = q !== p; document.body.dataset.mode = p || 'run'; shownAt = performance.now(); if (p) for (const el of [$(p), ...$(p).querySelectorAll('.scroll')]) el.scrollTop = 0; }
 
@@ -107,33 +118,33 @@ const ROADS = Object.keys(ENVS), other = (list, x) => pick(list.filter((q) => q 
 const looksFor = (env) => ['day', 'overcast', 'rain', 'dusk', 'night', ...(env === 'city' ? [] : ['fog'])];
 function chooseLook() { const d = only && byId[only]; if (d?.looks) return d.looks.includes(opt.look) ? opt.look : pick(d.looks); return opt.look !== 'any' ? opt.look : pick(['day', 'day', 'overcast', 'rain', 'dusk', 'night']); }
 function startTrip(id = null) {
-  only = id; trip = { done: [], dist: 0, time: 0, top: 0, crashes: 0, used: {}, clean: 0, best: 0 }; const want = opt.env === 'any' ? pick(ROADS) : opt.env, env = id ? (byId[id].env.includes(want) ? want : byId[id].env[0]) : want; go(env, chooseLook(), 'start');
+  only = id; kept.clear(); work.length = 0; trip = { done: [], dist: 0, time: 0, top: 0, crashes: 0, used: {}, clean: 0, best: 0 }; const want = opt.env === 'any' ? pick(ROADS) : opt.env, env = id ? (byId[id].env.includes(want) ? want : byId[id].env[0]) : want; go(env, chooseLook(), 'start');
   if ((store.guided || 0) < 3) { store.guided = (store.guided || 0) + 1; save(); guide = coarse ? ['左手滑动打方向，右手踩油门和刹车', '刹车：轻点轻刹，手指滑得越远刹得越重，连点两下急刹', '变道前先看后视镜，再按住“看左”“看右”转头看一眼'] : ['↑ 油门　↓ 刹车：轻按轻刹，按住加重　空格急刹', '← → 打方向：轻点小幅，按住加大', '变道前先看后视镜，再按住 Q 或 E 转头看一眼旁边']; if (guide.length) hint(guide.shift(), 4.6); }
   else if (only && byId[only].follow) hint('这种情况要跟着前车才会出现', 5);
 }
 let guide = [];
 function go(env, look, how = 'again') { // how: 'start' of a trip, 'on' into another kind of road, 'again' after a crash
-  S = createDrive({ env, look, level: opt.level, only, seed: (Math.random() * 2 ** 31) | 0, used: trip.used, side: sd() < 0 ? 'L' : 'R' }); S.next = Math.max(S.next, GRACE); snap = lastEv = null; trace.length = 0; demo = false; seenDone = 0; if (how !== 'on') { letGo(); guide = []; } leaving = 0; nextLook = null;
+  S = createDrive({ env, look, level: opt.level, only, seed: (Math.random() * 2 ** 31) | 0, used: trip.used, side: sd() < 0 ? 'L' : 'R' }); S.next = Math.max(S.next, GRACE); snap = lastEv = null; trace.length = film.length = 0; demo = false; seenDone = 0; if (how !== 'on') { letGo(); guide = []; } leaving = 0; nextLook = null;
   if (how === 'again') { roadT = Math.max(roadT, 25); lookT = lookT > 1e6 ? 40 : Math.max(lookT, 30); } else { roadT = 150 + Math.random() * 60; lookT = 60 + Math.random() * 45; } // a crash does not hold up the change of road and weather
-  world.setScene(env, look, S.side); world.mirrorOn = opt.mirror; document.body.dataset.side = S.side; mode = 'run'; show(null); fade(0); toastT = 0; hintT = 0; $('hint').textContent = ''; $('toast').hidden = true; $('b-cruise').setAttribute('aria-pressed', 'false');
-  $('limit').textContent = ENVS[env].limit; place(); $('c').focus({ preventScroll: true }); snd.start(); last = performance.now();
+  scene(env, look); world.mirrorOn = opt.mirror; document.body.dataset.side = S.side; mode = 'run'; show(null); fade(0); toastT = 0; hintT = 0; $('hint').textContent = ''; $('toast').hidden = true; $('b-cruise').setAttribute('aria-pressed', 'false');
+  $('limit').textContent = limitIn(env); place(); $('c').focus({ preventScroll: true }); snd.start(); last = performance.now();
 }
 let roadT = 1e9, lookT = 1e9, leaving = 0, nextRoad = 'hwy', nextLook = null;
-function place() { const pool = EVENTS.filter((d) => d.env.includes(S.env)); $('place').textContent = `${ENVS[S.env].name} · ${LOOKS[S.look].name}`; $('seen').textContent = only ? '单项练习' : `已遇到 ${pool.filter((d) => trip.used[d.id]).length}/${pool.length} 种`; }
+function place() { const pool = EVENTS.filter((d) => d.env.includes(S.env)); $('place').textContent = `${land === 'cn' ? '' : LANDS[land].name + ' · '}${road(S.env)} · ${LOOKS[S.look].name}`; $('seen').textContent = only ? '单项练习' : `已遇到 ${pool.filter((d) => trip.used[d.id]).length}/${pool.length} 种`; }
 function journey(dt) { // runs only while driving
-  if (leaving > 0) { leaving -= dt; if (leaving <= 0) { tally(); const v = S.ego.v, set = S.set, e = nextRoad, top = e === 'hwy' ? 34 : e === 'city' ? 14 : 19; go(e, opt.look === 'any' ? pick(looksFor(e)) : opt.look, 'on'); S.ego.v = Math.min(v, top); if (set !== null) S.set = Math.min(set, top); hint(`进入${ENVS[e].name}`, 3); } return; }
+  if (leaving > 0) { leaving -= dt; if (leaving <= 0) { tally(); const v = S.ego.v, set = S.set, e = nextRoad, top = e === 'hwy' ? 34 : e === 'city' ? 14 : 19; go(e, opt.look === 'any' ? pick(looksFor(e)) : opt.look, 'on'); S.ego.v = Math.min(v, top); if (set !== null) S.set = Math.min(set, top); hint(`进入${road(e)}`, 3); } return; }
   const quiet = !S.ev && !S.hit; lookT -= dt; roadT -= dt;
   if (opt.look === 'any' && !only && lookT <= 0 && !world.to && !nextLook && quiet && roadT > 25) { nextLook = other(looksFor(S.env), S.look); world.drift(nextLook, 16); lookT = 1e9; }
   if (nextLook && quiet && (!world.to || world.k >= 0.5)) { S.look = nextLook; nextLook = null; lookT = 70 + Math.random() * 60; place(); } // the road follows once the sky has visibly changed
   if (opt.env === 'any' && !only && roadT <= 0 && quiet && !nextLook) { nextRoad = other(ROADS, S.env); S.next = 1e9; leaving = 0.6; fade(1); }
 }
 let hintT = 0; function hint(t, s) { $('hint').textContent = t; hintT = s; }
-function pause() { mode = 'pause'; letGo(); show('pause'); hush(); }
+function pause() { mode = 'pause'; letGo(); $('p-re').hidden = !lastClip(); show('pause'); hush(); }
 function resume() { mode = 'run'; show(null); last = performance.now(); $('c').focus({ preventScroll: true }); }
 const hush = () => snd.update(S, { on: false, sd: sd() });
 function tally() { if (!trip || demo) return; const d = S.dist - (S.counted || 0); trip.clean += d; trip.best = Math.max(trip.best, trip.clean); trip.dist += d; trip.time += S.t - (S.countedT || 0); S.counted = S.dist; S.countedT = S.t; }
 function menu() { mode = 'menu'; show('menu'); fade(0); only = null; trip = null; startDemo(); const p = (store.trips || []).at(-1); $('past').textContent = p ? `上次：${p.km.toFixed(1)} 公里，反应中位数 ${p.med ? p.med.toFixed(2) + ' 秒' : '无'}，碰撞 ${p.crash} 次` : ''; }
-function startDemo() { demo = true; S = createDrive({ env: opt.env === 'any' ? 'hwy' : opt.env, look: opt.look === 'any' ? 'day' : opt.look, level: 'max', seed: 11, side: sd() < 0 ? 'L' : 'R' }); S.next = 1e9; S.set = S.ego.v; world.setScene(S.env, S.look, S.side); world.mirrorOn = false; }
+function startDemo() { demo = true; S = createDrive({ env: opt.env === 'any' ? 'hwy' : opt.env, look: opt.look === 'any' ? 'day' : opt.look, level: 'max', seed: 11, side: sd() < 0 ? 'L' : 'R' }); S.next = 1e9; S.set = S.ego.v; scene(S.env, S.look); world.mirrorOn = false; }
 function fade(v, fast) { $('black').style.transition = fast ? 'opacity .08s' : 'opacity .5s'; $('black').style.opacity = v; }
 
 // ======== the last seconds, kept to explain what happened ========
@@ -149,7 +160,7 @@ const LOOKKEY = () => (coarse ? '按住“看左”“看右”' : '按住 Q 或
 // Why it happened, in plain words. Returns { title, sub, name, rows, why, tip, mild }; mild: nothing the player did wrong.
 function explain(r) {
   const h = S.hit, a = S.actors.find((q) => q.id === h.id), d = r.id ? byId[r.id] : null, E = d ? lastEv : null, mine = !!E && (E.haz.includes(h.id) || (h.kind === 'edge')), t0 = E ? E.onset : null, tt = E ? h.t - t0 : 0, n = trace.at(-1) ?? null;
-  const what = h.kind === 'edge' ? ENVS[S.env].edge : thing(a ?? h.kind), car = what ?? '前车', other = what ?? '旁边的车', against = a && Math.cos(a.h) < -0.5 && !['parked', 'static', 'prop'].includes(a.role), limit = ENVS[S.env].limit;
+  const what = h.kind === 'edge' ? ENVS[S.env].edge : thing(a ?? h.kind), car = what ?? '前车', other = what ?? '旁边的车', against = a && Math.cos(a.h) < -0.5 && !['parked', 'static', 'prop'].includes(a.role), limit = limitIn(S.env);
   const out = { title: '', sub: `当时车速 ${kmh(h.v)} km/h${h.kind === 'edge' ? '' : `，相对速度 ${kmh(h.speed)} km/h`}`, name: d ? d.name : '', rows: [], why: [], tip: '', mild: false, react: null }, say = (t) => out.why.push(t);
   if (d) out.rows = timeline(r, tt, mine && !E.rear && !h.rear);
 
@@ -192,7 +203,7 @@ function explain(r) {
   say(!hold ? '一直没有刹车。' : h.t - hold.t < 2 ? `相撞前 ${secs(h.t - hold.t)}你才开始刹车。` : most(since(hold.t), (q) => q.p) < 0.8 ? '虽然早早踩了刹车，但一直踩得太轻。' : ''); out.tip = '和前车隔开 3 秒的车程，雨天再加长。看到前面的车变大，先松油门。'; return out;
 }
 function frontEvent(r, d, out, say, n) { // a danger ahead: was there a way out, and what was missing?
-  const limit = ENVS[S.env].limit, head = r.gap0 !== null ? r.gap0 / Math.max(r.v0, 1) : 9, m = out.rows.last, turnable = ['wrong_way', 'overtaker', 'truck_drift', 'cut_in', 'pothole_hwy', 'pothole_rural', 'curve_line', 'narrow', 'ramp_merge', 'closure', 'missed_exit', 'blowout'].includes(r.id), top = most(since(S.hit.t - 3), (q) => q.p);
+  const limit = limitIn(S.env), head = r.gap0 !== null ? r.gap0 / Math.max(r.v0, 1) : 9, m = out.rows.last, turnable = ['wrong_way', 'overtaker', 'truck_drift', 'cut_in', 'pothole_hwy', 'pothole_rural', 'curve_line', 'narrow', 'ramp_merge', 'closure', 'missed_exit', 'blowout'].includes(r.id), top = most(since(S.hit.t - 3), (q) => q.p);
   if (S.env === 'rural' && n && n.x < -1.3) say(`你越过了中线，开到了${sideName(-1)}边。`);
   if (r.early) say('危险出现前你已经在刹车，这点做得对。');
   if (m === undefined) { if (r.rear) { const l = since(lastEv.onset); say('它从后面上来，先在后视镜里出现。'); if (l.length && Math.abs(l.at(-1).x - l[0].x) > 0.6) say('它经过时，你往它那边偏了。'); } return; }
@@ -204,45 +215,125 @@ function frontEvent(r, d, out, say, n) { // a danger ahead: was there a way out,
 function timeline(r, tt, front) { // what happened when, counted from the moment the danger could be seen
   const rows = [[0, '危险出现', [r.gap0 !== null ? `${r.rear ? '后方' : '前方'} ${Math.max(0, r.gap0).toFixed(0)} 米` : '', `你 ${kmh(r.v0)} km/h`, r.rear ? (r.rel0 > 1.5 ? `它快 ${kmh(r.rel0)} km/h` : '') : r.rel0 > r.v0 + 3 ? `迎面接近 ${kmh(r.rel0)} km/h` : r.rel0 > 1.5 && r.rel0 < r.v0 - 2 ? `你快 ${kmh(r.rel0)} km/h` : ''].filter(Boolean).join('，'), 'see']];
   if (r.lift > 0.05) rows.push([r.lift, '松开油门', '']); if (r.early) rows.push([0, '你已经在刹车', '']); else if (r.brake !== null) rows.push([r.brake, '踩下刹车', r.brakeM ? `又开出 ${r.brakeM.toFixed(0)} 米` : '']); if (r.steer !== null) rows.push([r.steer, '开始打方向', '']);
-  let m; if (front && snap) { m = latestBrake(snap); if (m !== null && m <= tt) rows.push([m, '全力刹车的最晚时机', '再晚就停不住', 'last']); }
+  let m; if (front && snap) { m = limitNow(r); if (m !== null && m <= tt) rows.push([m, '全力刹车的最晚时机', '再晚就停不住', 'last']); }
   rows.sort((a, b) => a[0] - b[0]); rows.push([tt, '相撞', `${kmh(S.hit.v)} km/h`, 'hit']); rows.last = m; return rows;
+}
+
+// ======== the latest moment a full brake would still have done ========
+// Runs the seconds after the danger showed again and again. That is slow, so it is done in small pieces while nobody is driving.
+const kept = new Map(), work = []; // record of a danger -> { clip, snap, last }; last is undefined until it has been worked out
+function* brakeLimit(snap, max = 3) {
+  const ok = function* (r) { const s = structuredClone(snap), t0 = s.t; s.frozen = 1; for (let n = 1; s.t - t0 < 7 && !s.hit && s.ego.v > 0.1; n++) { const b = s.t - t0 >= r - 1e-6; s.set = b ? null : s.ego.v; step(s, { thr: 0, brk: b ? 1 : 0, steer: 0, hard: true }, 1 / 60); if (n % 12 === 0) yield; } return !s.hit || s.hit.rear; };
+  let best = null, top = max + 0.1; for (let r = 0; r < max + 0.01; r += 0.3) if (yield* ok(r)) best = r; else { top = r; break; }
+  if (best === null) return null; const b = best; for (const q of [0.1, 0.2]) if (b + q < top - 0.01 && b + q <= max + 0.01 && (yield* ok(b + q))) best = b + q; else break; return best;
+}
+function study(r, first) { const k = kept.get(r) ?? {}; kept.set(r, k); if (k.last !== undefined || k.gen) return k; k.gen = brakeLimit(snap); work[first ? 'unshift' : 'push'](r); return k; }
+function limitNow(r) { const k = study(r, true); while (k.gen) grind(r); return k.last; }
+function grind(r) { const k = kept.get(r), q = k.gen.next(); if (!q.done) return; k.last = q.value; k.gen = null; work.splice(work.indexOf(r), 1); if (mode === 'summary') rows(); if (rp?.r === r) paintMarks(); }
+function think(ms) { const end = performance.now() + ms; while (work.length && performance.now() < end) grind(work[0]); }
+// Seconds between the player's brake and that moment: positive is what was left, null when there is nothing to compare.
+const spare = (r) => { const l = kept.get(r)?.last; return r.rear || r.how === undefined || l === undefined || l === null || (r.brake === null && !r.early) || !r.id ? null : l - (r.early ? 0 : r.brake); };
+
+// ======== replay: the last seconds again ========
+// Twenty plain snapshots a second are kept. Playing them back only draws, nothing is simulated again.
+const film = [], RATE = 0.05, FILM = 15, CLIPS = 10, LIVE = ['s', 'x', 'y', 'h', 'sway', 'u', 'open', 'spin', 'brake', 'ind', 'flash', 'hazard', 'horn', 'siren', 'scared'], TOLD = { see: '危险出现', brake: '你开始刹车', steer: '你开始打方向', last: '最晚该刹车', hit: '相撞' };
+let filmT = 0, rp = null;
+function roll() { // whatever has not changed since the last snapshot is shared with it
+  const e = S.ego, m = new Map(), old = film.at(-1)?.m; for (const a of S.actors) { if (a.hidden || a.s - e.s > 420 || a.s - e.s < -160) continue; const p = old?.get(a.id); m.set(a.id, p && LIVE.every((k) => p[k] === a[k]) ? p : { ...a }); }
+  film.push({ t: S.t, m, ego: { ...e }, set: S.set, scrape: S.scrape, spray: S.spray, look: inp.look || 0 }); while (film[0].t < S.t - FILM) film.shift();
+}
+function keep(r) { // cut the seconds around this danger out of the film
+  if (r.id && !r.rear && snap && !(r.how === 'crash' && S.hit.rear)) study(r); const k = kept.get(r) ?? {}; kept.set(r, k); if (k.clip) return;
+  const hit = r.how === 'crash' ? S.hit : null, t0 = r.id && lastEv ? lastEv.onset : null, end = hit ? hit.t + (soft(hit.kind) ? -0.04 : 1) : Math.min(S.t, t0 + 10), from = Math.max(end - 13, Math.min(end - 8, (t0 ?? 1e9) - 1.5), film[0]?.t ?? 0), frames = film.filter((f) => f.t >= from - RATE && f.t <= end + RATE); if (end - from < 1) return;
+  const marks = [], add = (kind, t, name = TOLD[kind]) => t >= from - 0.01 && t <= end + 0.06 && marks.push({ kind, t, name });
+  if (t0 !== null) { add('see', t0); if (r.brake !== null && !r.early) add('brake', t0 + r.brake); if (r.steer !== null) add('steer', t0 + r.steer); }
+  else { const l = frames.filter((f) => f.t < hit.t); let i = l.findLastIndex((f) => f.ego.p > 0.08); if (i > 0 && hit.t - l[i].t < 1.5) { while (i > 0 && l[i - 1].ego.p > 0.08) i--; if (i) add('brake', l[i].t); } if (hit.lane || r.title?.startsWith('变道')) { const x = l.at(-1)?.ego.x, q = l.findLast((f) => Math.abs(f.ego.x - x) > 0.9); if (q) add('steer', q.t, '你开始变道'); } }
+  if (hit) add('hit', hit.t); const old = [...kept.values()].filter((q) => q.clip); if (old.length >= CLIPS) old[0].clip = null;
+  k.clip = { env: S.env, look: world.look ?? S.look, frames, from, end, t0, marks, hit, haz: hit && !t0 ? [hit.id] : [...(lastEv?.haz ?? [])], rear: !!(r.rear || hit?.rear) };
+}
+const lastClip = () => [...kept].findLast(([, k]) => k.clip)?.[0];
+const mix = (a, b, k) => a + (b - a) * k, TWO = Math.PI * 2, bend = (a, b, k) => a + ((((b - a) % TWO) + Math.PI * 3) % TWO - Math.PI) * k;
+function between(A, B, k) { // the drive at a moment between two snapshots
+  const d = B.ego.s - A.ego.s, j = Math.abs(d) > 100 ? Math.round(d - A.ego.v * (B.t - A.t)) : 0, ego = { ...A.ego }; for (const q of ['x', 'v', 'psi', 'vy', 'beta', 'st', 'p', 'th', 'a', 'ay', 'rpm']) ego[q] = mix(A.ego[q], B.ego[q], k); ego.s = mix(A.ego.s, B.ego.s - j, k);
+  const actors = []; for (const [id, a] of A.m) { const b = B.m.get(id); if (!b || a === b) { actors.push(a); continue; } const o = { ...a }; for (const q of ['x', 'y', 'u', 'sway', 'open', 'spin']) if (typeof a[q] === 'number' && typeof b[q] === 'number') o[q] = mix(a[q], b[q], k); o.s = mix(a.s, b.s - j, k); o.h = bend(a.h, b.h, k); actors.push(o); }
+  return { t: mix(A.t, B.t, k), env: rp.c.env, look: rp.c.look, side: S.side, ego, actors, set: A.set, scrape: A.scrape, spray: A.spray, ev: null, hit: null };
+}
+function replay(r, back) {
+  const c = r && kept.get(r)?.clip; if (!c) return; rp = { r, c, back, t: c.from, on: true, slow: false, view: 'seat', first: true, dirty: true, moved: false };
+  mode = 'replay'; show('replay'); fade(0, true); if (world.env !== c.env || world.look !== c.look || world.to) { rp.moved = true; scene(c.env, c.look); } world.calmDown?.(); world.fresh = true; snd.start(); paintMarks(); paintReplay();
+}
+function closeReplay() {
+  const { back, moved } = rp; rp = null; world.carG.visible = true; world.mirrorOn = opt.mirror; world.headTarget = 0; if (moved) scene(S.env, nextLook ?? S.look); else world.calmDown?.(); world.postU.rain.value = world.P.rain; world.fresh = true; hush(); mode = back; show(back); if (back === 'debrief' && S.hit && soft(S.hit.kind)) fade(1, true);
+}
+function paintMarks() { // the line of time, and one button per moment that jumps there
+  const { c, r } = rp, l = kept.get(r).last, k = (t) => ((clamp(t, c.from, c.end) - c.from) / (c.end - c.from)) * 100, m = c.marks.filter((q) => q.kind !== 'last'); if (l !== undefined && l !== null && l < 2.95 && c.t0 !== null) m.push({ kind: 'last', t: c.t0 + l, name: TOLD.last }); m.sort((a, b) => a.t - b.t); c.marks = m; const z = c.t0 ?? c.hit?.t ?? c.from;
+  $('rp-ticks').innerHTML = m.map((q) => `<i class="${q.kind}" style="left:${k(q.t).toFixed(2)}%"></i>`).join(''); $('rp-marks').innerHTML = m.map((q, i) => `<button data-at="${i}" class="${q.kind}">${q.name}${c.t0 !== null && q.t > z ? `<small>${(q.t - z).toFixed(1)} 秒</small>` : ''}</button>`).join('');
+  const s = spare(r); $('rp-say').textContent = !r.id ? '' : r.rear ? (r.minGap !== null && r.how !== 'crash' ? `后车最近 ${r.minGap.toFixed(0)} 米` : '') : l === undefined ? '' : l === null ? '这一次只靠刹车停不住' : r.early ? '危险出现前你已经在减速' : s === null ? '你没有刹车' : l > 2.95 ? '你刹得很早，时间很充裕' : s > -0.04 ? `你比最晚时机早了 ${Math.max(0, s).toFixed(1)} 秒${r.how !== 'crash' ? '' : most(c.frames.filter((f) => f.t < c.hit.t), (f) => f.ego.p) < 0.85 ? '，但踩得不够重' : '，但没有一直踩住'}` : `你比最晚时机晚了 ${(-s).toFixed(1)} 秒`;
+}
+function paintReplay() { const over = !rp.on && rp.t >= rp.c.end; $('rp-seat').setAttribute('aria-pressed', String(rp.view === 'seat')); $('rp-above').setAttribute('aria-pressed', String(rp.view === 'above')); $('rp-slow').setAttribute('aria-pressed', String(rp.slow)); $('rp-on').textContent = rp.on ? '暂停' : over ? '再看一遍' : '播放'; $('rp-x').textContent = over ? '关闭' : '跳过'; }
+function seek(t, stop) { rp.t = clamp(t, rp.c.from, rp.c.end); rp.dirty = true; rp.first = false; if (stop) rp.on = false; world.calmDown?.(); paintReplay(); }
+const view = (v) => { rp.view = v; rp.first = false; rp.dirty = true; world.fresh = true; if (rp.t >= rp.c.end) { rp.t = rp.c.from; rp.on = true; } paintReplay(); };
+function playOn() { if (rp.t >= rp.c.end) { rp.t = rp.c.from; rp.on = true; rp.first = false; } else rp.on = !rp.on; rp.dirty = true; paintReplay(); }
+function play(dt) {
+  const { c } = rp, F = c.frames, h = rp.on ? dt * (rp.slow ? 0.35 : 1) : 0, t0 = rp.t; if (!h && !rp.dirty && idle++ % 6) return; rp.dirty = false; rp.t += h; time += h;
+  if (rp.on && rp.t > c.end + 0.7) { if (rp.first) { rp.first = false; rp.view = 'above'; rp.t = c.from; world.calmDown?.(); world.fresh = true; } else { rp.t = c.end; rp.on = false; } paintReplay(); } // once from the seat, once from above, then it stops
+  const t = Math.min(rp.t, F.at(-1).t), i = Math.max(0, F.findLastIndex((f) => f.t <= t)), A = F[i], B = F[i + 1] ?? A, R = between(A, B, B === A ? 0 : clamp((t - A.t) / (B.t - A.t), 0, 1)), e = R.ego, above = rp.view === 'above', side = sd(); if (c.hit && t >= c.hit.t) R.hit = c.hit;
+  if (above) R.actors.push({ id: -3, kind: 'sedan', color: 0x20262b, role: 'traffic', s: e.s, x: e.x, y: 0, h: e.psi + (e.beta || 0), sway: 0, u: e.v, l: 4.7, w: 1.84, brake: e.p > 0.05, ind: 0 });
+  world.headTarget = above ? 0 : A.look * LOOK; world.mirrorOn = opt.mirror && !above; world.carG.visible = !above; world.postU.rain.value = above ? 0 : world.P.rain; world.sync(R, h, time);
+  if (above) { const C = world.cam, back = c.rear ? 20 : 13.5, up = c.rear ? 10 : 6.4, x = e.x * side * 0.7; C.position.set(x, up, -(e.s - back)); C.lookAt(x, 0.6, -(e.s + (c.rear ? -1 : 4))); world.postU.turn.value = 0; world.sky.position.copy(C.position); }
+  world.render(); snd.update(R, { on: rp.on && !rp.slow, sd: side, head: above ? 0 : (world.head?.x || 0) * side, wet: world.P?.rain }); if (c.hit && rp.on && t0 < c.hit.t && rp.t >= c.hit.t && !soft(c.hit.kind)) snd.crash(Math.min(1, c.hit.speed / 20) * 0.6, {});
+  // a label over whatever is dangerous, once it can be seen
+  const q = t >= (c.t0 ?? c.hit?.t - 3) ? R.actors.filter((a) => c.haz.includes(a.id)).sort((a, b) => Math.abs(a.s - e.s) - Math.abs(b.s - e.s))[0] : null, v = q && world.cam.position.clone().set(q.x * side + (world.bend?.(world.cam.position.z, -q.s) ?? 0), (q.y || 0) + (q.l > 6 ? 3.3 : q.l > 1.5 ? 1.75 : q.kind === 'person' || q.kind === 'waver' ? 1.95 : 1.1), -q.s).project(world.cam), seen = v && v.z < 1 && Math.abs(v.x) < 0.97 && v.y < 0.95 && v.y > -0.6; $('rp-tag').hidden = !seen; if (seen) $('rp-tag').style.transform = `translate(${((v.x + 1) / 2) * innerWidth}px,${((1 - v.y) / 2) * innerHeight}px)`;
+  const m = c.marks.findLast((k) => k.t <= t + 0.02 && t - k.t < 1.6), cap = $('rp-cap'); cap.hidden = !m; if (m) { const w = m.name + (m.kind === 'see' && c.rear ? '（看后视镜）' : ''); if (cap.textContent !== w) cap.textContent = w; cap.className = m.kind; }
+  $('rp-v').textContent = `${kmh(e.v)} km/h${e.p > 0.05 ? '　刹车' : e.th > 0.1 ? '　油门' : ''}`; $('rp-head').style.left = ((clamp(t, c.from, c.end) - c.from) / (c.end - c.from)) * 100 + '%';
 }
 
 // ======== panels ========
 function toast(r) { // shown while driving on, nothing stops
-  trip.done.push(r); place(); if (r.how === 'crash') return; let a, b, bad = false;
+  trip.done.push(r); place(); if (r.how === 'crash') return; keep(r); let a, b, bad = false;
   if (r.rear) { const l = since(S.t - 8), c = changed(), moved = c && lastEv && c.t > lastEv.onset; r.moved = !!moved; bad = most(l.filter((q) => lastEv && q.t >= lastEv.onset), (q) => q.p) > 0.45; a = bad ? '后面有快车时不要急刹' : moved ? '你让开了' : '稳住了'; b = r.minGap !== null && r.minGap < 60 ? `后车最近 ${r.minGap.toFixed(0)} 米` : ''; } else { a = r.early ? '你提前减速了' : r.react === null ? '没有操作' : `反应 ${r.react.toFixed(2)} 秒`; b = r.minGap !== null && r.minGap < 200 ? `最近 ${r.minGap.toFixed(1)} 米` : '避开了'; }
-  $('t-n').textContent = lr(r.name); $('t-r').textContent = a; $('t-g').textContent = b; $('toast').dataset.bad = bad ? 1 : 0; $('toast').hidden = false; toastT = 5;
+  $('t-n').textContent = lr(r.name); $('t-r').textContent = a; $('t-g').textContent = b; $('toast').dataset.bad = bad ? 1 : 0; $('toast').hidden = false; $('t-re').hidden = !kept.get(r)?.clip; toastT = 5;
 }
 function crashed() {
   tally(); trip.crashes++; trip.clean = 0; const r = S.done.at(-1); if (trip.done.at(-1) !== r) trip.done.push(r); mode = 'debrief'; hush();
-  const x = explain(r), react = r.id && !r.rear && !S.hit.rear && !S.hit.lane && !r.early && x.rows.length; r.title = x.title; r.mild = x.mild; x.tip = lr(x.tip);
+  const x = explain(r), react = r.id && !r.rear && !S.hit.rear && !S.hit.lane && !r.early && x.rows.length; r.title = x.title; r.mild = x.mild; keep(r); $('d-re-play').hidden = !kept.get(r)?.clip; x.tip = lr(x.tip);
   $('debrief').dataset.state = x.mild ? 'warn' : 'bad'; $('debrief').dataset.plain = x.rows.length ? 0 : 1; $('d-h').textContent = x.title; $('d-sub').textContent = x.sub; $('d-name').textContent = lr(x.name); $('d-name').hidden = !x.name;
   $('d-re').hidden = !react; $('d-react').textContent = r.react !== null ? r.react.toFixed(2) : '没有操作'; $('d-unit').textContent = r.react !== null ? '秒反应' : '';
-  $('d-list').innerHTML = x.rows.map(([t, a, b, c]) => `<li class="${c || ''}"><time>${t.toFixed(1)} 秒</time><b>${a}</b><span>${b}</span></li>`).join(''); $('d-list').hidden = !x.rows.length;
+  $('d-list').innerHTML = x.rows.map(([t, a, b, c]) => `<li class="${c || ''}"><time>${t.toFixed(1)} 秒</time><b>${a}</b><span>${b.replace(/ km/g, '&nbsp;km')}</span></li>`).join(''); $('d-list').hidden = !x.rows.length;
   $('d-why').textContent = x.why.join(''); $('d-why').hidden = !x.why.length; $('d-tip').textContent = x.tip; show('debrief');
 }
 const median = (a) => { if (!a.length) return null; const b = [...a].sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
+const noticed = (r) => (r.react === null || r.react === undefined ? null : r.lift > 0.1 ? Math.min(r.lift, r.react) : r.react); // the first sign of having seen it: off the throttle, or else brake or wheel
 function finish() { // reaction times count dangers ahead only: with a fast car behind there is nothing to stamp on
-  tally(); const ev = trip.done.filter((r) => r.id), rt = ev.filter((r) => r.react !== null && !r.rear).map((r) => r.react), med = median(rt), safe = ev.filter((r) => r.how !== 'crash').length, prev = (store.trips || []).at(-1);
+  tally(); const ev = trip.done.filter((r) => r.id), med = median(ev.filter((r) => r.react !== null && !r.rear).map((r) => r.react)), safe = ev.filter((r) => r.how !== 'crash').length, old = (store.trips || []).at(-1); trip.prev = old;
   if (trip.dist > 300) { (store.trips ??= []).push({ t: Date.now(), km: trip.dist / 1000, med, crash: trip.crashes, safe, n: ev.length }); store.trips = store.trips.slice(-30); save(); }
-  $('s-med').textContent = med === null ? '无' : med.toFixed(2); $('s-safe').textContent = `${safe}/${ev.length}`; $('s-crash').textContent = trip.crashes; $('s-top').textContent = (trip.best / 1000).toFixed(1);
-  $('s-line').textContent = `一共开了 ${(trip.dist / 1000).toFixed(1)} 公里，平均 ${trip.time > 1 ? kmh(trip.dist / trip.time) : 0} km/h，最快 ${kmh(trip.top)} km/h。` + (med === null ? '这次还没有可以统计的反应时间。' : `按你的反应时间，时速 120 公里时，车会先开出 ${(med * 33.33).toFixed(0)} 米才开始减速。${prev?.med ? (Math.abs(prev.med - med) < 0.02 ? '和上次基本持平。' : `比上次${med < prev.med ? '快' : '慢'} ${Math.abs(prev.med - med).toFixed(2)} 秒。`) : ''}`);
-  const top = Math.max(1.5, ...rt), gap = (r) => (r.how !== 'crash' && r.minGap !== null && r.minGap !== undefined && r.minGap < 100 ? `，最近 ${r.minGap.toFixed(0)} 米` : ''), did = (r) => (!r.id ? '' : r.rear ? (r.how === 'crash' ? '' : r.moved ? '让开了' : '稳住了') : r.early ? '提前减速' : r.react === null ? '没有操作' : r.react.toFixed(2) + ' 秒');
-  $('s-rows').innerHTML = trip.done.map((r) => { const own = r.title && r.title.startsWith('被') && !r.rear, name = r.id && !own ? lr(r.name) : r.title || r.name; return `<li class="${r.how === 'crash' ? 'bad' : 'good'}"><span class="n">${name}<small>${kmh(r.v0)} km/h${gap(r)}</small></span><span class="t"><i style="width:${r.react && !r.rear ? (Math.min(r.react, top) / top) * 100 : 0}%"></i></span><b>${did(r)}</b><em>${r.how === 'crash' ? '碰撞' : '避开'}</em></li>`; }).join(''); mode = 'summary'; show('summary');
+  $('s-safe').textContent = `${safe}/${ev.length}`; $('s-crash').textContent = trip.crashes; $('s-top').textContent = (trip.best / 1000).toFixed(1); rows(); mode = 'summary'; show('summary');
 }
-function list() { $('l-body').innerHTML = Object.entries(ENVS).map(([k, v]) => `<section><h3>${v.name}</h3><div>${EVENTS.filter((s) => s.env[0] === k).map((s) => `<button data-run="${s.id}">${lr(s.name)}</button>`).join('')}</div></section>`).join(''); mode = 'list'; show('list'); }
-$('l-body').addEventListener('click', (e) => { const b = e.target.closest('[data-run]'); if (b) startTrip(b.dataset.run); });
-$('go').onclick = () => startTrip(); $('cr').onclick = () => { mode = 'credits'; show('credits'); }; $('cr-back').onclick = menu; $('pickone').onclick = list; $('l-back').onclick = menu; $('next').onclick = () => go(S.env, S.look); $('d-end').onclick = finish; $('again').onclick = () => startTrip(only); $('home').onclick = menu; $('resume').onclick = resume; $('quit').onclick = finish; $('b-pause').onclick = () => mode === 'run' && pause(); $('b-cruise').onclick = () => { if (mode === 'run') { cruise(); $('c').focus({ preventScroll: true }); } };
+function rows() { // painted again as the latest braking points come in
+  const ahead = trip.done.filter((r) => r.id && !r.rear), med = median(ahead.filter((r) => r.react !== null).map((r) => r.react)), saw = median(ahead.map(noticed).filter((t) => t !== null)), left = median(ahead.map(spare).filter((t) => t !== null)), n = (v) => (v === null ? '无' : v.toFixed(2)), prev = trip.prev;
+  $('s-saw').textContent = n(saw); $('s-med').textContent = n(med); $('s-left').textContent = left === null ? '无' : left.toFixed(1); $('s-left').dataset.bad = left !== null && left < 0 ? 1 : 0;
+  $('s-line').textContent = `一共开了 ${(trip.dist / 1000).toFixed(1)} 公里，平均 ${trip.time > 1 ? kmh(trip.dist / trip.time) : 0} km/h，最快 ${kmh(trip.top)} km/h。` + (med === null ? '这次还没有可以统计的反应时间。' : `按你的反应时间，时速 ${limitIn('hwy')} 公里时，车会先开出 ${((med * limitIn('hwy')) / 3.6).toFixed(0)} 米才开始减速。${prev?.med ? (Math.abs(prev.med - med) < 0.02 ? '和上次基本持平。' : `比上次${med < prev.med ? '快' : '慢'} ${Math.abs(prev.med - med).toFixed(2)} 秒。`) : ''}`);
+  const x = (t) => (clamp(t, 0, 3) / 3) * 100, did = (r) => (!r.id ? '' : r.rear ? (r.how === 'crash' ? '' : r.moved ? '让开了' : '稳住了') : r.early ? '提前减速' : r.react === null ? '没有操作' : r.react.toFixed(2) + ' 秒');
+  const room = (r) => { const k = kept.get(r), s = spare(r), g = r.how !== 'crash' && r.minGap !== null && r.minGap !== undefined && r.minGap < 100 ? `最近 ${r.minGap.toFixed(0)} 米` : ''; return s === null ? (k?.gen ? '正在计算' : g) : s < -0.04 ? `晚 ${(-s).toFixed(1)} 秒` : `早 ${s.toFixed(1)} 秒`; };
+  const bar = (r) => { if (!r.id || r.rear) return ''; const l = kept.get(r)?.last, s = noticed(r); return (r.react !== null ? `<i style="width:${x(r.react)}%"></i>` : '') + (s !== null && s < r.react - 0.04 ? `<b style="left:${x(s)}%"></b>` : '') + (l !== undefined && l !== null && l < 2.95 ? `<u style="left:${x(l)}%"></u>` : ''); };
+  $('s-key').hidden = !ahead.length; $('s-rows').innerHTML = trip.done.map((r, i) => { const own = r.title && r.title.startsWith('被') && !r.rear, name = r.id && !own ? lr(r.name) : r.title || r.name; return `<li class="${r.how === 'crash' ? 'bad' : 'good'}"><span class="n">${name}<small>${kmh(r.v0)} km/h</small></span><span class="t">${bar(r)}</span><b>${did(r)}<small>${room(r)}</small></b><em>${r.how === 'crash' ? '碰撞' : '避开'}</em>${kept.get(r)?.clip ? `<button data-play="${i}">回放</button>` : '<span></span>'}</li>`; }).join('');
+}
+function list() { $('l-body').innerHTML = Object.keys(ENVS).map((k) => `<section><h3>${road(k)}</h3><div>${EVENTS.filter((s) => s.env[0] === k).map((s) => `<button data-run="${s.id}">${lr(s.name)}</button>`).join('')}</div></section>`).join(''); mode = 'list'; show('list'); }
+$('l-body').addEventListener('click', (e) => { const b = e.target.closest('[data-run]'); if (b) begin(b.dataset.run); });
+const begin = async (id) => { if (fetching) { mode = 'load'; $('l-msg').textContent = `正在下载${LANDS[opt.country].name}的道路…`; show('load'); await fetching; } startTrip(id); }; $('go').onclick = () => begin(null); $('cr').onclick = () => { mode = 'credits'; show('credits'); }; $('cr-back').onclick = menu; $('pickone').onclick = list; $('l-back').onclick = menu; $('next').onclick = () => go(S.env, S.look); $('d-re-play').onclick = () => replay(trip.done.at(-1), 'debrief'); $('p-re').onclick = () => replay(lastClip(), 'pause'); $('t-re').onclick = () => { if (mode === 'run' && !S.hit) { pause(); replay(lastClip(), 'pause'); } };
+$('rp-seat').onclick = () => view('seat'); $('rp-above').onclick = () => view('above'); $('rp-on').onclick = playOn; $('rp-slow').onclick = () => { rp.slow = !rp.slow; rp.first = false; paintReplay(); }; $('rp-x').onclick = closeReplay; $('rp-marks').addEventListener('click', (e) => { const b = e.target.closest('[data-at]'); if (b) seek(rp.c.marks[b.dataset.at].t, true); });
+{ const el = $('rp-line'), to = (e) => { const r = el.getBoundingClientRect(); seek(rp.c.from + clamp((e.clientX - r.left) / r.width, 0, 1) * (rp.c.end - rp.c.from), true); }; el.addEventListener('pointerdown', (e) => { el.setPointerCapture(e.pointerId); to(e); }); el.addEventListener('pointermove', (e) => el.hasPointerCapture(e.pointerId) && to(e)); }
+$('s-rows').addEventListener('click', (e) => { const b = e.target.closest('[data-play]'); if (b) replay(trip.done[b.dataset.play], 'summary'); });
+ $('d-end').onclick = finish; $('again').onclick = () => startTrip(only); $('home').onclick = menu; $('resume').onclick = resume; $('quit').onclick = finish; $('b-pause').onclick = () => mode === 'run' && pause(); $('b-cruise').onclick = () => { if (mode === 'run') { cruise(); $('c').focus({ preventScroll: true }); } };
 const full = () => { const d = document; try { (d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen()).catch(() => {}); } catch { /* not allowed here */ } }; for (const b of document.querySelectorAll('.full')) { b.hidden = !document.fullscreenEnabled; b.onclick = full; }
 
 // ======== main loop ========
 let noteT = 0, bumped = null;
 function advance(dt, i = input(dt)) {
   inp = i; const n = Math.max(1, Math.ceil(dt / (1 / 120))), had = !!S.hit;
-  for (let k = 0; k < n; k++) { const on = S.ev?.onset ?? null; step(S, inp, dt / n); if (S.ev) lastEv = S.ev; if (!demo && on === null && S.ev && S.ev.onset !== null) snap = structuredClone(S); if (!demo && !S.hit && (noteT -= dt / n) <= 0) { noteT = 0.1; note(); manners(0.1); } }
+  for (let k = 0; k < n; k++) { const on = S.ev?.onset ?? null; step(S, inp, dt / n); if (S.ev) lastEv = S.ev; if (!demo && on === null && S.ev && S.ev.onset !== null) snap = structuredClone(S); if (!demo && (filmT -= dt / n) <= 0) { filmT += RATE; roll(); } if (!demo && !S.hit && (noteT -= dt / n) <= 0) { noteT = 0.1; note(); manners(0.1); } }
   if (demo) return; trip.top = Math.max(trip.top, S.ego.v); if (S.bump && S.bump !== bumped) { bumped = S.bump; snd.bump(S.bump.k); } while (seenDone < S.done.length) toast(S.done[seenDone++]);
-  if (S.hit && !had) { const a = S.actors.find((q) => q.id === S.hit.id), pan = S.hit.kind === 'edge' ? Math.sign(S.ego.x) * sd() * 0.6 : S.hit.side && a ? Math.sign(a.x - S.ego.x) * sd() * 0.6 : 0; snd.crash(Math.min(1, S.hit.speed / 20), { soft: soft(S.hit.kind), pan }); if (soft(S.hit.kind)) fade(1, true); }
+  if (S.hit && !had) { const r = S.done.at(-1); if (r.id && !r.rear && !S.hit.rear && snap) study(r, true); const a = S.actors.find((q) => q.id === S.hit.id), pan = S.hit.kind === 'edge' ? Math.sign(S.ego.x) * sd() * 0.6 : S.hit.side && a ? Math.sign(a.x - S.ego.x) * sd() * 0.6 : 0; snd.crash(Math.min(1, S.hit.speed / 20), { soft: soft(S.hit.kind), pan }); if (soft(S.hit.kind)) fade(1, true); }
 }
 // Other drivers sound the horn when they have reason to: cut up from the side, held up by a stopped car, or met head-on in their lane.
 const ire = { lane: null, still: 0, next: 0 };
@@ -261,8 +352,8 @@ function hud(dt) {
 }
 function frame(stamp) {
   requestAnimationFrame(frame); let dt = Math.min(0.1, (stamp - last) / 1000 || 0.016); last = stamp; if (dt < 0) dt = 0.016; // up to 0.1 s so slow computers still run in real time
-  if (!S || mode === 'load') return; const i = input(dt); if (mode === 'pause') return;
-  if (mode === 'run') { advance(dt, i); time += dt; snd.update(S, { on: true, sd: sd(), head: world.head?.x ? world.head.x * sd() : 0, horn: i.horn, wet: world.P?.rain }); hud(dt); journey(dt); if (S.state === 'done') crashed(); } else if (demo) { S.set ??= S.ego.v; const f = leader(S); S.set = f && f.gap < 60 ? Math.min(S.set, S.ego.v - f.rel) : ENVS[S.env].start / 3.6; advance(dt, { thr: 0, brk: 0, steer: 0 }); if (S.state === 'done') startDemo(); time += dt; } else { if (idle++ % 6) return; dt = 0.0001; }
+  if (!S || mode === 'load') return; const i = input(dt); if (mode === 'replay') { play(dt); think(4); return; } if (mode === 'pause' || mode === 'summary' || mode === 'debrief') think(10); if (mode === 'pause') return;
+  if (mode === 'run') { advance(dt, i); time += dt; snd.update(S, { on: true, sd: sd(), head: world.head?.x ? world.head.x * sd() : 0, horn: i.horn, wet: world.P?.rain }); hud(dt); journey(dt); if (S.hit) think(7); if (S.state === 'done') crashed(); } else if (demo) { S.set ??= S.ego.v; const f = leader(S); S.set = f && f.gap < 60 ? Math.min(S.set, S.ego.v - f.rel) : ENVS[S.env].start / 3.6; advance(dt, { thr: 0, brk: 0, steer: 0 }); if (S.state === 'done') startDemo(); time += dt; } else { if (idle++ % 6) return; dt = 0.0001; }
   world.sync(S, dt, time); world.render();
   if (mode === 'run') { slow += stamp - (frame.p || stamp); if (++frames === 45) { const ms = slow / 45; if (ms > 22 && world.quality > 0.4) { world.quality *= 0.8; world.resize(innerWidth, innerHeight); } else if (ms > 30 && !world.lite) world.lite = true; frames = slow = 0; } } frame.p = stamp;
 }
@@ -271,10 +362,10 @@ addEventListener('resize', () => world && world.resize(innerWidth, innerHeight))
 const wait = () => new Promise((r) => setTimeout(r, 30)), bar = (p) => ($('l-bar').style.width = p + '%');
 async function boot() {
   try {
-    paintOpts(); await wait(); world = new World($('c')); world.calm = matchMedia('(prefers-reduced-motion:reduce)').matches; await world.load((k) => bar(4 + k * 70)); setLite(); paintOpts();
-    $('l-msg').textContent = '正在铺设道路…'; for (const [e, p] of [['city', 82], ['rural', 90], ['hwy', 97]]) { await wait(); world.setScene(e, 'day'); bar(p); }
+    paintOpts(); await wait(); world = new World($('c')); world.calm = matchMedia('(prefers-reduced-motion:reduce)').matches; await world.load((k) => bar(4 + k * 70)); setLite(); if (!lands()) opt.country = 'cn'; else if (opt.country !== 'cn') { $('l-msg').textContent = `正在下载${LANDS[opt.country].name}的道路…`; try { await fetchLand(opt.country, (k) => bar(k * 100)); } catch (e) { console.warn('country', e); opt.country = 'cn'; } } paintOpts();
+    $('l-msg').textContent = '正在铺设道路…'; for (const [e, p] of [['city', 82], ['rural', 90], ['hwy', 97]]) { await wait(); scene(e, 'day', 'R'); bar(p); }
     menu(); requestAnimationFrame(frame);
   } catch (e) { console.error(e); $('l-msg').textContent = '这个浏览器没能启动 3D 画面。请换用新版 Chrome 或 Edge，并确认已开启硬件加速。'; $('l-track').hidden = true; }
 }
 boot();
-export const debug = { get S() { return S; }, get mode() { return mode; }, get trip() { return trip; }, get world() { return world; }, get input() { return inp; }, get opt() { return opt; }, snd, trace, setOpt, input, advance, startTrip, go, journey, hud, crashed };
+export const debug = { get S() { return S; }, get mode() { return mode; }, get trip() { return trip; }, get world() { return world; }, get input() { return inp; }, get opt() { return opt; }, snd, trace, setOpt, input, advance, startTrip, go, journey, hud, crashed, replay, play, think, kept, film, get rp() { return rp; }, get land() { return land; } };

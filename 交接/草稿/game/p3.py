@@ -1,0 +1,26 @@
+import sys
+P='/tmp/claude-0/s/030704002320/scratchpad/game/site/js/game.js'; g=open(P).read()
+T='/home/user/drive-safe/test/play.cjs'; t=open(T).read()
+def sub(t,a,b,n=1):
+    if t.count(a)!=n: sys.exit(f'{t.count(a)}x {a[:80]}')
+    return t.replace(a,b)
+g=sub(g,"ph: { name: '菲律宾', hwy: [100, '高速公路'], city: [60, '市区街道'], rural: [80, '省道'] } };","ph: { name: '菲律宾', hwy: [100, '高速公路'], city: [40, '市区街道'], rural: [60, '省道'] } }; // limits as on the signs there")
+g=sub(g,"let land = 'cn', fetching = null; const lands = () => typeof world?.loadCountry === 'function', got = new Set(['cn']);\nfunction settle(c) { land = c; for (const k in ENVS) [ENVS[k].limit, ENVS[k].name] = LANDS[c][k]; }",
+"let land = 'cn', fetching = null; const lands = () => typeof world?.loadCountry === 'function', limitIn = (env) => LANDS[land][env][0], road = (env) => LANDS[land][env][1]; // the simulation keeps its own limits: they set how far off a danger shows")
+g=sub(g,"async function fetchLand(c, tell) { if (!got.has(c)) { await world.loadCountry(c, tell); got.add(c); } settle(c); }","async function fetchLand(c, tell) { await world.loadCountry(c, tell); land = c; } // world keeps one country at a time, so this may have to load again")
+g=sub(g,"note(''); if (got.has(c)) { fetching = null; settle(c); paintOpts();","note(''); if (c === 'cn' || c === land) { fetching = null; land = c; paintOpts();")
+g=sub(g,"if (fetching !== p) { settle(opt.country); return; }","if (fetching !== p) { if (opt.country === 'cn') land = 'cn'; return; }")
+g=sub(g,"limit = ENVS[S.env].limit;","limit = limitIn(S.env);")
+g=sub(g,"limit = ENVS[S.env].limit, head","limit = limitIn(S.env), head") if "limit = ENVS[S.env].limit, head" in g else g
+g=sub(g,"$('limit').textContent = ENVS[env].limit;","$('limit').textContent = limitIn(env);")
+g=sub(g,"${ENVS[S.env].name} · ${LOOKS","${road(S.env)} · ${LOOKS"); g=sub(g,"`进入${ENVS[e].name}`","`进入${road(e)}`")
+g=g.replace("ENVS.hwy.limit","limitIn('hwy')")
+g=sub(g,"Object.entries(ENVS).map(([k, v]) => `<section><h3>${v.name}</h3>","Object.keys(ENVS).map((k) => `<section><h3>${road(k)}</h3>")
+g=sub(g,"s >= 0 ? `你比最晚时机早了 ${s.toFixed(1)} 秒`","s > -0.04 ? `你比最晚时机早了 ${Math.max(0, s).toFixed(1)} 秒${r.how !== 'crash' ? '' : most(c.frames.filter((f) => f.t < c.hit.t), (f) => f.ego.p) < 0.85 ? '，但踩得不够重' : '，但没有一直踩住'}`")
+g=sub(g,"back = c.rear ? 19 : 10.5, up = c.rear ? 9.5 : 5.4","back = c.rear ? 20 : 13.5, up = c.rear ? 10 : 6.4"); g=sub(g,"(c.rear ? 5 : 13)","(c.rear ? -1 : 4)")
+g=sub(g,"`晚了 ${(-s).toFixed(1)} 秒` : `早了 ${s.toFixed(1)} 秒${k.last > 2.95 ? '以上' : ''}`","`晚 ${(-s).toFixed(1)} 秒` : `早 ${s.toFixed(1)} 秒`")
+open(P,'w').write(g)
+t=sub(t,"await p.click('#rp-above'); r = await ev(RP); ok('view from behind and above', r.view === 'above' && !r.seat, r); await p.click('#rp-marks .last'); await shot(p, 'replay-above');","await p.click('#rp-above'); await p.click('#rp-marks .last'); await shot(p, 'replay-above'); r = await ev(RP); ok('view from behind and above', r.view === 'above' && !r.seat, r);")
+t=sub(t,"/早了 \\d/.test(s) || /晚了 \\d/.test(s)","/[早晚] \\d/.test(s)")
+t=sub(t,"['city', 60], ['rural', 80]","['city', 40], ['rural', 60]"); t=sub(t,"d.land === 'cn' && M.ENVS.hwy.limit === 120","d.land === 'cn' && d.world.country === 'cn'")
+open(T,'w').write(t)
