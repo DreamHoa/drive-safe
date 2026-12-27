@@ -17,8 +17,9 @@ ed('site/js/ego.js',[
 ed('site/js/traffic.js',[
 ("import { G, KMH, EGO } from './ego.js';","import { G, KMH, EGO } from './ego.js';\nimport { curve } from './road.js';"),
 ("// ---- how they drive -----------------------------------------------------\n","""// ---- bends ----------------------------------------------------------------
-// The speed at which people take the road at s, going in direction dir: about 0.24 g sideways, and slowing down in time.
-const STEP = 5, SIDE = 2.4, EASE = 1.3, tables = {};
+// The speed at which people take the road at s, going in direction dir: 0.22 g sideways, and slowing down in time.
+// The same as bendSpeed() in road.js, but looked up in a table and for both directions.
+const STEP = 5, SIDE = 2.2, EASE = 1.5, tables = {};
 function bendTable(S) {
   const key = S.country + S.env; if (tables[key]) return tables[key]; const n = WRAP / STEP, v = Array.from({ length: n }, (_, i) => { const k = Math.abs(curve(S.env, S.country, i * STEP)); return k > 1e-5 ? Math.min(99, Math.sqrt(SIDE / k)) : 99; }), f = Float32Array.from(v), b = Float32Array.from(v);
   for (let i = 2 * n - 1; i >= 0; i--) { const p = i % n, q = (p + 1) % n; f[p] = Math.min(f[p], Math.sqrt(f[q] ** 2 + 2 * EASE * STEP)); } for (let i = 0; i < 2 * n; i++) { const p = i % n, q = (p + n - 1) % n; b[p] = Math.min(b[p], Math.sqrt(b[q] ** 2 + 2 * EASE * STEP)); }
@@ -33,6 +34,7 @@ export function easySpeed(S, s, dir = 1) { const t = bendTable(S), n = WRAP / ST
 ("a.s += a.u * Math.cos(a.h) * dt;","a.s += (a.u * Math.cos(a.h) * dt) / Math.max(0.3, 1 - curve(S.env, S.country, a.s) * a.x);"),
 ])
 ed('site/js/sim.js',[
+("(!d.looks || d.looks.includes(S.look)) && (!S.only","(!d.looks || d.looks.includes(S.look)) && (!d.fits || d.fits(ENVS[S.env])) && (!S.only"),
 ("me, populate, stepActors, setCountry } from","me, populate, stepActors, setCountry, easySpeed } from"),
 ("laneOf, halfW, freeSide, me };","laneOf, halfW, freeSide, me, easySpeed };"),
 ("stepEgo(S, inp, ENVS[S.env], dt);","stepEgo(S, inp, ENVS[S.env], dt, easySpeed(S, S.ego.s));"),
@@ -40,6 +42,6 @@ ed('site/js/sim.js',[
 ed('test/driver.mjs',[
 ("freeSide, me, byId,","freeSide, me, easySpeed, byId,"),
 ("  const V = o.speed * KMH, ls","  const V0 = o.speed * KMH; let V = V0; const ls"),
-("    const e = S.ego, E = S.ev, on","    V = Math.min(V0, easySpeed(S, S.ego.s) * (o.bend || 1)); // slows down for bends\n    const e = S.ego, E = S.ev, on"),
+("    const e = S.ego, E = S.ev, on","    V = Math.min(V0, easySpeed(S, S.ego.s) * (o.bend ?? (o.looks ? 1 : 1.25))); // slows down for bends\n    const e = S.ego, E = S.ev, on"),
 ("thr = e.v < V - 0.3 ? Math.min(1, (V - e.v) * 0.5) : 0, soft = 0;","thr = e.v < V - 0.3 ? Math.min(1, (V - e.v) * 0.5) : 0, soft = V < V0 && e.v > V + 0.4 ? Math.min(3.5, (e.v - V) * 1.3) : 0;"),
 ])
