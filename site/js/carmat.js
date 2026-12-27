@@ -115,6 +115,9 @@ function plateMap(type) {
     for (const x of [W * 0.17, W * 0.83]) { g.fillStyle = '#9a9d9f'; g.beginPath(); g.arc(x, 17, 4.5, 0, 7); g.fill(); }
   });
 }
-const pool = {};
-export function plateMat(type) { pool[type] ??= Array.from({ length: 8 }, () => { const map = plateMap(type); map.anisotropy = 8; return new THREE.MeshStandardMaterial({ map, roughness: 0.4, color: 0xeeeeee, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.012 }); }); return T.choose(pool[type]); }
+const pool = {}, SETS = 36; // a new number for every car; only after 36 of a kind do they come round again
+export function plateMat(type) {
+  const q = pool[type] ??= { n: 0, a: [] }, i = q.n++ % SETS;
+  return q.a[i] ??= (() => { const map = plateMap(type); map.anisotropy = 8; return new THREE.MeshStandardMaterial({ map, roughness: 0.4, color: 0xeeeeee, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.012 }); })();
+}
 export const plateSize = { blue: [0.44, 0.14], green: [0.48, 0.14], yellow: [0.44, 0.14], big: [0.44, 0.22], ph: [0.39, 0.14] };
