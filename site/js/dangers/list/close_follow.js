@@ -12,7 +12,7 @@ export const close_follow = {
   arm(S, E) {
     const f = follow(S, S.env === 'rural' ? 6 : 4.5, 1.2), e = S.ego; if (!f || e.v < 11) return false; let c = chaser(S); if (c && (c.a.script || c.a.lat || c.gap < 3)) return false; c = c && c.gap < 95 ? c.a : null;
     if (!c) { const x = laneOf(S, e.x); drop(S, x, -260, -80); c = add(S, { kind: pick(S, CARS), x, lane: x, s: e.s - 100, u: e.v + 10, role: 'traffic', think: 9 }); }
-    scripted(c); Object.assign(c, { close: true, T: 0.6, v0: Math.max(c.v0 || 0, e.v + 10), rt: range(S, 0.55, 0.8) }); E.b = c.id; E.fake = rnd(S) < 0.2 && !S.tries.close_follow; E.wait = E.fake ? 1.5 : range(S, 1.5, 4); E.hard = range(S, 0.42, 0.64); E.to = range(S, 0.2, 0.5);
+    scripted(c); Object.assign(c, { close: true, T: 0.6, v0: Math.max(c.v0 || 0, e.v + 10), rt: range(S, 0.55, 0.8) }); if (S.env === 'rural') c.quick = true; /* takes the bends faster than others, or it would never catch up */ E.b = c.id; E.fake = rnd(S) < 0.2 && !S.tries.close_follow; E.wait = E.fake ? 1.5 : range(S, 1.5, 4); E.hard = range(S, 0.42, 0.64); E.to = range(S, 0.2, 0.5);
   },
   tick(S, E, tt) {
     const c = byID(S, E.b); if (!c) return cancel(S);
