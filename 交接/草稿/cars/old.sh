@@ -1,1 +1,1 @@
-cd /tmp/claude-0/s/023068509043/scratchpad/cars; ../bv/bin/python -u -I /home/user/drive-safe/build/old90.py -- $PWD/obj/glb/5c17c582.glb $PWD/work 2>&1 | grep --line-buffered -E '^(surf|LAMP|RANGE|OUT|Trace|  File|\w*Error|DBG|    )' | cat
+cd /tmp/claude-0/s/030704002320/scratchpad/cars; ../bv/bin/python -u -I /home/user/drive-safe/build/old90.py -- $PWD/obj/glb/5c17c582.glb $PWD/work 2>&1 | grep --line-buffered -E '^(surf|LAMP|RANGE|OUT|Trace|  File|\w*Error|DBG|    )' | cat

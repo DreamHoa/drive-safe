@@ -1,2 +1,2 @@
-cd /tmp/claude-0/s/023068509043/scratchpad/cars/ref
+cd /tmp/claude-0/s/030704002320/scratchpad/cars/ref
 for a in "Xiaomi SU7 rear|su7" "BYD Qin Plus rear|qin" "BYD Song Plus rear|song" "Tesla Model Y rear 2024|my" "Nissan Sylphy B18 rear|syl" "expressway traffic cars China 2023|jam" "Volkswagen Lavida rear 2019|lav" "BYD Seal rear|seal" "traffic jam Shanghai elevated road cars|sh"; do for t in 1 2 3 4 5; do python3 -I ../cm.py "${a%|*}" 5 ${a#*|} 2>/dev/null && break; sleep 15; done; done

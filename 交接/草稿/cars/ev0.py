@@ -8,5 +8,5 @@ W={o:o.matrix_world.copy() for o in ms}
 for o in ms: o.parent=None; o.data=o.data.copy(); o.data.transform(M@W[o]); o.matrix_world=Matrix()
 for o in list(bpy.data.objects):
     if o.type!='MESH': bpy.data.objects.remove(o)
-bpy.ops.wm.save_as_mainfile(filepath='/tmp/claude-0/s/023068509043/scratchpad/cars/w/ev0.blend')
-bpy.ops.export_scene.gltf(filepath='/tmp/claude-0/s/023068509043/scratchpad/cars/w/ev0.glb',export_yup=True)
+bpy.ops.wm.save_as_mainfile(filepath='/tmp/claude-0/s/030704002320/scratchpad/cars/w/ev0.blend')
+bpy.ops.export_scene.gltf(filepath='/tmp/claude-0/s/030704002320/scratchpad/cars/w/ev0.glb',export_yup=True)

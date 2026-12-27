@@ -1,1 +1,1 @@
-cd /home/user/drive-safe; NODE_PATH=/opt/node22/lib/node_modules timeout 900 node test/cars.cjs 8132 /tmp/claude-0/s/023068509043/scratchpad/cars/$2 "$(cat /tmp/claude-0/s/023068509043/scratchpad/cars/$1)" ${3:-2} ${4:-1} 2>&1 | tail -5
+cd /home/user/drive-safe; NODE_PATH=/opt/node22/lib/node_modules timeout 900 node test/cars.cjs 8132 /tmp/claude-0/s/030704002320/scratchpad/cars/$2 "$(cat /tmp/claude-0/s/030704002320/scratchpad/cars/$1)" ${3:-2} ${4:-1} 2>&1 | tail -5
