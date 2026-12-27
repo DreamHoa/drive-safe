@@ -34,7 +34,7 @@ export function clearLane(S, x, to, keep) {
   S.actors = S.actors.filter((a) => !gone.has(a)); return true;
 }
 // The car in front has seen the thing on the road and swerves round it at the last moment, over the shoulder.
-export function swerver(S, E, h) { const f = leader(S); if (!f || f.gap > 105) return; E.d = scripted(f.a).id; f.a.blind = h.id; }
+export function swerver(S, E, h) { const f = leader(S); if (!f || (f.gap > 105 && f.a.s > h.s - 5) || f.a.role !== 'traffic' || f.a.script) return; /* further on, but still on this side of it: would stop in front of it and hide it */ E.d = scripted(f.a).id; f.a.blind = h.id; }
 export function swerve(S, E, h) {
   const a = E.d && byID(S, E.d); if (!a) return; const g = h.s - a.s - a.l / 2;
   if (!E.out && g < Math.max(room(S, E) - gapTo(S, a) - a.l, a.u * 1.5 + 4)) { E.out = 1; shift(a, way(S).shoulder - 0.35, 1.2); if (E.onset === null) live(S, E, h); }
