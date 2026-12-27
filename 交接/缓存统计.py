@@ -29,3 +29,5 @@ for f in files:
     total = [x + y for x, y in zip(total, c)]; expired += len(gone)
     print(f"{f.split('/')[-1][:7]} {len(r):7d} {size // 1000:6d}k {new // 1000:7d} {again // 1000:12d} {str(gone):25s} | {c[0]:5.2f} {c[1]:16.2f} {c[2]:13.2f}")
 print(f'total: as is ${total[0]:.2f}, look every 4 minutes ${total[1]:.2f}, 1 hour cache ${total[2]:.2f}; expired {expired} times')
+try: log = open('.git/ds-wait.log').read().splitlines(); print(f"wait limit (.claude/hooks/wait_limit.py): {len(log)} commands checked, {sum(l.endswith('refused') for l in log)} refused")
+except OSError: print('wait limit: nothing logged, is the hook on?')
