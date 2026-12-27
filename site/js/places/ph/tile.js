@@ -3,6 +3,7 @@ import * as T from '../../models/kit/tex.js';
 import { piece } from '../kit/ground.js';
 import { rr, pin, V, SOFT, half, merge } from './kit.js';
 import { SIGN, GEO, PLOT, PARKED } from './load.js';
+import { model, stand } from '../kit/model.js';
 import { materials } from './materials.js';
 import { PLANT } from './plants/index.js';
 
@@ -24,6 +25,7 @@ export class Tile {
     const w = this.w, k = this.k, o = new THREE.Object3D(), c = new THREE.Color();
     const one = {}; for (const [n, l] of this.l) { // houses share a picture per kind of road, street furniture another: joined into one mesh each; small things that may vanish at a distance apart
       const pose = ([x, y, z, ry, s, , sy]) => { o.position.set(x, y, z); o.rotation.set(0, ry, 0); o.scale.set(s, sy || s, s); o.updateMatrix(); return o.matrix; };
+      if (model(n)) { for (const q of l) for (const m of stand(w, this.g, model(n), pose(q), SOFT.test(n) ? null : [q[0], q[2], half(n, q[3], q[4])])) m.userData.detail = SMALL.test(n); continue; } // a file of its own
       const G = GEO[n], nv = G.attributes.position.count, bag = (one[PLOT[n] ? PLOT[n][0] : /^t\d/.test(n) ? 'sky' : PARKED.includes(n) ? 'veh' : SMALL.test(n) ? 'small' : 'props'] ??= []); for (const q of l) { const g = G.clone().applyMatrix4(pose(q)), a = new Float32Array(nv * 3); c.set(q[5]); for (let i = 0; i < nv; i++) c.toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); if (!SOFT.test(n)) pin(g, q[0], q[2], half(n, q[3], q[4])); bag.push(g); } }
     for (const n in one) this.mesh(merge(one[n], true), n === 'small' ? k.xprops : k['x' + n], n !== 'small' && n !== 'sky', n === 'small' || n === 'veh');
     const green = [[], []], M4 = o.matrix; for (const [n, l] of this.pl) { // simple plants of a tile are joined; those that are swapped for a detailed one close by carry where they stand

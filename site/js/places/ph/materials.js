@@ -1,10 +1,10 @@
+import { lane } from './kit.js';
 import * as THREE from '../../../lib/three.module.js';
 import * as T from '../../models/kit/tex.js';
 import { leafy } from '../../models/trees/leaves.js';
 import { surface } from '../kit/surfaces.js';
 import { SHEETS, TX } from './load.js';
 import { growAll } from './plants/index.js';
-import { lane } from './rural.js';
 import { signMat, wireMat, kerbTex, roadMat, macro, baked, dull } from './surfaces.js';
 
 export function materials(w) {

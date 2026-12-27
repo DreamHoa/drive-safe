@@ -2,9 +2,9 @@ import * as THREE from '../../../lib/three.module.js';
 import { bendMarks } from './bends.js';
 import { cityTile } from './city.js';
 import { hwyTile, hwyMarks } from './hwy.js';
-import { TAU } from './kit.js';
+import { TAU, lane } from './kit.js';
 import { plantsNear, PLANT } from './plants/index.js';
-import { ruralTile, ruralMarks, lane } from './rural.js';
+import { ruralTile, ruralMarks } from './rural.js';
 import { DETAIL } from './tile.js';
 
 export { FILES, loadPH as load, free } from './load.js';

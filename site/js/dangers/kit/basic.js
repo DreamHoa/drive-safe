@@ -3,7 +3,6 @@
 import { gapTo, leader, dirOf, freeSide, shift, byID, laneOf, laneFree, add, me, gapBehind } from '../../sim/around.js';
 import { KMH, G, EGO } from '../../sim/ego.js';
 import { range, rnd, pick } from '../../sim/random.js';
-import { CROSS } from '../../sim/road.js';
 import { ENVS, seen } from '../../sim/rules.js';
 import { live } from './live.js';
 import { inView } from './sight.js';

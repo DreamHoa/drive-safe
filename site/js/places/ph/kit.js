@@ -1,5 +1,6 @@
 import * as THREE from '../../../lib/three.module.js';
 import * as T from '../../models/kit/tex.js';
+import { setCountry, ENVS } from '../../sim/index.js';
 import { GEO } from './load.js';
 
 // ---- small geometry helpers
@@ -34,3 +35,4 @@ export const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b 
 export class Bag { constructor(l) { this.l = l; this.q = []; } next() { if (!this.q.length) this.q = [...this.l].sort(() => T.rand() - 0.5); return this.q.pop(); } } // everything once before anything twice
 export const names = (n, k) => Array.from({ length: k }, (_, i) => n + i);
 export { SOFT };
+export const lane = (env) => { setCountry('ph'); return { ...ENVS[env] }; }; // widths of this country, from the simulation

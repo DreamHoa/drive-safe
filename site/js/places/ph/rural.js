@@ -1,16 +1,14 @@
 import * as THREE from '../../../lib/three.module.js';
 import * as T from '../../models/kit/tex.js';
 import { LAID } from '../../sim/countries/ph-plots.js';
-import { setCountry, ENVS } from '../../sim/index.js';
 import { bendMarks } from './bends.js';
-import { strip, merge, dashes, sm, Strips, V, slab, rr, R90, pick } from './kit.js';
+import { strip, merge, dashes, sm, Strips, V, slab, rr, R90, pick, lane } from './kit.js';
 import { street, markers, post } from './street.js';
 
 // ---- provincial road: rice fields between villages
 const RICE = [[0.95, 1.22, 0.20], [0.76, 1.04, 0.20], [1.15, 1.32, 0.24], [1.42, 1.08, 0.36], [1.25, 1.02, 0.6], [0.66, 0.92, 0.20]];
 // ---- both narrow roads are rows of plots right beside the road. d = distance from the middle of the nearest lane outwards
 const FIELD = -0.95;
-export const lane = (env) => { setCountry('ph'); return { ...ENVS[env] }; }; // widths of this country, from the simulation
 export function ruralTile(w, id) {
   const P = 240, H = P / 2, A = id === 'A', t = street(w, P), k = t.k, E = lane('rural'), M = E.mid, LW = E.width, X = (s, d) => (s > 0 ? d : 2 * M - d), OUT = Math.max(E.maxX, 2 * M - E.minX) + 0.08; // OUT: nothing solid may stand nearer than this
   const L = {}, open = {}; for (const s of [1, -1]) { L[s] = LAID[id][s].map((e) => ({ kind: e.kind, z1: H - e.a, z0: H - e.b })); open[s] = L[s].filter((e) => e.kind === 'open').map((e) => [e.z0, e.z1]); }

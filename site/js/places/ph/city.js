@@ -1,8 +1,7 @@
 import * as THREE from '../../../lib/three.module.js';
 import * as T from '../../models/kit/tex.js';
 import { small, box } from '../kit/ground.js';
-import { strip, merge, Strips, R90, rr, kerbBox, V, pick } from './kit.js';
-import { lane } from './rural.js';
+import { strip, merge, Strips, R90, rr, kerbBox, V, pick, lane } from './kit.js';
 import { street, post } from './street.js';
 
 // ---- an ordinary street of the capital: one lane each way, shops and walls at the pavement, everything hung with cables

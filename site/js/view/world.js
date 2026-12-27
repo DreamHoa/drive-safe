@@ -5,6 +5,7 @@ import { FILES as TREES, loadTrees } from '../models/trees/index.js';
 import { HOME, HOME_NAME, ABROAD } from '../places/index.js';
 import { SMALL, GROUND, still } from '../places/kit/ground.js';
 import { buildMaterials } from '../places/kit/materials.js';
+import { FILES as OWN, loadOwn } from '../places/kit/model.js';
 import { FILES as PICTURES, loadPictures } from '../places/kit/pictures.js';
 import * as ROAD from '../sim/road.js';
 import { showActors } from './actors.js';
@@ -37,8 +38,8 @@ export class World {
     this.fx = { uWet: { value: 0 }, uRefl: { value: this.rrt.texture }, uRMat: { value: new THREE.Matrix4() }, uTime: { value: 0 }, uReflOn: { value: 0 }, uTown: { value: 0 } };
   }
   async load(tick) {
-    this.tx = {}; let n = 0; const total = PICTURES + SKIES + TREES + MODELS, step = () => tick(++n / total);
-    await Promise.all([loadModels(step), ...loadSkies(this.tx, step), ...loadPictures(this.tx, step), ...loadTrees(this, step)]);
+    this.tx = {}; let n = 0; const total = PICTURES + SKIES + TREES + MODELS + OWN(HOME_NAME), step = () => tick(++n / total);
+    await Promise.all([loadModels(step), ...loadSkies(this.tx, step), ...loadPictures(this.tx, step), ...loadTrees(this, step), ...loadOwn(HOME_NAME, step)]);
     buildSky(this); buildLights(this); buildMaterials(this); buildCar(this); this.carG.traverse((q) => { if (q.material && !q.material.isShaderMaterial) q.material = still(q.material); }); buildRain(this); buildPost(this);
   }
   // Left-hand traffic: the place is reflected as a whole, then whatever carries writing is reflected once more so it reads normally.
